@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\GuardsHardDelete;
+use App\Services\FeedbackService;
+use App\Services\QuestionnaireAnalyticsService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -37,6 +39,8 @@ class QuestionnaireResponse extends Model
         'gender',
         'payment_method',
         'ratings',
+        'positive_answers_count',
+        'total_answers_count',
         'suggestions',
         'locale',
         'source',
@@ -50,6 +54,8 @@ class QuestionnaireResponse extends Model
     {
         return [
             'ratings' => 'array',
+            'positive_answers_count' => 'integer',
+            'total_answers_count' => 'integer',
             'submitted_at' => 'datetime',
         ];
     }
@@ -58,12 +64,37 @@ class QuestionnaireResponse extends Model
     {
         parent::boot();
 
-        static::creating(function (self $model) {
+        static::saving(function (self $model): void {
+            $ratings = is_array($model->ratings) ? $model->ratings : [];
+            $total = 0;
+            $positive = 0;
+
+            foreach ($ratings as $scale) {
+                $total++;
+                if (in_array($scale, FeedbackService::POSITIVE_SCALES, true)) {
+                    $positive++;
+                }
+            }
+
+            $model->positive_answers_count = $positive;
+            $model->total_answers_count = $total;
+        });
+
+        static::creating(function (self $model): void {
             $model->created_by = Auth::user()?->email ?? 'system';
         });
 
-        static::updating(function (self $model) {
+        static::updating(function (self $model): void {
             $model->updated_by = Auth::user()?->email ?? 'system';
         });
+
+        $invalidate = static function (): void {
+            QuestionnaireAnalyticsService::invalidateCache();
+        };
+
+        static::created($invalidate);
+        static::updated($invalidate);
+        static::deleted($invalidate);
+        static::restored($invalidate);
     }
 }

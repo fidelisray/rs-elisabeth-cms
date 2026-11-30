@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Questionnaires\Pages;
 
 use App\Exceptions\ExportAbortedException;
 use App\Filament\Resources\Questionnaires\QuestionnaireResource;
+use App\Filament\Widgets\QuestionnaireSatisfactionChartWidget;
 use App\Models\QuestionnaireResponse;
 use App\Models\User;
 use App\Services\Export\QuestionnaireExportService;
@@ -21,6 +22,21 @@ use Illuminate\Support\Facades\Gate;
 class ListQuestionnaires extends ListRecords
 {
     protected static string $resource = QuestionnaireResource::class;
+
+    /**
+     * @return array<class-string>
+     */
+    protected function getHeaderWidgets(): array
+    {
+        return [
+            QuestionnaireSatisfactionChartWidget::class,
+        ];
+    }
+
+    public function getHeaderWidgetsColumns(): int|array
+    {
+        return 1;
+    }
 
     /**
      * @return array<Action>

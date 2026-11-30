@@ -18,7 +18,8 @@ export function attachErrorTracker(page: Page): ErrorTracker {
 
     page.on('console', (msg) => {
         if (msg.type() === 'error') {
-            consoleErrors.push(msg.text());
+            const loc = msg.location()?.url;
+            consoleErrors.push(loc ? `${msg.text()} (${loc})` : msg.text());
         }
     });
 

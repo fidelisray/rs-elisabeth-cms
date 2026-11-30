@@ -13,9 +13,11 @@ use App\Filament\Resources\Questionnaires\QuestionnaireResource;
 use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Widgets\DashboardKpiOverviewWidget;
+use App\Filament\Widgets\DashboardQuestionnaireSatisfactionChartWidget;
 use App\Filament\Widgets\DynamicFeedbackOverviewWidget;
 use App\Filament\Widgets\FeedbackSectionWidget;
 use App\Filament\Widgets\PatientVoiceWorkspaceWidget;
+use App\Filament\Widgets\QuestionnaireSatisfactionChartWidget;
 use App\Filament\Widgets\QuestionnaireSectionWidget;
 use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource as VendorRoleResource;
 use Filament\Pages\Dashboard;
@@ -143,6 +145,8 @@ return [
             FilamentInfoWidget::class,
             DashboardKpiOverviewWidget::class,
             PatientVoiceWorkspaceWidget::class,
+            DashboardQuestionnaireSatisfactionChartWidget::class,
+            QuestionnaireSatisfactionChartWidget::class,
             FeedbackSectionWidget::class,
             QuestionnaireSectionWidget::class,
             DynamicFeedbackOverviewWidget::class,

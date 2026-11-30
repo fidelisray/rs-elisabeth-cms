@@ -327,37 +327,116 @@
         }
 
         .rse-ws-status--baru,
-        .rse-ws-status--draft {
+        .rse-ws-status--draft,
+        .rse-ws-status--high,
+        .rse-ws-status--approaching {
             background-color: #fef3c7;
             color: #92400e;
         }
 
         .dark .rse-ws-status--baru,
-        .dark .rse-ws-status--draft {
+        .dark .rse-ws-status--draft,
+        .dark .rse-ws-status--high,
+        .dark .rse-ws-status--approaching {
             background-color: #451a03;
             color: #fde68a;
         }
 
-        .rse-ws-status--diproses {
+        .rse-ws-status--critical,
+        .rse-ws-status--breached,
+        .rse-ws-status--resolved_late {
+            background-color: #ffe4e6;
+            color: #9f1239;
+        }
+
+        .dark .rse-ws-status--critical,
+        .dark .rse-ws-status--breached,
+        .dark .rse-ws-status--resolved_late {
+            background-color: #4c0519;
+            color: #fecdd3;
+        }
+
+        .rse-ws-status--diproses,
+        .rse-ws-status--medium,
+        .rse-ws-status--on_track {
             background-color: #e0f2fe;
             color: #075985;
         }
 
-        .dark .rse-ws-status--diproses {
+        .dark .rse-ws-status--diproses,
+        .dark .rse-ws-status--medium,
+        .dark .rse-ws-status--on_track {
             background-color: #082f49;
             color: #bae6fd;
         }
 
+        .rse-ws-status--low,
+        .rse-ws-status--unscheduled {
+            background-color: #e2e8f0;
+            color: #334155;
+        }
+
+        .dark .rse-ws-status--low,
+        .dark .rse-ws-status--unscheduled {
+            background-color: #1e293b;
+            color: #cbd5e1;
+        }
+
         .rse-ws-status--selesai,
-        .rse-ws-status--published {
+        .rse-ws-status--published,
+        .rse-ws-status--resolved_on_time {
             background-color: #d1fae5;
             color: #065f46;
         }
 
         .dark .rse-ws-status--selesai,
-        .dark .rse-ws-status--published {
+        .dark .rse-ws-status--published,
+        .dark .rse-ws-status--resolved_on_time {
             background-color: #064e3b;
             color: #a7f3d0;
+        }
+
+        .rse-ws-sla-alert {
+            display: inline-flex;
+            align-items: center;
+            min-height: 44px;
+            padding: 0.4375rem 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: opacity 150ms ease;
+        }
+
+        .rse-ws-sla-alert:hover {
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+
+        .rse-ws-sla-alert:focus-visible {
+            outline: 2px solid var(--rse-focus);
+            outline-offset: 2px;
+        }
+
+        .rse-ws-sla-alert--danger {
+            background-color: #ffe4e6;
+            color: #9f1239;
+        }
+
+        .dark .rse-ws-sla-alert--danger {
+            background-color: #4c0519;
+            color: #fecdd3;
+        }
+
+        .rse-ws-sla-alert--warning {
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+
+        .dark .rse-ws-sla-alert--warning {
+            background-color: #451a03;
+            color: #fde68a;
         }
 
         .rse-ws-empty {
@@ -498,7 +577,8 @@
             .rse-ws-tab,
             .rse-ws-btn,
             .rse-ws-btn-secondary,
-            .rse-ws-unit-btn {
+            .rse-ws-unit-btn,
+            .rse-ws-sla-alert {
                 transition: none;
             }
 
@@ -683,9 +763,29 @@
                             <span class="rse-ws-metric-val">{{ $feedbackData['summary']['selesai'] }}</span>
                         </div>
                     </div>
-                    <a href="{{ $feedbackData['index_url'] }}" class="rse-ws-btn-secondary">
-                        {{ __('Lihat Semua') }}
-                    </a>
+                    <div class="rse-ws-actions">
+                        @if ($feedbackData['sla_breached_url'])
+                            <a
+                                href="{{ $feedbackData['sla_breached_url'] }}"
+                                class="rse-ws-sla-alert rse-ws-sla-alert--danger"
+                                data-rse-sla-alert="breached"
+                            >
+                                {{ __(':count Lewat SLA', ['count' => $feedbackData['summary']['sla_breached']]) }}
+                            </a>
+                        @endif
+                        @if ($feedbackData['sla_approaching_url'])
+                            <a
+                                href="{{ $feedbackData['sla_approaching_url'] }}"
+                                class="rse-ws-sla-alert rse-ws-sla-alert--warning"
+                                data-rse-sla-alert="approaching"
+                            >
+                                {{ __(':count Mendekati SLA', ['count' => $feedbackData['summary']['sla_approaching']]) }}
+                            </a>
+                        @endif
+                        <a href="{{ $feedbackData['index_url'] }}" class="rse-ws-btn-secondary">
+                            {{ __('Lihat Semua') }}
+                        </a>
+                    </div>
                 </div>
 
                 @if ($feedbackData['latest'] === [])
@@ -703,9 +803,11 @@
                             <thead>
                                 <tr>
                                     <th>{{ __('Tiket') }}</th>
-                                    <th>{{ __('Kategori') }}</th>
+                                    <th>{{ __('Prioritas') }}</th>
+                                    <th>{{ __('Unit Tujuan') }}</th>
                                     <th>{{ __('Ringkasan Keluhan') }}</th>
                                     <th>{{ __('Status') }}</th>
+                                    <th>{{ __('Status SLA') }}</th>
                                     <th>{{ __('Dikirim') }}</th>
                                     <th>{{ __('Aksi') }}</th>
                                 </tr>
@@ -714,11 +816,21 @@
                                 @foreach ($feedbackData['latest'] as $row)
                                     <tr>
                                         <td class="rse-ws-mono">{{ $row['ticket'] }}</td>
-                                        <td>{{ $row['categories'] }}</td>
+                                        <td>
+                                            <span class="rse-ws-status rse-ws-status--{{ $row['priority'] }}">
+                                                {{ $row['priority_label'] }}
+                                            </span>
+                                        </td>
+                                        <td>{{ $row['unit'] }}</td>
                                         <td>{{ $row['detail'] }}</td>
                                         <td>
                                             <span class="rse-ws-status rse-ws-status--{{ $row['status'] }}">
                                                 {{ $row['status_label'] }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <span class="rse-ws-status rse-ws-status--{{ $row['sla_status'] }}">
+                                                {{ $row['sla_label'] }}
                                             </span>
                                         </td>
                                         <td>{{ $row['submitted'] }}</td>

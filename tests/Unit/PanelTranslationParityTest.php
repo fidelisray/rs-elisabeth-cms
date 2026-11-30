@@ -13,6 +13,7 @@ class PanelTranslationParityTest extends TestCase
      * @var list<string>
      */
     private const SCAN_PATHS = [
+        'app/Actions/FollowUpFeedback.php',
         'app/Exceptions/ExportAbortedException.php',
         'app/Filament',
         'app/Enums',
@@ -24,7 +25,9 @@ class PanelTranslationParityTest extends TestCase
         'app/Services/DashboardKpiService.php',
         'app/Services/DynamicForm/DynamicFormLogicEvaluator.php',
         'app/Services/Export',
+        'app/Services/FeedbackService.php',
         'app/Services/IntegrationTelemetryService.php',
+        'app/Services/QuestionnaireAnalyticsService.php',
         'resources/views/filament',
     ];
 

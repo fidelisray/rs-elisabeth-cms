@@ -181,13 +181,21 @@ class AuditedExportsTest extends TestCase
             'Kategori',
             'Isi Keluhan',
             'Solusi yang Diharapkan',
+            'Prioritas',
+            'Unit Tujuan',
+            'Target SLA',
+            'Waktu Selesai',
+            'Status SLA',
+            'Jumlah Tindak Lanjut',
             'Catatan Internal',
         ], $sheetRows[0]);
         $this->assertSame('FB-20261101-EXP001', $sheetRows[1][0]);
         $this->assertSame('Diproses', $sheetRows[1][2]);
         $this->assertSame('081234567890', $sheetRows[1][6]);
         $this->assertIsString($sheetRows[1][6]);
-        $this->assertSame('CATATAN-INTERNAL-SUPER-ADMIN-ONLY', $sheetRows[1][10]);
+        $this->assertSame('Sedang', $sheetRows[1][10]);
+        $this->assertSame(0, $sheetRows[1][15]);
+        $this->assertSame('CATATAN-INTERNAL-SUPER-ADMIN-ONLY', $sheetRows[1][16]);
 
         $superAdminLog = AuditLog::where('action', 'report.exported')->latest('id')->firstOrFail();
         $this->assertTrue($superAdminLog->metadata['included_internal_note']);
@@ -270,6 +278,10 @@ class AuditedExportsTest extends TestCase
 
         $this->assertStringContainsString('FB-20261001-ANON01', $anonCsv);
         $this->assertStringContainsString('Antrean loket pagi panjang.', $anonCsv);
+        $this->assertStringContainsString('Prioritas', $anonCsv);
+        $this->assertStringContainsString('Unit Tujuan', $anonCsv);
+        $this->assertStringContainsString('Status SLA', $anonCsv);
+        $this->assertStringContainsString('Jumlah Tindak Lanjut', $anonCsv);
         $this->assertStringContainsString('Catatan Internal', $anonCsv);
         $this->assertStringNotContainsString('Nama Pelapor', $anonCsv);
         $this->assertStringNotContainsString('Nama Pasien', $anonCsv);

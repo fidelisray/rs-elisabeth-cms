@@ -97,6 +97,9 @@ class ListFeedbacks extends ListRecords
 
         return array_filter([
             'status' => filled($filters['status']['value'] ?? null) ? (string) $filters['status']['value'] : null,
+            'priority' => filled($filters['priority']['value'] ?? null) ? (string) $filters['priority']['value'] : null,
+            'assigned_unit' => filled($filters['assigned_unit']['value'] ?? null) ? (string) $filters['assigned_unit']['value'] : null,
+            'sla_status' => filled($filters['sla_status']['value'] ?? null) ? (string) $filters['sla_status']['value'] : null,
             'unresolved' => (bool) ($filters['unresolved']['isActive'] ?? false) ?: null,
             'date_from' => filled($filters['submitted_at']['from'] ?? null) ? (string) $filters['submitted_at']['from'] : null,
             'date_to' => filled($filters['submitted_at']['until'] ?? null) ? (string) $filters['submitted_at']['until'] : null,

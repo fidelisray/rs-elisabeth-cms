@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Enums\AdminNavigationGroup;
 use App\Filament\Pages\Auth\CustomProfile;
 use App\Filament\Widgets\DashboardKpiOverviewWidget;
+use App\Filament\Widgets\DashboardQuestionnaireSatisfactionChartWidget;
 use App\Filament\Widgets\PatientVoiceWorkspaceWidget;
 use App\Http\Controllers\Admin\DownloadDynamicFormUploadController;
 use App\Http\Controllers\Admin\SwitchPanelLocaleController;
@@ -88,6 +89,7 @@ class AdminPanelProvider extends PanelProvider
             ->widgets([
                 DashboardKpiOverviewWidget::class,
                 PatientVoiceWorkspaceWidget::class,
+                DashboardQuestionnaireSatisfactionChartWidget::class,
             ])
             ->navigationGroups(
                 collect(AdminNavigationGroup::cases())

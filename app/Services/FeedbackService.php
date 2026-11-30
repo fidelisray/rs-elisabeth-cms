@@ -32,9 +32,18 @@ class FeedbackService
     ];
 
     /**
-     * Ringkasan feedback untuk dashboard.
+     * Ringkasan feedback untuk dashboard (termasuk agregat SLA non-PII).
      *
-     * @return array{total: int, baru: int, diproses: int, selesai: int}
+     * @return array{
+     *     total: int,
+     *     baru: int,
+     *     diproses: int,
+     *     selesai: int,
+     *     sla_breached: int,
+     *     sla_approaching: int,
+     *     sla_on_track: int,
+     *     critical_open: int
+     * }
      */
     public function getFeedbackSummary(): array
     {
@@ -43,11 +52,20 @@ class FeedbackService
             ->groupBy('status')
             ->pluck('total', 'status');
 
+        $now = now((string) config('app.timezone', 'Asia/Jakarta'));
+
         return [
             'total' => (int) $counts->sum(),
             'baru' => (int) ($counts['baru'] ?? 0),
             'diproses' => (int) ($counts['diproses'] ?? 0),
             'selesai' => (int) ($counts['selesai'] ?? 0),
+            'sla_breached' => Feedback::query()->slaBreached($now)->count(),
+            'sla_approaching' => Feedback::query()->slaApproaching($now)->count(),
+            'sla_on_track' => Feedback::query()->slaOnTrack($now)->count(),
+            'critical_open' => Feedback::query()
+                ->whereIn('status', ['baru', 'diproses'])
+                ->where('priority', 'critical')
+                ->count(),
         ];
     }
 

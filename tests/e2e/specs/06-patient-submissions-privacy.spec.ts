@@ -72,10 +72,12 @@ test.describe('Patient Submissions Privacy & Strict Super Admin Follow-Up', () =
             await expect(modal).toBeVisible();
 
             await modal.locator('select').first().selectOption('diproses');
-            await modal.locator('textarea').first().fill('Ditindaklanjuti pada pengujian Playwright E2E.');
+            await modal.locator('textarea').first().fill('E2E-SECRET-INTERNAL-NOTE-ONLY-SUPER-ADMIN');
             await modal.locator('button[type="submit"]').first().click();
 
             await expect(page.locator('main')).toContainText(/Diproses|In Progress/i, { timeout: 10_000 });
+            await expect(page.locator('[data-rse-feedback-timeline]')).toBeVisible();
+            await expect(page.locator('[data-rse-feedback-timeline]')).toContainText('E2E-SECRET-INTERNAL-NOTE-ONLY-SUPER-ADMIN');
 
             // 4. Super Admin juga melihat aksi Ekspor Data pada Kuesioner Kepuasan.
             await page.goto('/admin/questionnaires', { waitUntil: 'networkidle' });
@@ -96,10 +98,12 @@ test.describe('Patient Submissions Privacy & Strict Super Admin Follow-Up', () =
 
             const errors = attachErrorTracker(page);
 
-            // Marketing tanpa View:SystemMonitor tidak boleh melihat kartu SIMRS & Antrean Sistem pada Dashboard.
+            // Marketing tanpa View:SystemMonitor tidak boleh melihat kartu SIMRS & Antrean Sistem pada Dashboard,
+            // tetapi melihat grafik kepuasan pasien karena memiliki izin ViewAny:QuestionnaireResponse.
             await page.goto('/admin', { waitUntil: 'networkidle' });
             await expect(page.locator('[data-rse-dashboard-kpi-strip]')).toBeVisible();
             await expect(page.locator('[data-rse-kpi-card="system_health"]')).toHaveCount(0);
+            await expect(page.locator('[data-rse-satisfaction-chart="dashboard"]')).toBeVisible();
 
             await page.goto('/admin/feedbacks/feedback', { waitUntil: 'networkidle' });
             await expect(page.getByRole('button', { name: /Ekspor Data|Export Data/i })).toHaveCount(0);
@@ -112,6 +116,8 @@ test.describe('Patient Submissions Privacy & Strict Super Admin Follow-Up', () =
             await page.waitForLoadState('networkidle');
 
             await expect(page.locator('main')).toContainText(PII_SENTINELS.ticket);
+            await expect(page.locator('[data-rse-feedback-timeline]')).toBeVisible();
+            await expect(page.locator('main')).not.toContainText('E2E-SECRET-INTERNAL-NOTE-ONLY-SUPER-ADMIN');
             await expect(page.getByRole('button', { name: /Tindak lanjut|Follow Up/i })).toHaveCount(0);
 
             // Tanpa Export:QuestionnaireResponse, tombol Ekspor Data juga tersembunyi di Kuesioner Kepuasan.

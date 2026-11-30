@@ -55,6 +55,7 @@ class FeedbackExportService
         $timezone = (string) config('app.timezone', 'Asia/Jakarta');
 
         $orderedQuery = (clone $filteredQuery)
+            ->withCount('followups')
             ->reorder()
             ->orderByDesc('submitted_at')
             ->orderByDesc('id');
@@ -116,6 +117,12 @@ class FeedbackExportService
         $headers[] = 'Kategori';
         $headers[] = 'Isi Keluhan';
         $headers[] = 'Solusi yang Diharapkan';
+        $headers[] = 'Prioritas';
+        $headers[] = 'Unit Tujuan';
+        $headers[] = 'Target SLA';
+        $headers[] = 'Waktu Selesai';
+        $headers[] = 'Status SLA';
+        $headers[] = 'Jumlah Tindak Lanjut';
 
         if ($includeInternalNote) {
             $headers[] = 'Catatan Internal';
@@ -131,6 +138,14 @@ class FeedbackExportService
     {
         $submittedAt = $feedback->submitted_at
             ? $feedback->submitted_at->copy()->timezone($timezone)->format('Y-m-d H:i:s')
+            : '';
+
+        $slaDueAt = $feedback->sla_due_at
+            ? $feedback->sla_due_at->copy()->timezone($timezone)->format('Y-m-d H:i:s')
+            : '';
+
+        $resolvedAt = $feedback->resolved_at
+            ? $feedback->resolved_at->copy()->timezone($timezone)->format('Y-m-d H:i:s')
             : '';
 
         $relation = trim((string) $feedback->relation_to_patient);
@@ -169,6 +184,12 @@ class FeedbackExportService
         $row[] = implode(', ', $categories);
         $row[] = (string) $feedback->complaint_detail;
         $row[] = (string) ($feedback->expected_solution ?? '');
+        $row[] = $feedback->priorityEnum()->bakuLabel();
+        $row[] = $feedback->formattedAssignedUnit(baku: true) ?? '';
+        $row[] = $slaDueAt;
+        $row[] = $resolvedAt;
+        $row[] = $feedback->slaStatus()->bakuLabel();
+        $row[] = (int) ($feedback->followups_count ?? 0);
 
         if ($includeInternalNote) {
             $row[] = (string) ($feedback->internal_note ?? '');

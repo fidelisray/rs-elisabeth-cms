@@ -89,11 +89,18 @@ class PatientVoiceWorkspaceWidget extends Widget
                     (array) ($item->categories ?? []),
                     static fn ($cat): bool => is_string($cat) && trim($cat) !== '',
                 ));
+                $priority = $item->priorityEnum();
+                $slaStatus = $item->slaStatus();
 
                 return [
                     'ticket' => $item->ticket_number,
                     'categories' => $categories !== [] ? implode(', ', $categories) : '-',
                     'detail' => Str::limit(trim((string) $item->complaint_detail), 120, '...'),
+                    'priority' => $priority->value,
+                    'priority_label' => $priority->label(),
+                    'unit' => $item->formattedAssignedUnit() ?? '-',
+                    'sla_status' => $slaStatus->value,
+                    'sla_label' => $slaStatus->label(),
                     'status' => $item->status,
                     'status_label' => FeedbackResource::statusLabel($item->status),
                     'submitted' => optional($item->submitted_at)->format('d M Y, H:i') ?? '-',
@@ -102,19 +109,31 @@ class PatientVoiceWorkspaceWidget extends Widget
             })->all();
 
             $unresolvedCount = (int) ($summary['baru'] ?? 0) + (int) ($summary['diproses'] ?? 0);
+            $slaBreached = (int) ($summary['sla_breached'] ?? 0);
+            $slaApproaching = (int) ($summary['sla_approaching'] ?? 0);
+
+            $tabCountText = $slaBreached > 0
+                ? __(':count Lewat SLA', ['count' => $slaBreached])
+                : ($unresolvedCount > 0
+                    ? __(':count terbuka', ['count' => $unresolvedCount])
+                    : (string) ((int) ($summary['total'] ?? 0)));
 
             $tabs[] = [
                 'key' => 'feedback',
                 'label' => __('Kritik & Saran'),
-                'count_text' => $unresolvedCount > 0
-                    ? __(':count terbuka', ['count' => $unresolvedCount])
-                    : (string) ((int) ($summary['total'] ?? 0)),
+                'count_text' => $tabCountText,
             ];
 
             $feedbackData = [
                 'summary' => $summary,
                 'latest' => $latest,
                 'index_url' => FeedbackResource::getUrl('index'),
+                'sla_breached_url' => $slaBreached > 0
+                    ? FeedbackResource::getUrl('index', ['filters' => ['sla_status' => ['value' => 'breached']]])
+                    : null,
+                'sla_approaching_url' => $slaApproaching > 0
+                    ? FeedbackResource::getUrl('index', ['filters' => ['sla_status' => ['value' => 'approaching']]])
+                    : null,
             ];
         }
 

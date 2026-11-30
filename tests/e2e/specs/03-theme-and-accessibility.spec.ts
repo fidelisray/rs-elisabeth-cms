@@ -115,6 +115,18 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
             }
         }
 
+        // Uji klik kontrol interaktif grafik kepuasan pasien di Dasbor (R-35).
+        const dashboardChart = page.locator('[data-rse-satisfaction-chart="dashboard"]');
+        if ((await dashboardChart.count()) > 0) {
+            await expect(dashboardChart).toBeVisible();
+            for (const periodKey of ['week', 'month', 'year', 'day']) {
+                const btn = dashboardChart.locator(`[data-rse-chart-period="${periodKey}"]`);
+                await btn.click();
+                await expect(btn).toHaveAttribute('aria-pressed', 'true');
+            }
+            await dashboardChart.locator('[data-rse-chart-refresh]').click();
+        }
+
         const originalViewport = page.viewportSize();
         await page.setViewportSize({ width: 390, height: 844 });
         const mobileMetrics = await page.evaluate(() => ({
@@ -135,6 +147,37 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
             await page.waitForLoadState('networkidle');
             await expect(page.locator('[data-rse-system-monitor]')).toBeVisible();
         }
+
+        errors.assertZeroErrors();
+    });
+
+    test('renders live Patient Satisfaction Analytics chart on Questionnaires page with WCAG AA Light and Dark compliance', async ({ page }) => {
+        const errors = attachErrorTracker(page);
+
+        await page.goto('/admin/questionnaires', { waitUntil: 'networkidle' });
+        const resourceChart = page.locator('[data-rse-satisfaction-chart="resource"]');
+        await expect(resourceChart).toBeVisible();
+        await expect(resourceChart.locator('canvas')).toBeVisible();
+
+        await resourceChart.locator('[data-rse-chart-unit="rawat-jalan"]').click();
+        await expect(resourceChart.locator('[data-rse-chart-unit="rawat-jalan"]')).toHaveAttribute('aria-pressed', 'true');
+        await resourceChart.locator('[data-rse-chart-period="month"]').click();
+        await expect(resourceChart.locator('[data-rse-chart-period="month"]')).toHaveAttribute('aria-pressed', 'true');
+        await resourceChart.locator('[data-rse-chart-refresh]').click();
+        await auditWcagAA(page, 'Questionnaires Analytics Light (/admin/questionnaires)');
+
+        await page.evaluate(() => {
+            localStorage.setItem('theme', 'dark');
+        });
+        await page.reload({ waitUntil: 'networkidle' });
+        await expect
+            .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
+            .toBe(true);
+        await auditWcagAA(page, 'Questionnaires Analytics Dark (/admin/questionnaires)');
+
+        await page.evaluate(() => {
+            localStorage.setItem('theme', 'light');
+        });
 
         errors.assertZeroErrors();
     });

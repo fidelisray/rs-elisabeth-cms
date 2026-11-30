@@ -3,6 +3,9 @@
 namespace App\Filament\Resources\Feedbacks;
 
 use App\Enums\AdminNavigationGroup;
+use App\Enums\FeedbackPriority;
+use App\Enums\FeedbackSlaStatus;
+use App\Enums\HospitalComplaintUnit;
 use App\Filament\Resources\Feedbacks\Pages\ListFeedbacks;
 use App\Filament\Resources\Feedbacks\Pages\ViewFeedback;
 use App\Models\Feedback;
@@ -10,6 +13,7 @@ use BackedEnum;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -19,6 +23,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 
 class FeedbackResource extends Resource
 {
@@ -82,16 +87,51 @@ class FeedbackResource extends Resource
             TextColumn::make('ticket_number')->label(__('Tiket'))->searchable()->sortable(),
             TextColumn::make('reporter_name')->label(__('Pelapor'))->searchable(),
             TextColumn::make('patient_name')->label(__('Pasien'))->searchable(),
+            TextColumn::make('priority')
+                ->label(__('Prioritas'))
+                ->badge()
+                ->formatStateUsing(fn (Feedback $record): string => $record->priorityEnum()->label())
+                ->color(fn (Feedback $record): string => $record->priorityEnum()->color())
+                ->sortable(),
+            TextColumn::make('assigned_unit')
+                ->label(__('Unit Tujuan'))
+                ->state(fn (Feedback $record): string => $record->formattedAssignedUnit() ?? '-')
+                ->toggleable(),
             TextColumn::make('status')
                 ->label(__('Status'))
                 ->badge()
                 ->formatStateUsing(fn (?string $state): string => self::statusLabel($state))
                 ->color(fn (?string $state): string => self::statusColor($state)),
+            TextColumn::make('sla_status')
+                ->label(__('Status SLA'))
+                ->badge()
+                ->state(fn (Feedback $record): string => $record->slaStatus()->label())
+                ->color(fn (Feedback $record): string => $record->slaStatus()->color())
+                ->tooltip(fn (Feedback $record): ?string => $record->sla_due_at
+                    ? __('Target SLA: :time WIB', ['time' => $record->sla_due_at->format('d M Y H:i')])
+                    : null),
             TextColumn::make('submitted_at')->label(__('Dikirim'))->dateTime('d M Y H:i')->sortable(),
         ])->filters([
             SelectFilter::make('status')
                 ->label(__('Status'))
                 ->options(fn (): array => self::statusOptions()),
+            SelectFilter::make('priority')
+                ->label(__('Prioritas'))
+                ->options(fn (): array => FeedbackPriority::options()),
+            SelectFilter::make('assigned_unit')
+                ->label(__('Unit Tujuan'))
+                ->options(fn (): array => HospitalComplaintUnit::options()),
+            SelectFilter::make('sla_status')
+                ->label(__('Status SLA'))
+                ->options(fn (): array => FeedbackSlaStatus::options())
+                ->query(function (Builder $query, array $data): Builder {
+                    $value = $data['value'] ?? null;
+                    if (! filled($value)) {
+                        return $query;
+                    }
+
+                    return $query->filterBySlaStatus((string) $value);
+                }),
             Filter::make('unresolved')
                 ->label(__('Belum Selesai (Baru & Diproses)'))
                 ->query(fn (Builder $query): Builder => $query->whereIn('status', ['baru', 'diproses'])),
@@ -125,24 +165,54 @@ class FeedbackResource extends Resource
                 TextEntry::make('submitted_at')->label(__('Dikirim'))->dateTime('d M Y H:i'),
                 TextEntry::make('reporter_name')->label(__('Pelapor')),
                 TextEntry::make('relation_to_patient')->label(__('Hubungan dengan pasien')),
-                TextEntry::make('relation_other')->label(__('Hubungan lainnya'))->placeholder('—'),
+                TextEntry::make('relation_other')->label(__('Hubungan lainnya'))->placeholder('-'),
                 TextEntry::make('patient_name')->label(__('Pasien')),
                 TextEntry::make('phone_number')->label(__('Telepon')),
                 TextEntry::make('locale')->label(__('Bahasa')),
             ])->columnSpanFull(),
             Section::make(__('Isi laporan'))->schema([
                 TextEntry::make('categories')->label(__('Kategori'))->listWithLineBreaks(),
-                TextEntry::make('category_other')->label(__('Kategori lainnya'))->placeholder('—'),
+                TextEntry::make('category_other')->label(__('Kategori lainnya'))->placeholder('-'),
                 TextEntry::make('complaint_detail')->label(__('Keluhan lengkap')),
                 TextEntry::make('expected_solution')->label(__('Solusi yang diharapkan')),
             ])->columnSpanFull(),
-            Section::make(__('Tindak lanjut'))->schema([
+            Section::make(__('Tindak lanjut'))->columns(2)->schema([
                 TextEntry::make('status')
                     ->label(__('Status'))
                     ->badge()
                     ->formatStateUsing(fn (?string $state): string => self::statusLabel($state))
                     ->color(fn (?string $state): string => self::statusColor($state)),
-                TextEntry::make('internal_note')->label(__('Catatan internal'))->placeholder(__('Belum ada catatan.')),
+                TextEntry::make('priority')
+                    ->label(__('Prioritas'))
+                    ->badge()
+                    ->state(fn (Feedback $record): string => $record->priorityEnum()->label())
+                    ->color(fn (Feedback $record): string => $record->priorityEnum()->color()),
+                TextEntry::make('assigned_unit')
+                    ->label(__('Unit Tujuan'))
+                    ->state(fn (Feedback $record): string => $record->formattedAssignedUnit() ?? __('Belum ditetapkan')),
+                TextEntry::make('sla_due_at')
+                    ->label(__('Target SLA'))
+                    ->dateTime('d M Y H:i')
+                    ->placeholder('-'),
+                TextEntry::make('sla_status')
+                    ->label(__('Status SLA'))
+                    ->badge()
+                    ->state(fn (Feedback $record): string => $record->slaStatus()->label())
+                    ->color(fn (Feedback $record): string => $record->slaStatus()->color()),
+                TextEntry::make('resolved_at')
+                    ->label(__('Waktu Selesai'))
+                    ->dateTime('d M Y H:i')
+                    ->placeholder('-'),
+                TextEntry::make('internal_note')
+                    ->label(__('Catatan internal terakhir'))
+                    ->placeholder(__('Belum ada catatan.'))
+                    ->visible(fn (): bool => Auth::user()?->isSuperAdmin() === true)
+                    ->columnSpanFull(),
+            ])->columnSpanFull(),
+            Section::make(__('Riwayat tindak lanjut'))->schema([
+                ViewEntry::make('followup_timeline')
+                    ->hiddenLabel()
+                    ->view('filament.resources.feedbacks.components.followup-timeline'),
             ])->columnSpanFull(),
         ]);
     }
