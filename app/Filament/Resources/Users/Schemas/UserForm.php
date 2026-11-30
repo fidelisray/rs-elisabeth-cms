@@ -46,7 +46,9 @@ class UserForm
                     ->relationship(
                         'roles',
                         'name',
-                        modifyQueryUsing: fn ($query) => $query->where('name', '!=', Role::SUPER_ADMIN),
+                        modifyQueryUsing: fn ($query) => $query
+                            ->where('name', '!=', Role::SUPER_ADMIN)
+                            ->where('guard_name', Role::DEFAULT_GUARD),
                     )
                     ->getOptionLabelFromRecordUsing(fn ($record) => str($record->name)->headline())
                     ->preload()

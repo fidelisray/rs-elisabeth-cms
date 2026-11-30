@@ -120,7 +120,7 @@ class User extends Authenticatable implements FilamentUser
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->is_active && $this->roles()->exists();
+        return $this->is_active && $this->roles()->where('guard_name', Role::DEFAULT_GUARD)->exists();
     }
 
     /**

@@ -36,7 +36,8 @@ class RolePolicy
 
     public function update(AuthUser $authUser, \Spatie\Permission\Models\Role $role): bool
     {
-        return $this->isSuperAdmin($authUser);
+        // Role super_admin selalu memegang seluruh izin otomatis via PermissionSeeder (View-only di panel).
+        return $this->isSuperAdmin($authUser) && $role->name !== Role::SUPER_ADMIN;
     }
 
     public function delete(AuthUser $authUser, \Spatie\Permission\Models\Role $role): bool

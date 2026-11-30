@@ -14,6 +14,7 @@ use App\Filament\Resources\News\NewsResource;
 use App\Filament\Resources\OnlineLibraries\OnlineLibraryResource;
 use App\Filament\Resources\Promotions\PromotionResource;
 use App\Filament\Resources\Questionnaires\QuestionnaireResource;
+use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\RoomFacilities\RoomFacilityResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Widgets\FeedbackSectionWidget;
@@ -31,7 +32,6 @@ use App\Models\QuestionnaireResponse;
 use App\Models\Role;
 use App\Models\RoomFacility;
 use App\Models\User;
-use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
@@ -937,14 +937,18 @@ class CmsNavigationLocalizationTest extends TestCase
                     'Fasilitas & Layanan',
                     'Formulir Kuesioner Kustom',
                     'Kamar Rawat Inap',
-                    'Kritik & Saran',
-                    'Kuesioner Kepuasan',
-                    'Pengguna',
-                    'Peran',
                     'Perpustakaan Online',
                     'Profil Dokter',
                     'Promosi',
                     'Respons Formulir Kustom',
+                ],
+                'custom_tab' => 'Izin Khusus',
+                'custom_labels' => [
+                    'Akses Monitor Sistem & Integrasi',
+                    'Jalankan Invalidasi Cache Web Manual',
+                    'Ekspor Data Kritik & Saran (CSV/XLSX)',
+                    'Ekspor Data Kuesioner Kepuasan (CSV/XLSX)',
+                    'Ekspor Respons Formulir Kustom (CSV/XLSX)',
                 ],
             ],
             'en' => [
@@ -956,14 +960,18 @@ class CmsNavigationLocalizationTest extends TestCase
                     'Custom Questionnaire Response',
                     'Doctor Profile',
                     'Facility & Service',
-                    'Feedback',
                     'Inpatient Room',
                     'News',
                     'Online Library',
                     'Promotion',
-                    'Role',
-                    'Satisfaction Questionnaire',
-                    'User',
+                ],
+                'custom_tab' => 'Custom Permissions',
+                'custom_labels' => [
+                    'View System & Integrations Monitor',
+                    'Trigger Manual Web Cache Invalidation',
+                    'Export Patient Feedback (CSV/XLSX)',
+                    'Export Satisfaction Questionnaires (CSV/XLSX)',
+                    'Export Custom Form Responses (CSV/XLSX)',
                 ],
             ],
         ];
@@ -976,6 +984,15 @@ class CmsNavigationLocalizationTest extends TestCase
 
             $this->assertSame($case['heading'], $this->extractPageHeading($html), "[{$locale}] Shield create heading mismatch");
             $this->assertSame($this->expectedDocumentTitle($case['heading']), $this->extractPageTitle($html));
+
+            // Kolom teks bebas Guard Name tidak lagi muncul di form Peran (terkunci otomatis ke 'web').
+            $response->assertDontSee('Guard Name');
+
+            // Tab Izin Khusus & 5 izin aditif Fase 1 tampil terlokalisasi penuh.
+            $response->assertSee($case['custom_tab']);
+            foreach ($case['custom_labels'] as $customLabel) {
+                $response->assertSee($customLabel);
+            }
 
             $sectionHeadings = $this->extractSectionHeadings($html);
             $this->assertCount(count($case['sections']), $sectionHeadings, "[{$locale}] Unexpected Shield section count.");

@@ -104,7 +104,8 @@ class AdminPanelProvider extends PanelProvider
                     ->navigationLabel(static fn (): string => __('Peran'))
                     ->modelLabel(static fn (): string => __('model.role'))
                     ->pluralModelLabel(static fn (): string => __('Peran'))
-                    ->navigationSort(2),
+                    ->navigationSort(2)
+                    ->localizePermissionLabels(),
                 SpatieTranslatablePlugin::make()
                     ->defaultLocales(config('app.supported_locales', ['id', 'en']))
                     ->getLocaleLabelUsing(static fn (string $locale): string => match ($locale) {

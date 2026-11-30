@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
@@ -10,7 +11,7 @@ class PatientSubmissionPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->is_active && $user->roles()->exists();
+        return $user->is_active && $user->roles()->where('guard_name', Role::DEFAULT_GUARD)->exists();
     }
 
     public function view(User $user, Model $record): bool
