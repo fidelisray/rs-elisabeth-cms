@@ -18,12 +18,13 @@ class DynamicFormAnalyticsService
 {
     public function __construct(
         private readonly DynamicFormVersionService $versionService,
+        private readonly ?DynamicFormAnswerFilterService $answerFilterService = null,
     ) {}
 
     /**
      * Hasilkan ringkasan metrik dan analitik per pertanyaan berdasarkan filter aktif.
      *
-     * @param  array{version_id?: int|string|null, date_from?: ?string, date_to?: ?string}  $filters
+     * @param  array{version_id?: int|string|null, date_from?: ?string, date_to?: ?string, answer_filter?: array<string, mixed>|null}  $filters
      * @return array<string, mixed>
      */
     public function summarize(DynamicForm $form, array $filters = []): array
@@ -33,8 +34,10 @@ class DynamicFormAnalyticsService
             : null;
         $dateFrom = filled($filters['date_from'] ?? null) ? (string) $filters['date_from'] : null;
         $dateTo = filled($filters['date_to'] ?? null) ? (string) $filters['date_to'] : null;
+        $rawAnswerFilter = is_array($filters['answer_filter'] ?? null) ? $filters['answer_filter'] : null;
+        $normalizedAnswerFilter = $this->answerFilterService()->normalize($form, $rawAnswerFilter, $versionId);
 
-        $submissionQuery = $this->filteredSubmissionsQuery($form, $versionId, $dateFrom, $dateTo);
+        $submissionQuery = $this->filteredSubmissionsQuery($form, $versionId, $dateFrom, $dateTo, $normalizedAnswerFilter);
 
         $totalSubmissions = (clone $submissionQuery)->count();
         $lastSubmittedRaw = (clone $submissionQuery)->max('submitted_at');
@@ -94,6 +97,7 @@ class DynamicFormAnalyticsService
                 'version_id' => $versionId,
                 'date_from' => $dateFrom,
                 'date_to' => $dateTo,
+                'answer_filter' => $normalizedAnswerFilter,
             ],
             'summary' => [
                 'total_submissions' => $totalSubmissions,
@@ -161,6 +165,7 @@ class DynamicFormAnalyticsService
     }
 
     /**
+     * @param  array<string, mixed>|null  $answerFilter
      * @return Builder<DynamicFormSubmission>
      */
     public function filteredSubmissionsQuery(
@@ -168,6 +173,7 @@ class DynamicFormAnalyticsService
         ?int $versionId = null,
         ?string $dateFrom = null,
         ?string $dateTo = null,
+        ?array $answerFilter = null,
     ): Builder {
         $query = DynamicFormSubmission::query()
             ->where('dynamic_form_id', $form->id);
@@ -184,7 +190,22 @@ class DynamicFormAnalyticsService
             $query->where('submitted_at', '<=', Carbon::parse((string) $dateTo)->endOfDay());
         }
 
+        if (is_array($answerFilter)) {
+            $normalized = isset($answerFilter['field_type'], $answerFilter['operator_label'])
+                ? $answerFilter
+                : $this->answerFilterService()->normalize($form, $answerFilter, $versionId);
+
+            if ($normalized !== null) {
+                $this->answerFilterService()->applyToSubmissionsQuery($query, $form, $normalized);
+            }
+        }
+
         return $query;
+    }
+
+    private function answerFilterService(): DynamicFormAnswerFilterService
+    {
+        return $this->answerFilterService ?? app(DynamicFormAnswerFilterService::class);
     }
 
     /**

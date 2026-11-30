@@ -24,6 +24,7 @@ use App\Models\Promotion;
 use App\Models\QuestionnaireResponse;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\DynamicForm\DynamicFormSubmissionService;
 use App\Services\DynamicForm\DynamicFormVersionService;
 use App\Support\QuestionnaireDefinition;
 use Database\Seeders\PermissionSeeder;
@@ -329,6 +330,25 @@ $versionService->syncDraftStructure($dynamicForm, [
     ],
 ], false);
 $versionService->publishDraftVersion($dynamicForm, $marketing->email);
+
+/** @var DynamicFormSubmissionService $submissionService */
+$submissionService = app(DynamicFormSubmissionService::class);
+$submissionService->submit($dynamicForm, [
+    'locale' => 'id',
+    'source' => 'web_public',
+    'answers' => [
+        'rating_pelayanan' => 5,
+        'saran_singkat' => 'Pelayanan cepat dan ramah',
+    ],
+]);
+$submissionService->submit($dynamicForm, [
+    'locale' => 'id',
+    'source' => 'qr_barcode',
+    'answers' => [
+        'rating_pelayanan' => 2,
+        'saran_singkat' => 'Ruang tunggu perlu tambahan kursi',
+    ],
+]);
 
 app(PermissionRegistrar::class)->forgetCachedPermissions();
 

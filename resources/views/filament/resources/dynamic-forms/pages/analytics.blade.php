@@ -72,6 +72,46 @@
                 }
             }
 
+            .rse-dfa-answer-row {
+                margin-top: 1rem;
+                padding-top: 1rem;
+                border-top: 1px solid var(--rse-a-divider);
+            }
+
+            .rse-dfa-answer-grid {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 0.875rem;
+                align-items: end;
+            }
+
+            @media (min-width: 640px) {
+                .rse-dfa-answer-grid {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+            }
+
+            @media (min-width: 1024px) {
+                .rse-dfa-answer-grid {
+                    grid-template-columns: 1.4fr 1fr 1fr 1.2fr;
+                }
+            }
+
+            .rse-dfa-segment-banner {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem;
+                margin-top: 0.875rem;
+                padding: 0.625rem 0.875rem;
+                border-radius: 0.5rem;
+                background-color: var(--rse-a-badge-bg);
+                color: var(--rse-a-badge-text);
+                font-size: 0.8125rem;
+                font-weight: 600;
+            }
+
             .rse-dfa-input {
                 width: 100%;
                 min-height: 44px;
@@ -218,7 +258,98 @@
                 </div>
             </div>
 
-            <div wire:loading.flex wire:target="versionFilter,dateFrom,dateTo,resetFilters" style="align-items: center; gap: 0.5rem; margin-top: 0.875rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; background-color: var(--rse-a-muted); font-size: 0.8125rem;">
+            @if (! empty($answerFieldOptions))
+                <div class="rse-dfa-answer-row">
+                    <div class="rse-dfa-answer-grid">
+                        <div>
+                            <label for="dfa-answer-field" style="display: block; font-size: 0.75rem; font-weight: 700; margin-bottom: 0.375rem; color: var(--rse-a-text-secondary);">
+                                {{ __('Filter Segmen Jawaban (Pertanyaan)') }}
+                            </label>
+                            <select id="dfa-answer-field" class="rse-dfa-input" wire:model.live="answerFieldKey">
+                                <option value="">{{ __('Semua Responden (Tanpa Filter Jawaban)') }}</option>
+                                @foreach ($answerFieldOptions as $fieldKey => $fieldLabel)
+                                    <option value="{{ $fieldKey }}">{{ $fieldLabel }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        @if ($selectedAnswerFieldType === 'matrix_grid')
+                            <div>
+                                <label for="dfa-answer-row" style="display: block; font-size: 0.75rem; font-weight: 700; margin-bottom: 0.375rem; color: var(--rse-a-text-secondary);">
+                                    {{ __('Baris Matriks') }}
+                                </label>
+                                <select id="dfa-answer-row" class="rse-dfa-input" wire:model.live="answerRowKey">
+                                    <option value="{{ \App\Services\DynamicForm\DynamicFormAnswerFilterService::ALL_MATRIX_ROWS }}">
+                                        {{ __('Semua Baris Matriks') }}
+                                    </option>
+                                    @foreach ($answerMatrixRowOptions as $rowKey => $rowLabel)
+                                        <option value="{{ $rowKey }}">{{ $rowLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+
+                        @if (! empty($answerOperatorOptions) && count($answerOperatorOptions) > 1)
+                            <div>
+                                <label for="dfa-answer-operator" style="display: block; font-size: 0.75rem; font-weight: 700; margin-bottom: 0.375rem; color: var(--rse-a-text-secondary);">
+                                    {{ __('Kondisi') }}
+                                </label>
+                                <select id="dfa-answer-operator" class="rse-dfa-input" wire:model.live="answerOperator">
+                                    @foreach ($answerOperatorOptions as $opKey => $opLabel)
+                                        <option value="{{ $opKey }}">{{ $opLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+
+                        @if ($selectedAnswerFieldType && $selectedAnswerFieldType !== 'file_upload')
+                            <div>
+                                <label for="dfa-answer-value" style="display: block; font-size: 0.75rem; font-weight: 700; margin-bottom: 0.375rem; color: var(--rse-a-text-secondary);">
+                                    @if (in_array($selectedAnswerFieldType, ['radio', 'dropdown', 'checkbox', 'matrix_grid'], true))
+                                        {{ __('Pilihan Jawaban') }}
+                                    @elseif (in_array($selectedAnswerFieldType, ['linear_scale', 'rating'], true))
+                                        {{ __('Nilai Angka / Skor') }}
+                                    @elseif ($selectedAnswerFieldType === 'date')
+                                        {{ __('Nilai Tanggal') }}
+                                    @elseif ($selectedAnswerFieldType === 'time')
+                                        {{ __('Nilai Waktu (HH:MM)') }}
+                                    @else
+                                        {{ __('Kata Kunci Jawaban') }}
+                                    @endif
+                                </label>
+
+                                @if (in_array($selectedAnswerFieldType, ['radio', 'dropdown', 'checkbox', 'matrix_grid'], true))
+                                    <select id="dfa-answer-value" class="rse-dfa-input" wire:model.live="answerValue">
+                                        <option value="">{{ __('Pilih jawaban...') }}</option>
+                                        @foreach ($answerChoiceOptions as $choiceKey => $choiceLabel)
+                                            <option value="{{ $choiceKey }}">{{ $choiceLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                @elseif (in_array($selectedAnswerFieldType, ['linear_scale', 'rating'], true))
+                                    <input id="dfa-answer-value" type="number" step="any" class="rse-dfa-input" wire:model.live.debounce.300ms="answerValue" placeholder="1 - 5" />
+                                @elseif ($selectedAnswerFieldType === 'date')
+                                    <input id="dfa-answer-value" type="date" class="rse-dfa-input" wire:model.live="answerValue" />
+                                @elseif ($selectedAnswerFieldType === 'time')
+                                    <input id="dfa-answer-value" type="time" class="rse-dfa-input" wire:model.live="answerValue" />
+                                @else
+                                    <input id="dfa-answer-value" type="text" class="rse-dfa-input" wire:model.live.debounce.300ms="answerValue" placeholder="{{ __('Ketik sebagian atau seluruh teks jawaban...') }}" />
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+
+                    @if (! empty($activeAnswerFilterLabel))
+                        <div class="rse-dfa-segment-banner" role="status">
+                            <span>{{ __('Segmen Drill-Down Aktif:') }} {{ $activeAnswerFilterLabel }}</span>
+                            <button type="button" wire:click="clearAnswerFilter" class="rse-dfa-btn" style="min-height: 44px; padding: 0.375rem 0.875rem; font-size: 0.8125rem;">
+                                {{ __('Hapus Filter Jawaban') }}
+                            </button>
+                        </div>
+                    @endif
+                </div>
+            @endif
+
+            <div wire:loading.flex wire:target="versionFilter,dateFrom,dateTo,answerFieldKey,answerRowKey,answerOperator,answerValue,clearAnswerFilter,resetFilters" style="align-items: center; gap: 0.5rem; margin-top: 0.875rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; background-color: var(--rse-a-muted); font-size: 0.8125rem;">
                 <span>{{ __('Menyusun ulang statistik analitik berdasarkan filter aktif...') }}</span>
             </div>
         </div>

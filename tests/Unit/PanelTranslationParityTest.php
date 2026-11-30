@@ -23,6 +23,7 @@ class PanelTranslationParityTest extends TestCase
         'app/Providers/Filament',
         'app/Livewire',
         'app/Services/DashboardKpiService.php',
+        'app/Services/DynamicForm/DynamicFormAnswerFilterService.php',
         'app/Services/DynamicForm/DynamicFormLogicEvaluator.php',
         'app/Services/Export',
         'app/Services/FeedbackService.php',

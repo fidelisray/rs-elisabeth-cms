@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\DynamicForms\Pages;
 
+use App\Enums\DynamicFormFieldType;
 use App\Exceptions\ExportAbortedException;
 use App\Filament\Resources\DynamicForms\DynamicFormResource;
 use App\Models\DynamicForm;
 use App\Models\DynamicFormSubmission;
 use App\Models\User;
 use App\Services\DynamicForm\DynamicFormAnalyticsService;
+use App\Services\DynamicForm\DynamicFormAnswerFilterService;
 use App\Services\DynamicForm\DynamicFormExportService;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -34,6 +36,14 @@ class ManageDynamicFormAnalytics extends Page
 
     public ?string $dateTo = null;
 
+    public string $answerFieldKey = '';
+
+    public string $answerRowKey = DynamicFormAnswerFilterService::ALL_MATRIX_ROWS;
+
+    public string $answerOperator = '';
+
+    public string $answerValue = '';
+
     public ?string $errorMessage = null;
 
     public function mount(int|string $record): void
@@ -55,11 +65,49 @@ class ManageDynamicFormAnalytics extends Page
         return $form;
     }
 
+    public function updatedVersionFilter(): void
+    {
+        $this->clearAnswerFilter();
+    }
+
+    public function updatedAnswerFieldKey(string $value): void
+    {
+        $this->answerRowKey = DynamicFormAnswerFilterService::ALL_MATRIX_ROWS;
+        $this->answerValue = '';
+
+        if ($value === '') {
+            $this->answerOperator = '';
+
+            return;
+        }
+
+        $service = app(DynamicFormAnswerFilterService::class);
+        $fields = $service->filterableFieldsForForm($this->getDynamicForm(), $this->resolvedVersionId());
+        $field = $fields[$value] ?? null;
+
+        if ($field !== null) {
+            /** @var DynamicFormFieldType $type */
+            $type = $field['type_enum'];
+            $this->answerOperator = $service->defaultOperatorForType($type);
+        } else {
+            $this->answerOperator = '';
+        }
+    }
+
+    public function clearAnswerFilter(): void
+    {
+        $this->answerFieldKey = '';
+        $this->answerRowKey = DynamicFormAnswerFilterService::ALL_MATRIX_ROWS;
+        $this->answerOperator = '';
+        $this->answerValue = '';
+    }
+
     public function resetFilters(): void
     {
         $this->versionFilter = 'all';
         $this->dateFrom = null;
         $this->dateTo = null;
+        $this->clearAnswerFilter();
         $this->errorMessage = null;
     }
 
@@ -147,7 +195,14 @@ class ManageDynamicFormAnalytics extends Page
     protected function getViewData(): array
     {
         $form = $this->getDynamicForm();
-        $analytics = ['summary' => [], 'questions' => []];
+        $versionId = $this->resolvedVersionId();
+        $answerFilterService = app(DynamicFormAnswerFilterService::class);
+        $filterableFields = $answerFilterService->filterableFieldsForForm($form, $versionId);
+        $selectedField = $this->answerFieldKey !== '' ? ($filterableFields[$this->answerFieldKey] ?? null) : null;
+        /** @var ?DynamicFormFieldType $selectedFieldType */
+        $selectedFieldType = $selectedField['type_enum'] ?? null;
+
+        $analytics = ['summary' => [], 'questions' => [], 'filters' => []];
         $this->errorMessage = null;
 
         try {
@@ -157,27 +212,58 @@ class ManageDynamicFormAnalytics extends Page
             $this->errorMessage = __('Data analitik gagal dimuat. Periksa rentang tanggal atau coba muat ulang halaman.');
         }
 
+        $activeAnswerFilter = is_array($analytics['filters']['answer_filter'] ?? null)
+            ? $analytics['filters']['answer_filter']
+            : null;
+
         $versions = $form->versions()->orderByDesc('version_number')->get();
 
         return [
             'formRecord' => $form,
             'analytics' => $analytics,
             'versions' => $versions,
-            'hasActiveFilters' => $this->versionFilter !== 'all' || filled($this->dateFrom) || filled($this->dateTo),
+            'answerFieldOptions' => $answerFilterService->fieldSelectOptions($form, $versionId),
+            'selectedAnswerFieldType' => $selectedFieldType?->value,
+            'answerOperatorOptions' => $selectedFieldType ? $answerFilterService->operatorsForType($selectedFieldType) : [],
+            'answerChoiceOptions' => $selectedField ? $answerFilterService->choiceOptionsForField($selectedField) : [],
+            'answerMatrixRowOptions' => $selectedFieldType === DynamicFormFieldType::MatrixGrid
+                ? $answerFilterService->matrixRowOptionsForField($selectedField)
+                : [],
+            'activeAnswerFilterLabel' => $activeAnswerFilter ? $answerFilterService->formatIndicatorLabel($activeAnswerFilter) : null,
+            'hasActiveFilters' => $this->versionFilter !== 'all'
+                || filled($this->dateFrom)
+                || filled($this->dateTo)
+                || $activeAnswerFilter !== null,
             'canViewSubmissions' => Gate::allows('viewAny', DynamicFormSubmission::class),
         ];
     }
 
     /**
-     * @return array{version_id: int|string, date_from: ?string, date_to: ?string}
+     * @return array{version_id: int|string, date_from: ?string, date_to: ?string, answer_filter: ?array<string, mixed>}
      */
     private function activeFilters(): array
     {
+        $answerFilter = null;
+        if ($this->answerFieldKey !== '') {
+            $answerFilter = [
+                'field_key' => $this->answerFieldKey,
+                'row_key' => $this->answerRowKey,
+                'operator' => $this->answerOperator,
+                'value' => $this->answerValue,
+            ];
+        }
+
         return [
             'version_id' => $this->versionFilter,
             'date_from' => $this->dateFrom,
             'date_to' => $this->dateTo,
+            'answer_filter' => $answerFilter,
         ];
+    }
+
+    private function resolvedVersionId(): ?int
+    {
+        return is_numeric($this->versionFilter) ? (int) $this->versionFilter : null;
     }
 
     private function canExport(): bool

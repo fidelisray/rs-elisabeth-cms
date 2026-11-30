@@ -22,6 +22,7 @@ class DynamicFormExportService
     public function __construct(
         private readonly DynamicFormAnalyticsService $analyticsService,
         private readonly SpreadsheetExportWriter $writer,
+        private readonly ?DynamicFormAnswerFilterService $answerFilterService = null,
     ) {}
 
     /**
@@ -61,7 +62,13 @@ class DynamicFormExportService
         $timezone = (string) config('app.timezone', 'Asia/Jakarta');
 
         $submissions = $this->analyticsService
-            ->filteredSubmissionsQuery($form, $prepared['version_id'], $prepared['date_from'], $prepared['date_to'])
+            ->filteredSubmissionsQuery(
+                $form,
+                $prepared['version_id'],
+                $prepared['date_from'],
+                $prepared['date_to'],
+                $prepared['answer_filter'],
+            )
             ->orderByDesc('submitted_at')
             ->orderByDesc('id')
             ->get();
@@ -89,7 +96,13 @@ class DynamicFormExportService
         $prepared = $this->prepareSchemaAndFilters($form, $filters);
 
         $query = $this->analyticsService
-            ->filteredSubmissionsQuery($form, $prepared['version_id'], $prepared['date_from'], $prepared['date_to'])
+            ->filteredSubmissionsQuery(
+                $form,
+                $prepared['version_id'],
+                $prepared['date_from'],
+                $prepared['date_to'],
+                $prepared['answer_filter'],
+            )
             ->orderByDesc('submitted_at')
             ->orderByDesc('id');
 
@@ -109,15 +122,20 @@ class DynamicFormExportService
             }
         };
 
-        AuditLog::record('report.exported', $form, [
-            'module' => 'dynamic_forms',
-            'format' => $normalizedFormat,
-            'row_count' => $count,
-            'filters' => array_filter([
+        $auditFilters = array_merge(
+            array_filter([
                 'version_id' => $prepared['version_id'],
                 'date_from' => $prepared['date_from'],
                 'date_to' => $prepared['date_to'],
             ], static fn ($value): bool => $value !== null),
+            $this->answerFilterService()->safeAuditMetadata($prepared['answer_filter']),
+        );
+
+        AuditLog::record('report.exported', $form, [
+            'module' => 'dynamic_forms',
+            'format' => $normalizedFormat,
+            'row_count' => $count,
+            'filters' => $auditFilters,
         ]);
 
         $filename = $this->buildFilename($form, $normalizedFormat);
@@ -152,6 +170,8 @@ class DynamicFormExportService
             : null;
         $dateFrom = filled($filters['date_from'] ?? null) ? (string) $filters['date_from'] : null;
         $dateTo = filled($filters['date_to'] ?? null) ? (string) $filters['date_to'] : null;
+        $rawAnswerFilter = is_array($filters['answer_filter'] ?? null) ? $filters['answer_filter'] : null;
+        $normalizedAnswerFilter = $this->answerFilterService()->normalize($form, $rawAnswerFilter, $versionId);
 
         $catalog = array_values(array_filter(
             $this->analyticsService->collectFieldCatalog($form, $versionId),
@@ -197,9 +217,15 @@ class DynamicFormExportService
             'version_id' => $versionId,
             'date_from' => $dateFrom,
             'date_to' => $dateTo,
+            'answer_filter' => $normalizedAnswerFilter,
             'headers' => $headers,
             'columns' => $columns,
         ];
+    }
+
+    private function answerFilterService(): DynamicFormAnswerFilterService
+    {
+        return $this->answerFilterService ?? app(DynamicFormAnswerFilterService::class);
     }
 
     /**

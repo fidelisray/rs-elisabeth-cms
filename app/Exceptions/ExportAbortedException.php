@@ -18,6 +18,8 @@ class ExportAbortedException extends RuntimeException
 
     public const REASON_RATE_LIMITED = 'rate_limited';
 
+    public const REASON_INVALID_DATE_RANGE = 'invalid_date_range';
+
     public function __construct(
         public readonly string $reason,
         public readonly string $title,
@@ -55,6 +57,15 @@ class ExportAbortedException extends RuntimeException
             body: __('Silakan tunggu :seconds detik sebelum menjalankan ekspor data berikutnya.', [
                 'seconds' => $seconds,
             ]),
+        );
+    }
+
+    public static function invalidDateRange(): self
+    {
+        return new self(
+            reason: self::REASON_INVALID_DATE_RANGE,
+            title: __('Rentang tanggal tidak valid'),
+            body: __('Pastikan tanggal mulai dan tanggal selesai terisi dengan benar, serta tanggal mulai tidak melebihi tanggal selesai.'),
         );
     }
 }

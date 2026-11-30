@@ -6,6 +6,7 @@ namespace App\Filament\Resources\DynamicFormSubmissions\Pages;
 
 use App\Exceptions\ExportAbortedException;
 use App\Filament\Resources\DynamicFormSubmissions\DynamicFormSubmissionResource;
+use App\Filament\Resources\DynamicFormSubmissions\Tables\DynamicFormSubmissionsTable;
 use App\Models\DynamicForm;
 use App\Models\DynamicFormSubmission;
 use App\Models\DynamicFormVersion;
@@ -37,7 +38,7 @@ class ListDynamicFormSubmissions extends ListRecords
                 ->visible(fn (): bool => Gate::allows('export', DynamicFormSubmission::class))
                 ->authorize(fn (): bool => Gate::allows('export', DynamicFormSubmission::class))
                 ->modalHeading(__('Ekspor Respons Formulir Kustom'))
-                ->modalDescription(__('Pilih 1 formulir target agar struktur kolom pertanyaan rapi sesuai skema formulir. Filter versi dan rentang tanggal aktif tabel otomatis diterapkan, dan setiap ekspor dicatat ke Log Audit.'))
+                ->modalDescription(__('Pilih 1 formulir target agar struktur kolom pertanyaan rapi sesuai skema formulir. Filter versi, rentang tanggal, dan jawaban pertanyaan yang aktif di tabel otomatis diterapkan, dan setiap ekspor dicatat ke Log Audit tanpa menyalin nilai jawaban.'))
                 ->modalSubmitActionLabel(__('Unduh Berkas'))
                 ->fillForm(fn (): array => [
                     'dynamic_form_id' => $this->activeFormIdFromTableFilter(),
@@ -106,13 +107,14 @@ class ListDynamicFormSubmissions extends ListRecords
 
     private function activeFormIdFromTableFilter(): ?int
     {
-        $raw = ((array) ($this->tableFilters ?? []))['dynamic_form_id']['value'] ?? null;
+        $filters = (array) ($this->tableFilters ?? []);
+        $raw = $filters['dynamic_form_id']['value'] ?? ($filters['answer_filter']['form_id'] ?? null);
 
         return is_numeric($raw) ? (int) $raw : null;
     }
 
     /**
-     * @return array{version_id: ?int, date_from: ?string, date_to: ?string}
+     * @return array{version_id: ?int, date_from: ?string, date_to: ?string, answer_filter: ?array<string, mixed>}
      */
     private function extractExportFiltersForForm(DynamicForm $form): array
     {
@@ -131,10 +133,17 @@ class ListDynamicFormSubmissions extends ListRecords
             }
         }
 
+        $answerFilter = null;
+        $rawAnswerState = (array) ($filters['answer_filter'] ?? []);
+        if (is_numeric($rawAnswerState['form_id'] ?? null) && (int) $rawAnswerState['form_id'] === $form->id) {
+            $answerFilter = DynamicFormSubmissionsTable::extractRawAnswerFilterPayload($rawAnswerState);
+        }
+
         return [
             'version_id' => $versionId,
             'date_from' => filled($filters['submitted_at']['from'] ?? null) ? (string) $filters['submitted_at']['from'] : null,
             'date_to' => filled($filters['submitted_at']['until'] ?? null) ? (string) $filters['submitted_at']['until'] : null,
+            'answer_filter' => $answerFilter,
         ];
     }
 }

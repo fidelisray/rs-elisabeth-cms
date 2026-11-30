@@ -8,13 +8,17 @@ use App\Exceptions\ExportAbortedException;
 use App\Filament\Resources\Feedbacks\FeedbackResource;
 use App\Models\Feedback;
 use App\Models\User;
+use App\Services\Export\ExecutivePdfPeriodResolver;
+use App\Services\Export\FeedbackExecutivePdfService;
 use App\Services\Export\FeedbackExportService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -29,6 +33,72 @@ class ListFeedbacks extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('exportPdf')
+                ->label(__('Laporan PDF'))
+                ->icon(Heroicon::OutlinedDocumentChartBar)
+                ->color('gray')
+                ->outlined()
+                ->visible(fn (): bool => Gate::allows('export', Feedback::class))
+                ->authorize(fn (): bool => Gate::allows('export', Feedback::class))
+                ->modalHeading(__('Unduh Laporan Eksekutif SLA & Kritik Saran (PDF)'))
+                ->modalDescription(__('Menghasilkan ringkasan mutu A4 siap akreditasi (kepatuhan SLA, prioritas, unit PIC, dan kategori keluhan) tanpa identitas pribadi pasien.'))
+                ->modalSubmitActionLabel(__('Unduh PDF'))
+                ->schema([
+                    Select::make('period_preset')
+                        ->label(__('Periode Laporan'))
+                        ->options(fn (): array => ExecutivePdfPeriodResolver::options())
+                        ->default(ExecutivePdfPeriodResolver::PRESET_ACTIVE_FILTERS)
+                        ->live()
+                        ->required()
+                        ->native(false),
+
+                    DatePicker::make('date_from')
+                        ->label(__('Dari Tanggal'))
+                        ->native(false)
+                        ->visible(fn (Get $get): bool => $get('period_preset') === ExecutivePdfPeriodResolver::PRESET_CUSTOM)
+                        ->required(fn (Get $get): bool => $get('period_preset') === ExecutivePdfPeriodResolver::PRESET_CUSTOM),
+
+                    DatePicker::make('date_to')
+                        ->label(__('Sampai Tanggal'))
+                        ->native(false)
+                        ->afterOrEqual('date_from')
+                        ->visible(fn (Get $get): bool => $get('period_preset') === ExecutivePdfPeriodResolver::PRESET_CUSTOM)
+                        ->required(fn (Get $get): bool => $get('period_preset') === ExecutivePdfPeriodResolver::PRESET_CUSTOM),
+
+                    Checkbox::make('include_signature')
+                        ->label(__('Sertakan blok tanda tangan pengesahan (Komite Mutu / Direktur RS)'))
+                        ->default(true),
+
+                    Placeholder::make('pdf_privacy_notice')
+                        ->hiddenLabel()
+                        ->content(__('Isi dokumen PDF tetap baku Bahasa Indonesia untuk keseragaman akreditasi RS, bebas PII pasien dan catatan internal, serta tercatat pada Log Audit.')),
+                ])
+                ->action(function (array $data) {
+                    /** @var User $actor */
+                    $actor = Auth::user();
+                    $query = $this->getFilteredTableQuery();
+
+                    try {
+                        return app(FeedbackExecutivePdfService::class)->export(
+                            tableFilteredQuery: $query,
+                            actor: $actor,
+                            periodPreset: (string) ($data['period_preset'] ?? ExecutivePdfPeriodResolver::PRESET_ACTIVE_FILTERS),
+                            customFrom: filled($data['date_from'] ?? null) ? (string) $data['date_from'] : null,
+                            customTo: filled($data['date_to'] ?? null) ? (string) $data['date_to'] : null,
+                            includeSignature: (bool) ($data['include_signature'] ?? true),
+                            safeTableFilters: $this->extractSafeFilterContext(),
+                        );
+                    } catch (ExportAbortedException $e) {
+                        Notification::make()
+                            ->warning()
+                            ->title($e->title)
+                            ->body($e->getMessage())
+                            ->send();
+
+                        return null;
+                    }
+                }),
+
             Action::make('exportData')
                 ->label(__('Ekspor Data'))
                 ->icon(Heroicon::OutlinedArrowDownTray)
