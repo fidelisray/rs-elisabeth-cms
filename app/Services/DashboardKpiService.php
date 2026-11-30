@@ -164,6 +164,7 @@ class DashboardKpiService
             $records = ($module['recent'])();
             foreach ($records as $record) {
                 $isDraft = ($module['is_draft'])($record);
+                $isScheduled = isset($module['is_scheduled']) && ($module['is_scheduled'])($record);
                 $updatedAt = $record->getAttribute('updated_at');
                 $timestamp = $updatedAt instanceof Carbon ? $updatedAt->getTimestamp() : 0;
 
@@ -172,11 +173,17 @@ class DashboardKpiService
                     ? $resourceClass::getUrl('edit', ['record' => $record])
                     : $resourceClass::getUrl('index');
 
+                $statusLabel = match (true) {
+                    $isDraft => __('Draf'),
+                    $isScheduled => __('Terjadwal'),
+                    default => __('Dipublikasikan'),
+                };
+
                 $recentItems[] = [
                     'title' => $this->resolvePrimaryTitle($record, $module['title_column']),
                     'module_label' => $module['label'],
                     'is_draft' => $isDraft,
-                    'status_label' => $isDraft ? __('Draf') : __('Dipublikasikan'),
+                    'status_label' => $statusLabel,
                     'updated_label' => $updatedAt instanceof Carbon ? $updatedAt->format('d M Y, H:i') : '-',
                     'edit_url' => $actionUrl,
                     'sort_draft' => $isDraft ? 0 : 1,
@@ -249,10 +256,12 @@ class DashboardKpiService
                 'resource' => NewsResource::class,
                 'filter' => 'is_published',
                 'title_column' => 'title',
-                'published' => fn (): int => News::query()->where('is_published', true)->count(),
+                'published' => fn (): int => News::query()->publishedLive()->count(),
+                'scheduled' => fn (): int => News::query()->scheduledPending()->count(),
                 'draft' => fn (): int => News::query()->where('is_published', false)->count(),
                 'is_draft' => fn (Model $record): bool => ! (bool) $record->getAttribute('is_published'),
-                'recent' => fn () => News::query()->orderBy('is_published')->latest('updated_at')->limit(3)->get(['id', 'title', 'is_published', 'updated_at']),
+                'is_scheduled' => fn (Model $record): bool => $record instanceof News && $record->publicationState() === 'scheduled',
+                'recent' => fn () => News::query()->orderBy('is_published')->latest('updated_at')->limit(3)->get(['id', 'title', 'is_published', 'published_at', 'updated_at']),
             ],
             [
                 'key' => 'articles',
@@ -263,10 +272,12 @@ class DashboardKpiService
                 'filter' => 'is_active',
                 'title_column' => 'title',
                 // Kolom articles.is_active tersimpan sebagai string 'yes'/'no'.
-                'published' => fn (): int => Article::query()->where('is_active', 'yes')->count(),
+                'published' => fn (): int => Article::query()->publishedLive()->count(),
+                'scheduled' => fn (): int => Article::query()->scheduledPending()->count(),
                 'draft' => fn (): int => Article::query()->where('is_active', '!=', 'yes')->count(),
                 'is_draft' => fn (Model $record): bool => (string) $record->getAttribute('is_active') !== 'yes',
-                'recent' => fn () => Article::query()->latest('updated_at')->limit(3)->get(['id', 'title', 'is_active', 'updated_at']),
+                'is_scheduled' => fn (Model $record): bool => $record instanceof Article && $record->publicationState() === 'scheduled',
+                'recent' => fn () => Article::query()->latest('updated_at')->limit(3)->get(['id', 'title', 'is_active', 'published_at', 'updated_at']),
             ],
             [
                 'key' => 'promotions',
@@ -343,6 +354,7 @@ class DashboardKpiService
     {
         $allowedModules = 0;
         $totalPublished = 0;
+        $totalScheduled = 0;
         $totalDraft = 0;
         $firstDraftUrl = null;
         $firstCreateUrl = null;
@@ -366,9 +378,11 @@ class DashboardKpiService
             }
 
             $published = ($module['published'])();
+            $scheduled = isset($module['scheduled']) ? ($module['scheduled'])() : 0;
             $draft = ($module['draft'])();
 
             $totalPublished += $published;
+            $totalScheduled += $scheduled;
             $totalDraft += $draft;
 
             if ($draft > 0 && $firstDraftUrl === null) {
@@ -384,7 +398,7 @@ class DashboardKpiService
             return null;
         }
 
-        if ($totalPublished === 0 && $totalDraft === 0) {
+        if ($totalPublished === 0 && $totalScheduled === 0 && $totalDraft === 0) {
             return [
                 'key' => 'content_overview',
                 'label' => __('Konten Publik'),
@@ -397,11 +411,19 @@ class DashboardKpiService
             ];
         }
 
+        $secondary = $totalScheduled > 0
+            ? __(':draft draf · :scheduled terjadwal di :modules modul', [
+                'draft' => $totalDraft,
+                'scheduled' => $totalScheduled,
+                'modules' => $allowedModules,
+            ])
+            : __(':draft draf di :modules modul', ['draft' => $totalDraft, 'modules' => $allowedModules]);
+
         return [
             'key' => 'content_overview',
             'label' => __('Konten Publik'),
             'value' => (string) $totalPublished,
-            'secondary' => __(':draft draf di :modules modul', ['draft' => $totalDraft, 'modules' => $allowedModules]),
+            'secondary' => $secondary,
             'badge' => $totalDraft > 0 ? __(':count Draf', ['count' => $totalDraft]) : null,
             'tone' => $totalDraft > 0 ? 'warning' : 'neutral',
             'url' => $firstDraftUrl ?? (string) $fallbackUrl,

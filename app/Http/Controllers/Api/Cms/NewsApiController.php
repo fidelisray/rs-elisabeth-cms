@@ -27,8 +27,8 @@ class NewsApiController extends Controller
 
         $news = Cache::remember(ApiCacheInvalidator::pageKeyForModule('news', $page, $locale), now()->addHours(2), function () use ($page) {
             return News::query()
-                ->where('is_published', true)
-                ->latest()
+                ->publishedLive()
+                ->orderByEffectivePublishDate()
                 ->paginate(12, ['*'], 'page', $page);
         });
 
@@ -52,7 +52,7 @@ class NewsApiController extends Controller
     public function show($slug)
     {
         $news = News::query()
-            ->where('is_published', true)
+            ->publishedLive()
             ->whereTranslatedSlug($slug)
             ->firstOrFail();
 

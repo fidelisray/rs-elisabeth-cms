@@ -23,3 +23,10 @@ Schedule::command('app:dynamic-forms:cleanup-uploads')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping()
     ->onOneServer();
+
+// Invalidasi cache & kirim webhook tepat 1 kali saat Berita atau Artikel terjadwal memasuki waktu tayang WIB.
+Schedule::command('app:content:publish-scheduled')
+    ->everyMinute()
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping()
+    ->onOneServer();

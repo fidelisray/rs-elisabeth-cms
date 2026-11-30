@@ -10,7 +10,6 @@ use App\Support\TranslatedContentOrder;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
@@ -53,9 +52,27 @@ class NewsTable
 
                 BilingualTableColumns::contentLanguageBadge(['title', 'slug', 'shorts', 'content', 'category']),
 
-                IconColumn::make('is_published')
+                TextColumn::make('publication_state')
                     ->label(__('Publikasi'))
-                    ->boolean(),
+                    ->badge()
+                    ->state(fn (News $record): string => $record->publicationState())
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'scheduled' => __('Terjadwal'),
+                        'published' => __('Tayang'),
+                        default => __('Draf'),
+                    })
+                    ->color(fn (string $state): string => match ($state) {
+                        'scheduled' => 'info',
+                        'published' => 'success',
+                        default => 'gray',
+                    }),
+
+                TextColumn::make('published_at')
+                    ->label(__('Jadwal Tayang'))
+                    ->dateTime('d M Y, H:i')
+                    ->placeholder(__('Langsung'))
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('updated_at')
                     ->label(__('Diperbarui'))
@@ -71,6 +88,21 @@ class NewsTable
                     ->trueLabel(__('Aktif / Tayang'))
                     ->falseLabel(__('Draf / Nonaktif'))
                     ->placeholder(__('Semua')),
+                SelectFilter::make('publication_state')
+                    ->label(__('Keadaan Jadwal'))
+                    ->options(fn (): array => [
+                        'published' => __('Tayang'),
+                        'scheduled' => __('Terjadwal'),
+                        'draft' => __('Draf'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return match ($data['value'] ?? null) {
+                            'published' => $query->publishedLive(),
+                            'scheduled' => $query->scheduledPending(),
+                            'draft' => $query->where('is_published', false),
+                            default => $query,
+                        };
+                    }),
                 SelectFilter::make('category')
                     ->label(__('Kategori'))
                     ->options(function ($livewire): array {

@@ -50,6 +50,7 @@ class RoleResource extends BaseRoleResource
             'Export:Feedback' => __('Ekspor Data Kritik & Saran (CSV/XLSX)'),
             'Export:QuestionnaireResponse' => __('Ekspor Data Kuesioner Kepuasan (CSV/XLSX)'),
             'Export:DynamicFormSubmission' => __('Ekspor Respons Formulir Kustom (CSV/XLSX)'),
+            'Export:CrmLead' => __('Ekspor Data Prospek Pasien (CSV/XLSX)'),
         ];
     }
 

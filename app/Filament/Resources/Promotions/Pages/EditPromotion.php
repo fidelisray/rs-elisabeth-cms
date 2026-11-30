@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Promotions\Pages;
 
+use App\Filament\Actions\ContentPreviewAction;
 use App\Filament\Concerns\EditsTranslatedContent;
 use App\Filament\Resources\Promotions\PromotionResource;
 use Filament\Actions\DeleteAction;
@@ -16,6 +17,7 @@ class EditPromotion extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            ContentPreviewAction::make('promotions'),
             DeleteAction::make(),
         ];
     }

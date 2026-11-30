@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\Cms\ArticleApiController;
 use App\Http\Controllers\Api\Cms\BannerPromotionApiController;
+use App\Http\Controllers\Api\Cms\ContentPreviewApiController;
+use App\Http\Controllers\Api\Cms\CrmLeadApiController;
 use App\Http\Controllers\Api\Cms\DoctorApiController;
 use App\Http\Controllers\Api\Cms\DynamicFormApiController;
 use App\Http\Controllers\Api\Cms\DynamicFormSubmissionApiController;
@@ -64,4 +66,11 @@ Route::prefix('v1/cms')
         Route::get('/forms/{slug}', [DynamicFormApiController::class, 'show']);
         Route::post('/forms/{slug}/uploads', [DynamicFormUploadApiController::class, 'store']);
         Route::post('/forms/{slug}/submissions', [DynamicFormSubmissionApiController::class, 'store']);
+
+        // Pratinjau draf konten bertoken HMAC-SHA256 stateless (FR-11 Lanjutan).
+        Route::get('/preview/{module}/{id}', [ContentPreviewApiController::class, 'show'])
+            ->whereNumber('id');
+
+        // Prospek & permintaan informasi pasien dari website publik (FR-14 CRM Leads).
+        Route::post('/leads', [CrmLeadApiController::class, 'store']);
     });

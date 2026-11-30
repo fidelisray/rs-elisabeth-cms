@@ -104,6 +104,10 @@ class PermissionSeeder extends Seeder
         Permission::findOrCreate('Export:Feedback', 'web');
         Permission::findOrCreate('Export:QuestionnaireResponse', 'web');
         Permission::findOrCreate('Export:DynamicFormSubmission', 'web');
+
+        foreach (['ViewAny', 'View', 'Update', 'Delete', 'Restore', 'ForceDelete', 'Export'] as $crmAction) {
+            Permission::findOrCreate("{$crmAction}:CrmLead", 'web');
+        }
     }
 
     /**

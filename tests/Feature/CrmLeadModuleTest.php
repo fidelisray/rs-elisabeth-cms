@@ -1,0 +1,244 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Actions\UpdateCrmLeadPipeline;
+use App\Enums\CrmLeadSourceType;
+use App\Enums\CrmLeadStatus;
+use App\Filament\Resources\CrmLeads\Pages\ListCrmLeads;
+use App\Filament\Resources\CrmLeads\Pages\ViewCrmLead;
+use App\Models\AuditLog;
+use App\Models\CrmLead;
+use App\Models\Promotion;
+use App\Models\User;
+use App\Services\Export\CrmLeadExportService;
+use Database\Seeders\PermissionSeeder;
+use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Tests\Concerns\SeedsTestRolesAndUsers;
+use Tests\TestCase;
+use Tests\Traits\GeneratesHmacHeaders;
+
+class CrmLeadModuleTest extends TestCase
+{
+    use GeneratesHmacHeaders;
+    use RefreshDatabase;
+    use SeedsTestRolesAndUsers;
+
+    private User $superAdmin;
+
+    private User $marketing;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seedDefaultTestUsersAndRoles();
+        $this->artisan('app:super-admin:init', ['--email' => 'admin@rs-elisabeth.com'])->assertExitCode(0);
+
+        $this->superAdmin = User::where('email', 'admin@rs-elisabeth.com')->firstOrFail();
+        $this->marketing = User::where('email', 'marketing@rs-elisabeth.com')->firstOrFail();
+
+        foreach ([$this->superAdmin, $this->marketing] as $user) {
+            $user->update(['must_change_password' => false]);
+            RateLimiter::clear('panel-export:'.$user->id);
+        }
+
+        Config::set('cms_api.clients.TESTING-APP', 'TESTING-SECRET-12345');
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+    }
+
+    public function test_public_leads_api_creates_lead_with_content_snapshot_rejects_honeypot_and_logs_zero_pii(): void
+    {
+        $promo = Promotion::factory()->create([
+            'title' => ['id' => 'Promo MCU Jantung 2026', 'en' => '2026 Cardiac MCU Promo'],
+            'slug' => ['id' => 'promo-mcu-jantung-2026', 'en' => '2026-cardiac-mcu-promo'],
+            'is_active' => true,
+        ]);
+
+        $payload = [
+            'full_name' => 'LEAD_PII_NAME_XYZ',
+            'phone_number' => '0812-3456-7890',
+            'email' => 'lead.secret@example.test',
+            'message' => 'LEAD_PII_MESSAGE_SECRET mohon info biaya paket MCU.',
+            'source_type' => CrmLeadSourceType::Promotion->value,
+            'source_id' => $promo->id,
+            'utm_source' => 'instagram',
+            'utm_campaign' => 'mcu_november',
+            'locale' => 'id',
+            'source_channel' => 'web_public',
+        ];
+
+        $rawBody = json_encode($payload, JSON_THROW_ON_ERROR);
+        $response = $this->signedRawPost('/api/v1/cms/leads', $rawBody);
+
+        $response->assertCreated()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.status', CrmLeadStatus::New->value);
+
+        $lead = CrmLead::query()->latest('id')->first();
+        $this->assertNotNull($lead);
+        $this->assertStringStartsWith('LD-', $lead->lead_code);
+        $this->assertSame('081234567890', $lead->phone_number);
+        $this->assertSame('Promo MCU Jantung 2026', $lead->source_title_snapshot);
+        $this->assertSame('https://wa.me/6281234567890', $lead->whatsappUrl());
+
+        // AuditLog tidak boleh memuat PII kontak atau pesan
+        $audit = AuditLog::query()->where('action', 'crm_lead.received')->latest('id')->first();
+        $this->assertNotNull($audit);
+        $this->assertSame($lead->lead_code, $audit->metadata['lead_code'] ?? null);
+        $auditJson = json_encode($audit->metadata, JSON_THROW_ON_ERROR);
+        foreach (['LEAD_PII_NAME_XYZ', '081234567890', 'lead.secret@example.test', 'LEAD_PII_MESSAGE_SECRET'] as $pii) {
+            $this->assertStringNotContainsString($pii, $auditJson);
+        }
+
+        // Honeypot terisi -> 422
+        $spamBody = json_encode(array_merge($payload, ['hp_website' => 'https://bot.spam']), JSON_THROW_ON_ERROR);
+        $this->signedRawPost('/api/v1/cms/leads', $spamBody)->assertStatus(422);
+
+        // source_id tidak ditemukan -> 422
+        $badSourceBody = json_encode(array_merge($payload, ['source_id' => 999999]), JSON_THROW_ON_ERROR);
+        $this->signedRawPost('/api/v1/cms/leads', $badSourceBody)->assertStatus(422);
+
+        // Tanpa HMAC -> 401
+        $this->flushHeaders()->postJson('/api/v1/cms/leads', $payload)->assertStatus(401);
+    }
+
+    private function signedRawPost(string $uri, string $rawBody): TestResponse
+    {
+        $consId = 'TESTING-APP';
+        $secret = 'TESTING-SECRET-12345';
+        $timestamp = (string) time();
+        $signature = base64_encode(hash_hmac('sha256', $timestamp.$consId.$rawBody, $secret, true));
+
+        $server = $this->transformHeadersToServerVars([
+            'X-Cons-ID' => $consId,
+            'X-Timestamp' => $timestamp,
+            'X-Signature' => $signature,
+            'Accept' => 'application/json',
+            'Accept-Language' => 'id',
+            'Content-Type' => 'application/json',
+        ]);
+
+        return $this->call('POST', $uri, [], [], [], $server, $rawBody);
+    }
+
+    public function test_crm_lead_policy_and_pipeline_action_enforce_granular_rbac_milestones_and_zero_pii_audit(): void
+    {
+        foreach (['ViewAny:CrmLead', 'View:CrmLead', 'Update:CrmLead', 'Delete:CrmLead', 'Restore:CrmLead', 'ForceDelete:CrmLead', 'Export:CrmLead'] as $perm) {
+            $this->assertTrue(Permission::where('name', $perm)->exists(), "Missing {$perm}");
+            $this->assertTrue($this->superAdmin->can($perm));
+            $this->assertFalse($this->marketing->can($perm));
+        }
+
+        // Idempotensi seeder
+        $this->seed(PermissionSeeder::class);
+
+        $lead = CrmLead::factory()->create();
+
+        // Tanpa izin -> UpdateCrmLeadPipeline ditolak 403
+        $action = app(UpdateCrmLeadPipeline::class);
+        try {
+            $action->execute($lead, $this->marketing, CrmLeadStatus::Contacted->value);
+            $this->fail('Expected AuthorizationException without Update:CrmLead.');
+        } catch (AuthorizationException) {
+            $this->addToAssertionCount(1);
+        }
+
+        // Beri izin eksplisit granular kepada Marketing (tanpa delete/restore/forceDelete)
+        $this->marketing->givePermissionTo(['ViewAny:CrmLead', 'View:CrmLead', 'Update:CrmLead', 'Export:CrmLead']);
+        $this->assertFalse($this->marketing->can('create', CrmLead::class));
+        $this->assertFalse($this->marketing->can('delete', $lead));
+        $this->assertFalse($this->marketing->can('restore', $lead));
+        $this->assertFalse($this->marketing->can('forceDelete', $lead));
+
+        $this->actingAs($this->marketing);
+        $updated = $action->execute(
+            lead: $lead,
+            actor: $this->marketing,
+            status: CrmLeadStatus::Converted->value,
+            assignedToUserId: $this->marketing->id,
+            followUpNote: 'CATATAN_FOLLOWUP_RAHASIA_999 pasien sudah daftar MCU.',
+        );
+
+        $this->assertSame(CrmLeadStatus::Converted->value, $updated->status);
+        $this->assertSame($this->marketing->id, $updated->assigned_to_user_id);
+        $this->assertNotNull($updated->contacted_at);
+        $this->assertNotNull($updated->converted_at);
+        $this->assertNull($updated->closed_at);
+
+        // AuditLog tidak pernah menyalin isi follow_up_note
+        $audit = AuditLog::query()->where('action', 'crm_lead.updated')->latest('id')->first();
+        $this->assertNotNull($audit);
+        $this->assertSame('new', $audit->metadata['from_status'] ?? null);
+        $this->assertSame('converted', $audit->metadata['to_status'] ?? null);
+        $this->assertTrue($audit->metadata['has_note'] ?? false);
+        $this->assertStringNotContainsString('CATATAN_FOLLOWUP_RAHASIA_999', json_encode($audit->metadata, JSON_THROW_ON_ERROR));
+
+        // No-op ditolak
+        try {
+            $action->execute($updated, $this->marketing, CrmLeadStatus::Converted->value, $this->marketing->id, $updated->follow_up_note);
+            $this->fail('Expected ValidationException on no-op pipeline update.');
+        } catch (ValidationException) {
+            $this->addToAssertionCount(1);
+        }
+    }
+
+    public function test_crm_lead_export_and_livewire_pages_enforce_anonymized_mode_formula_sanitization_and_rbac(): void
+    {
+        $lead = CrmLead::factory()->create([
+            'full_name' => '=CMD|\' /C calc\'!A0',
+            'phone_number' => '081299887766',
+            'email' => 'rahasia@example.test',
+            'message' => '@SUM(A1:A5) Mohon info kamar VIP.',
+            'source_type' => CrmLeadSourceType::RoomFacility->value,
+            'source_title_snapshot' => 'VIP Anggrek',
+        ]);
+
+        // Ekspor anonim menyembunyikan nama, telepon, dan email serta menyaring formula
+        $this->actingAs($this->superAdmin);
+        $exportService = app(CrmLeadExportService::class);
+        $response = $exportService->export(CrmLead::query(), $this->superAdmin, 'csv', true);
+        $this->assertInstanceOf(StreamedResponse::class, $response);
+
+        ob_start();
+        $response->sendContent();
+        $csv = (string) ob_get_clean();
+
+        $this->assertStringContainsString($lead->lead_code, $csv);
+        $this->assertStringContainsString("'@SUM(A1:A5)", $csv);
+        $this->assertStringNotContainsString('081299887766', $csv);
+        $this->assertStringNotContainsString('rahasia@example.test', $csv);
+
+        // Livewire halaman List & View
+        Livewire::test(ListCrmLeads::class)
+            ->assertCanSeeTableRecords([$lead])
+            ->assertActionVisible('exportData');
+
+        Livewire::test(ViewCrmLead::class, ['record' => $lead->getRouteKey()])
+            ->assertSee($lead->lead_code)
+            ->assertActionVisible('updatePipeline')
+            ->callAction('updatePipeline', [
+                'status' => CrmLeadStatus::Contacted->value,
+                'assigned_to_user_id' => $this->superAdmin->id,
+                'follow_up_note' => 'Sudah dihubungi via WhatsApp.',
+            ]);
+
+        $this->assertSame(CrmLeadStatus::Contacted->value, $lead->fresh()->status);
+
+        // Marketing dengan ViewAny tapi tanpa Export:CrmLead tidak melihat tombol Ekspor Data
+        $this->marketing->givePermissionTo(['ViewAny:CrmLead', 'View:CrmLead']);
+        $this->actingAs($this->marketing);
+        Livewire::test(ListCrmLeads::class)->assertActionHidden('exportData');
+    }
+}

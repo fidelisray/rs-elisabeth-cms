@@ -231,7 +231,7 @@ class AuditLogsPage extends Page implements HasTable
             return 'warning';
         }
 
-        if (str_starts_with($action, 'cache.') || str_starts_with($action, 'report.')) {
+        if (str_starts_with($action, 'cache.') || str_starts_with($action, 'report.') || str_starts_with($action, 'content.') || str_starts_with($action, 'crm_lead.')) {
             return 'info';
         }
 

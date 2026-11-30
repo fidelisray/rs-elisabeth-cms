@@ -166,4 +166,12 @@
         line-height: 1.4;
         color: var(--rse-slate-text-secondary);
     }
+
+    /* WCAG AA contrast for Filament table and infolist empty placeholders */
+    .fi-ta-placeholder,
+    .dark .fi-ta-placeholder,
+    .fi-in-placeholder,
+    .dark .fi-in-placeholder {
+        color: var(--rse-slate-text-secondary);
+    }
 </style>

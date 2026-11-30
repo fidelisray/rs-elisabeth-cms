@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\RoomFacilities\Pages;
 
+use App\Filament\Actions\ContentPreviewAction;
 use App\Filament\Concerns\EditsTranslatedContent;
 use App\Filament\Resources\RoomFacilities\RoomFacilityResource;
 use App\Support\RoomNestedContent;
@@ -43,6 +44,7 @@ class EditRoomFacility extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            ContentPreviewAction::make('room_facilities'),
             DeleteAction::make(),
         ];
     }

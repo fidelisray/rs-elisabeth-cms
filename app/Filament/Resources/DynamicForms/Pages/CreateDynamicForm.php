@@ -8,6 +8,7 @@ use App\Filament\Resources\DynamicForms\Schemas\DynamicFormWizardSchema;
 use App\Models\DynamicForm;
 use App\Services\DynamicForm\DynamicFormHtmlSanitizer;
 use App\Services\DynamicForm\DynamicFormLogicEvaluator;
+use App\Services\DynamicForm\DynamicFormTemplateCatalog;
 use App\Services\DynamicForm\DynamicFormVersionService;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
@@ -22,6 +23,37 @@ class CreateDynamicForm extends CreateRecord
     use HasWizard;
 
     protected static string $resource = DynamicFormResource::class;
+
+    public function mount(): void
+    {
+        parent::mount();
+
+        $templateKey = trim((string) request()->query('template', ''));
+        if ($templateKey === '') {
+            return;
+        }
+
+        $locale = trim((string) request()->query('locale', 'id'));
+        $catalog = app(DynamicFormTemplateCatalog::class);
+        $prefill = $catalog->buildWizardPrefill($templateKey, $locale);
+
+        if ($prefill === null) {
+            return;
+        }
+
+        $this->form->fill($prefill);
+
+        $meta = $catalog->catalogMetadata()[$templateKey] ?? null;
+        if ($meta !== null) {
+            Notification::make()
+                ->info()
+                ->title(__('Template berhasil dimuat'))
+                ->body(__('Struktur ":template" telah diisi ke Wizard. Anda bebas mengubah seluruh pertanyaan sebelum menyimpan.', [
+                    'template' => $meta['label'],
+                ]))
+                ->send();
+        }
+    }
 
     public function getSteps(): array
     {

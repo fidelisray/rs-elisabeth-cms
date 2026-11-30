@@ -6,6 +6,8 @@ use App\Filament\Pages\AuditLogsPage;
 use App\Filament\Pages\Auth\CustomProfile;
 use App\Filament\Pages\Auth\ForcePasswordChange;
 use App\Filament\Pages\SystemMonitorPage;
+use App\Filament\Resources\CrmLeads\CrmLeadResource;
+use App\Filament\Resources\CrmLeads\Widgets\CrmLeadConversionStatsWidget;
 use App\Filament\Resources\Doctors\DoctorResource;
 use App\Filament\Resources\DynamicFormSubmissions\DynamicFormSubmissionResource;
 use App\Filament\Resources\Feedbacks\FeedbackResource;
@@ -116,6 +118,12 @@ return [
                 'viewAny',
                 'view',
             ],
+            // Prospek Pasien (CRM Leads): masuk via API publik, tim Marketing dapat diberi View/Update & Export.
+            CrmLeadResource::class => [
+                'viewAny',
+                'view',
+                'update',
+            ],
         ],
         'exclude' => [
             // Eksklusif super_admin (UserPolicy & RolePolicy memblokir non-super_admin secara keras).
@@ -150,6 +158,7 @@ return [
             FeedbackSectionWidget::class,
             QuestionnaireSectionWidget::class,
             DynamicFeedbackOverviewWidget::class,
+            CrmLeadConversionStatsWidget::class,
         ],
     ],
 
@@ -159,6 +168,7 @@ return [
         'Export:Feedback' => 'Export:Feedback',
         'Export:QuestionnaireResponse' => 'Export:QuestionnaireResponse',
         'Export:DynamicFormSubmission' => 'Export:DynamicFormSubmission',
+        'Export:CrmLead' => 'Export:CrmLead',
     ],
 
     'discovery' => [

@@ -28,8 +28,8 @@ class ArticleApiController extends Controller
 
         $articles = Cache::remember(ApiCacheInvalidator::pageKeyForModule('articles', $page, $locale), now()->addHours(2), function () use ($page) {
             return Article::query()
-                ->where('is_active', 'yes')
-                ->latest()
+                ->publishedLive()
+                ->orderByEffectivePublishDate()
                 ->paginate(12, ['*'], 'page', $page);
         });
 
@@ -51,7 +51,7 @@ class ArticleApiController extends Controller
     #[OA\Response(response: 404, description: 'Resource Not Found')]
     public function show($identifier): JsonResponse
     {
-        $query = Article::query()->where('is_active', 'yes');
+        $query = Article::query()->publishedLive();
 
         // Identifier numerik tetap lookup by ID; slug harus cocok dengan locale request.
         if (is_numeric($identifier)) {

@@ -27,6 +27,7 @@ class ArticleResource extends BaseCmsResource
             'tags' => $this->tags,
             'author' => $this->author,
             'views' => $this->views,
+            'published_at' => $this->published_at,
             'created_at' => $this->created_at,
         ];
     }

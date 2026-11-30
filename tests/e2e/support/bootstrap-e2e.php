@@ -12,10 +12,13 @@ declare(strict_types=1);
  *   di dalam database E2E terisolasi mengikuti pola Tests\Concerns\SeedsTestRolesAndUsers.
  */
 
+use App\Enums\CrmLeadSourceType;
+use App\Enums\CrmLeadStatus;
 use App\Enums\DynamicFormMode;
 use App\Enums\DynamicFormStatus;
 use App\Http\Requests\Api\Cms\StoreFeedbackApiRequest;
 use App\Models\Article;
+use App\Models\CrmLead;
 use App\Models\Doctor;
 use App\Models\DynamicForm;
 use App\Models\Feedback;
@@ -348,6 +351,24 @@ $submissionService->submit($dynamicForm, [
         'rating_pelayanan' => 2,
         'saran_singkat' => 'Ruang tunggu perlu tambahan kursi',
     ],
+]);
+
+CrmLead::create([
+    'lead_code' => 'LD-20261201-E2E001',
+    'full_name' => 'E2E-LEAD-PROSPECT-SECRET',
+    'phone_number' => '081277778888',
+    'email' => 'e2e-lead@example.test',
+    'message' => 'Mohon informasi jadwal dan biaya paket MCU eksekutif.',
+    'source_type' => CrmLeadSourceType::Promotion->value,
+    'source_id' => 1,
+    'source_title_snapshot' => 'Promo MCU Sampel E2E',
+    'utm_source' => 'instagram',
+    'utm_campaign' => 'mcu_e2e',
+    'locale' => 'id',
+    'source_channel' => 'web_public',
+    'status' => CrmLeadStatus::New->value,
+    'submitted_at' => now(),
+    'created_by' => 'api_public',
 ]);
 
 app(PermissionRegistrar::class)->forgetCachedPermissions();

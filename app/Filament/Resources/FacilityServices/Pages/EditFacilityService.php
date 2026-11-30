@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\FacilityServices\Pages;
 
+use App\Filament\Actions\ContentPreviewAction;
 use App\Filament\Concerns\EditsTranslatedContent;
 use App\Filament\Resources\FacilityServices\FacilityServiceResource;
 use Filament\Actions\DeleteAction;
@@ -16,6 +17,7 @@ class EditFacilityService extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            ContentPreviewAction::make('facility_services'),
             DeleteAction::make(),
         ];
     }

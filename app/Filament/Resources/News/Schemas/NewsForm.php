@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\News\Schemas;
 
 use App\Filament\Support\WebpUploadFieldHelper;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\RichEditor;
@@ -163,6 +164,15 @@ class NewsForm
                             ->label(__('Aktif dan Tampilkan di halaman website'))
                             ->default(false)
                             ->helperText(__('Non-aktifkan untuk menyembunyikan berita ini dari halaman website tanpa menghapus datanya'))
+                            ->columnSpanFull(),
+
+                        DateTimePicker::make('published_at')
+                            ->label(__('Jadwal Tayang (WIB, Opsional)'))
+                            ->timezone((string) config('app.timezone', 'Asia/Jakarta'))
+                            ->seconds(false)
+                            ->native(false)
+                            ->nullable()
+                            ->helperText(__('Kosongkan agar langsung tayang saat toggle aktif. Isi tanggal/jam mendatang agar tayang otomatis tepat pada jadwal WIB (tetap berstatus Draf jika toggle nonaktif).'))
                             ->columnSpanFull(),
                     ]),
             ]);

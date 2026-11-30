@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\News\Pages;
 
+use App\Filament\Actions\ContentPreviewAction;
 use App\Filament\Concerns\EditsTranslatedContent;
 use App\Filament\Resources\News\NewsResource;
 use Filament\Actions\DeleteAction;
@@ -16,6 +17,7 @@ class EditNews extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            ContentPreviewAction::make('news'),
             DeleteAction::make(),
         ];
     }

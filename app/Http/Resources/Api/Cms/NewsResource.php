@@ -27,6 +27,7 @@ class NewsResource extends BaseCmsResource
             'image_path' => $this->image_path,
             'image_url' => $this->generateImageUrl($this->image_path),
             'is_published' => $this->is_published,
+            'published_at' => $this->published_at,
             'created_at' => $this->created_at,
         ];
     }

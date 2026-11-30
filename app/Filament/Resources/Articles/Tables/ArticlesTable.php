@@ -5,12 +5,13 @@ namespace App\Filament\Resources\Articles\Tables;
 use App\Filament\Support\AccessibleTableColumns;
 use App\Filament\Support\BilingualTableColumns;
 use App\Filament\Support\ContentTrashActions;
+use App\Models\Article;
 use App\Support\TranslatedContentOrder;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -48,9 +49,26 @@ class ArticlesTable
                     ->numeric()
                     ->sortable(),
                 BilingualTableColumns::contentLanguageBadge(['title', 'slug', 'shorts', 'content', 'tags']),
-                IconColumn::make('is_active')
-                    ->boolean()
-                    ->label(__('Aktif')),
+                TextColumn::make('publication_state')
+                    ->label(__('Publikasi'))
+                    ->badge()
+                    ->state(fn (Article $record): string => $record->publicationState())
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'scheduled' => __('Terjadwal'),
+                        'published' => __('Tayang'),
+                        default => __('Draf'),
+                    })
+                    ->color(fn (string $state): string => match ($state) {
+                        'scheduled' => 'info',
+                        'published' => 'success',
+                        default => 'gray',
+                    }),
+                TextColumn::make('published_at')
+                    ->label(__('Jadwal Tayang'))
+                    ->dateTime('d M Y, H:i')
+                    ->placeholder(__('Langsung'))
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')
                     ->label(__('Diperbarui Pada'))
                     ->dateTime()
@@ -68,6 +86,21 @@ class ArticlesTable
                         true: fn (Builder $query): Builder => $query->where('is_active', 'yes'),
                         false: fn (Builder $query): Builder => $query->where('is_active', '!=', 'yes'),
                     ),
+                SelectFilter::make('publication_state')
+                    ->label(__('Keadaan Jadwal'))
+                    ->options(fn (): array => [
+                        'published' => __('Tayang'),
+                        'scheduled' => __('Terjadwal'),
+                        'draft' => __('Draf'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return match ($data['value'] ?? null) {
+                            'published' => $query->publishedLive(),
+                            'scheduled' => $query->scheduledPending(),
+                            'draft' => $query->where('is_active', '!=', 'yes'),
+                            default => $query,
+                        };
+                    }),
             ])
             ->recordActions([
                 EditAction::make(),

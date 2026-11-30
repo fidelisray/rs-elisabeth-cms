@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Articles\Pages;
 
+use App\Filament\Actions\ContentPreviewAction;
 use App\Filament\Concerns\EditsTranslatedContent;
 use App\Filament\Resources\Articles\ArticleResource;
 use Filament\Actions\DeleteAction;
@@ -16,6 +17,7 @@ class EditArticle extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            ContentPreviewAction::make('articles'),
             DeleteAction::make(),
         ];
     }

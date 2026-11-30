@@ -8,6 +8,7 @@ use App\Exceptions\UserAccessException;
 use App\Filament\Pages\SystemMonitorPage;
 use App\Filament\Resources\Articles\ArticleResource;
 use App\Filament\Resources\BannerPromotions\BannerPromotionResource;
+use App\Filament\Resources\CrmLeads\CrmLeadResource;
 use App\Filament\Resources\Doctors\DoctorResource;
 use App\Filament\Resources\DynamicFormSubmissions\DynamicFormSubmissionResource;
 use App\Filament\Resources\Feedbacks\FeedbackResource;
@@ -276,6 +277,12 @@ class ShieldRoleGuardTest extends TestCase
             array_keys($resources[DynamicFormSubmissionResource::class]['permissions'] ?? []),
         );
 
+        // CrmLeadResource (inbound CRM) hanya punya viewAny, view, update (delete/restore eksklusif super_admin).
+        $this->assertSame(
+            ['viewAny', 'view', 'update'],
+            array_keys($resources[CrmLeadResource::class]['permissions'] ?? []),
+        );
+
         // Resource konten tidak menampilkan Restore / ForceDelete (eksklusif super_admin).
         $articlePermissions = array_keys($resources[ArticleResource::class]['permissions'] ?? []);
         $this->assertNotContains('restore', $articlePermissions);
@@ -287,13 +294,14 @@ class ShieldRoleGuardTest extends TestCase
         $this->assertSame([], FilamentShield::getPages() ?? []);
         $this->assertSame([], FilamentShield::getWidgets() ?? []);
 
-        // 5 Custom Permissions Fase 1 terekspos utuh dengan kunci presisi.
+        // 6 Custom Permissions (5 Fase 1 + Export:CrmLead Fase 2C) terekspos utuh dengan kunci presisi.
         $this->assertSame([
             'View:SystemMonitor',
             'Trigger:WebCacheInvalidation',
             'Export:Feedback',
             'Export:QuestionnaireResponse',
             'Export:DynamicFormSubmission',
+            'Export:CrmLead',
         ], array_keys(RoleResource::customPermissionLabels()));
     }
 }
