@@ -9,8 +9,7 @@ use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Strip 5 Kartu KPI Actionable pada baris paling atas Dashboard.
- * Visibilitas setiap kartu otomatis mengikuti policy resource terkait (nol PII pasien).
+ * Strip ringkas operasional pada baris atas Dasbor yang beradaptasi mengikuti izin peran.
  */
 class DashboardKpiOverviewWidget extends Widget
 {

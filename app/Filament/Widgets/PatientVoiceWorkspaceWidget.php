@@ -13,17 +13,16 @@ use App\Models\DynamicForm;
 use App\Models\DynamicFormSubmission;
 use App\Models\Feedback;
 use App\Models\QuestionnaireResponse;
+use App\Services\DashboardKpiService;
 use App\Services\FeedbackService;
 use Filament\Widgets\Widget;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /**
- * Tabbed Executive Patient Voice Workspace untuk Dashboard (/admin).
- *
- * Menggabungkan Kritik & Saran, Kuesioner Kepuasan, dan Formulir Kustom
- * dalam 1 workspace ber-tab ringkas (maks 5 entri terbaru, nol PII pasien).
- * Visibilitas setiap tab mengikuti policy resource masing-masing secara otomatis.
+ * Area kerja adaptif Dasbor yang menyesuaikan tab secara ketat mengikuti izin peran.
+ * Menyembunyikan bar tab saat pengguna hanya memiliki satu area berizin dan menjaga nol PII pasien.
  */
 class PatientVoiceWorkspaceWidget extends Widget
 {
@@ -37,7 +36,13 @@ class PatientVoiceWorkspaceWidget extends Widget
 
     public static function canView(): bool
     {
-        return Gate::allows('viewAny', Feedback::class)
+        $user = Auth::user();
+        if (! $user) {
+            return false;
+        }
+
+        return app(DashboardKpiService::class)->canViewAnyContentModule($user)
+            || Gate::allows('viewAny', Feedback::class)
             || Gate::allows('viewAny', QuestionnaireResponse::class)
             || Gate::allows('viewAny', DynamicForm::class)
             || Gate::allows('viewAny', DynamicFormSubmission::class);
@@ -48,19 +53,34 @@ class PatientVoiceWorkspaceWidget extends Widget
      */
     public function getViewData(): array
     {
+        $user = Auth::user();
+        $kpiService = app(DashboardKpiService::class);
+        $feedbackService = app(FeedbackService::class);
+
+        $contentData = $kpiService->buildEditorialWorkspaceForUser($user);
         $canViewFeedback = Gate::allows('viewAny', Feedback::class);
         $canViewQuestionnaires = Gate::allows('viewAny', QuestionnaireResponse::class);
         $canViewDynamicForms = Gate::allows('viewAny', DynamicForm::class);
         $canViewDynamicSubmissions = Gate::allows('viewAny', DynamicFormSubmission::class);
         $canViewDynamicTab = $canViewDynamicForms || $canViewDynamicSubmissions;
 
-        /** @var FeedbackService $feedbackService */
-        $feedbackService = app(FeedbackService::class);
-
         $tabs = [];
         $feedbackData = null;
         $questionnaireData = null;
         $dynamicData = null;
+
+        if ($contentData !== null) {
+            $draftCount = (int) $contentData['total_draft'];
+            $publishedCount = (int) $contentData['total_published'];
+
+            $tabs[] = [
+                'key' => 'content',
+                'label' => __('Konten & Draf'),
+                'count_text' => $draftCount > 0
+                    ? __(':count draf', ['count' => $draftCount])
+                    : (string) $publishedCount,
+            ];
+        }
 
         if ($canViewFeedback) {
             $summary = $feedbackService->getFeedbackSummary();
@@ -72,7 +92,7 @@ class PatientVoiceWorkspaceWidget extends Widget
 
                 return [
                     'ticket' => $item->ticket_number,
-                    'categories' => $categories !== [] ? implode(', ', $categories) : '—',
+                    'categories' => $categories !== [] ? implode(', ', $categories) : '-',
                     'detail' => Str::limit(trim((string) $item->complaint_detail), 120, '...'),
                     'status' => $item->status,
                     'status_label' => FeedbackResource::statusLabel($item->status),
@@ -86,10 +106,9 @@ class PatientVoiceWorkspaceWidget extends Widget
             $tabs[] = [
                 'key' => 'feedback',
                 'label' => __('Kritik & Saran'),
-                'count' => $unresolvedCount > 0 ? $unresolvedCount : (int) ($summary['total'] ?? 0),
-                'count_label' => $unresolvedCount > 0
+                'count_text' => $unresolvedCount > 0
                     ? __(':count terbuka', ['count' => $unresolvedCount])
-                    : __(':count total', ['count' => (int) ($summary['total'] ?? 0)]),
+                    : (string) ((int) ($summary['total'] ?? 0)),
             ];
 
             $feedbackData = [
@@ -123,7 +142,7 @@ class PatientVoiceWorkspaceWidget extends Widget
                             'score_percent' => $score['percent'],
                             'payment' => $q->payment_method ?: '-',
                             'age' => $q->age_group ?: '-',
-                            'suggestions' => filled($q->suggestions) ? Str::limit(trim((string) $q->suggestions), 100, '...') : '—',
+                            'suggestions' => filled($q->suggestions) ? Str::limit(trim((string) $q->suggestions), 100, '...') : '-',
                             'submitted' => optional($q->submitted_at)->format('d M Y, H:i') ?? '-',
                             'url' => QuestionnaireResource::getUrl('view', ['record' => $q]),
                         ];
@@ -134,8 +153,7 @@ class PatientVoiceWorkspaceWidget extends Widget
             $tabs[] = [
                 'key' => 'questionnaires',
                 'label' => __('Kuesioner Kepuasan'),
-                'count' => $totalResponses,
-                'count_label' => __(':count respons', ['count' => $totalResponses]),
+                'count_text' => (string) $totalResponses,
             ];
 
             $questionnaireData = [
@@ -193,8 +211,7 @@ class PatientVoiceWorkspaceWidget extends Widget
             $tabs[] = [
                 'key' => 'dynamic_forms',
                 'label' => __('Formulir Kustom'),
-                'count' => $totalSubmissions,
-                'count_label' => __(':count respons', ['count' => $totalSubmissions]),
+                'count_text' => (string) ($canViewDynamicSubmissions ? $totalSubmissions : $activeFormsCount),
             ];
 
             $dynamicData = [
@@ -205,16 +222,58 @@ class PatientVoiceWorkspaceWidget extends Widget
                 'active_forms' => $activeForms,
                 'latest_submissions' => $latestSubmissions,
                 'forms_index_url' => $canViewDynamicForms ? DynamicFormResource::getUrl('index') : null,
+                'create_form_url' => Gate::allows('create', DynamicForm::class) ? DynamicFormResource::getUrl('create') : null,
                 'submissions_index_url' => $canViewDynamicSubmissions ? DynamicFormSubmissionResource::getUrl('index') : null,
             ];
         }
 
+        $singleMode = count($tabs) === 1;
+        [$workspaceTitle, $workspaceSubtitle] = $this->resolveHeaderCopy($tabs);
+
         return [
             'tabs' => $tabs,
+            'singleMode' => $singleMode,
+            'workspaceTitle' => $workspaceTitle,
+            'workspaceSubtitle' => $workspaceSubtitle,
             'defaultTab' => $tabs[0]['key'] ?? null,
+            'contentData' => $contentData,
             'feedbackData' => $feedbackData,
             'questionnaireData' => $questionnaireData,
             'dynamicData' => $dynamicData,
+        ];
+    }
+
+    /**
+     * @param  list<array{key: string, label: string, count_text: string}>  $tabs
+     * @return array{0: string, 1: string}
+     */
+    private function resolveHeaderCopy(array $tabs): array
+    {
+        if (count($tabs) === 1) {
+            return match ($tabs[0]['key']) {
+                'content' => [
+                    __('Konten & Draf'),
+                    __('Ringkasan publikasi dan draf pada modul yang Anda kelola.'),
+                ],
+                'feedback' => [
+                    __('Kritik & Saran'),
+                    __('Laporan terbaru dari pengunjung dan pasien rumah sakit.'),
+                ],
+                'questionnaires' => [
+                    __('Kuesioner Kepuasan'),
+                    __('Ringkasan hasil kepuasan pasien untuk tiap unit layanan.'),
+                ],
+                'dynamic_forms' => [
+                    __('Formulir Kustom'),
+                    __('Status formulir terpublikasi dan respons terbaru yang masuk.'),
+                ],
+                default => [__('Ringkasan Kerja'), ''],
+            };
+        }
+
+        return [
+            __('Ringkasan Kerja'),
+            __('Pantau progres konten, masukan pasien, dan survei sesuai hak akses Anda.'),
         ];
     }
 }

@@ -6,17 +6,30 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
-/** Submission pasien: seluruh role aktif boleh membaca; tidak diubah/dihapus manual. */
-class PatientSubmissionPolicy
+/**
+ * Submission pasien: hanya role aktif guard web yang memegang izin ViewAny/View terkait (atau super_admin).
+ * Tidak dapat dibuat, diubah, atau dihapus manual dari panel.
+ */
+abstract class PatientSubmissionPolicy
 {
+    abstract protected function permissionSubject(): string;
+
     public function viewAny(User $user): bool
     {
-        return $user->is_active && $user->roles()->where('guard_name', Role::DEFAULT_GUARD)->exists();
+        if (! $user->is_active || ! $user->roles()->where('guard_name', Role::DEFAULT_GUARD)->exists()) {
+            return false;
+        }
+
+        return $user->isSuperAdmin() || $user->can('ViewAny:'.$this->permissionSubject());
     }
 
     public function view(User $user, Model $record): bool
     {
-        return $this->viewAny($user);
+        if (! $user->is_active || ! $user->roles()->where('guard_name', Role::DEFAULT_GUARD)->exists()) {
+            return false;
+        }
+
+        return $user->isSuperAdmin() || $user->can('View:'.$this->permissionSubject());
     }
 
     public function create(User $user): bool

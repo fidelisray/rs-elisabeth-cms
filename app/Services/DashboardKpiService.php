@@ -9,7 +9,6 @@ use App\Filament\Resources\Articles\ArticleResource;
 use App\Filament\Resources\BannerPromotions\BannerPromotionResource;
 use App\Filament\Resources\Doctors\DoctorResource;
 use App\Filament\Resources\FacilityServices\FacilityServiceResource;
-use App\Filament\Resources\Feedbacks\FeedbackResource;
 use App\Filament\Resources\News\NewsResource;
 use App\Filament\Resources\OnlineLibraries\OnlineLibraryResource;
 use App\Filament\Resources\Promotions\PromotionResource;
@@ -18,18 +17,21 @@ use App\Models\Article;
 use App\Models\BannerPromotion;
 use App\Models\Doctor;
 use App\Models\FacilityService;
-use App\Models\Feedback;
 use App\Models\News;
 use App\Models\OnlineLibrary;
 use App\Models\Promotion;
 use App\Models\RoomFacility;
 use App\Models\User;
+use Filament\Resources\Resource;
+use Illuminate\Contracts\Auth\Access\Gate as GateContract;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Menghitung 5 metrik KPI operasional Dashboard secara policy-driven,
- * lintas driver (SQLite & PostgreSQL 15), dan bebas PII pasien.
+ * Menyusun data strip operasional dan ringkasan editorial Dasbor berbasis policy
+ * lintas SQLite dan PostgreSQL 15 tanpa mengekspos PII maupun data IT ke non-IT.
  */
 class DashboardKpiService
 {
@@ -39,12 +41,14 @@ class DashboardKpiService
     ) {}
 
     /**
+     * Strip ringkas Zona 1 di luar area Suara Pasien agar tidak ada duplikasi antar zona.
+     *
      * @return list<array{
      *     key: string,
      *     label: string,
      *     value: string,
      *     secondary: string,
-     *     badge: string,
+     *     badge: ?string,
      *     tone: string,
      *     url: string,
      *     cta: string
@@ -57,98 +61,294 @@ class DashboardKpiService
         }
 
         $gate = Gate::forUser($user);
-        $cards = [];
+        $items = [];
 
-        $contentCard = $this->buildContentCard($gate);
-        if ($contentCard !== null) {
-            $cards[] = $contentCard;
+        $contentItem = $this->buildContentItem($gate);
+        if ($contentItem !== null) {
+            $items[] = $contentItem;
         }
 
         if ($gate->allows('viewAny', Promotion::class)) {
-            $cards[] = $this->buildPromotionsCard();
+            $items[] = $this->buildPromotionsItem($gate);
         }
 
         if ($gate->allows('viewAny', Doctor::class)) {
-            $cards[] = $this->buildDoctorsCard();
+            $items[] = $this->buildDoctorsItem();
         }
 
-        if ($gate->allows('viewAny', Feedback::class)) {
-            $cards[] = $this->buildFeedbackCard();
+        // Status teknis SIMRS dan antrean sistem hanya untuk Super Admin atau pemegang View:SystemMonitor.
+        if ($user->isSuperAdmin() || $user->can('View:SystemMonitor')) {
+            $items[] = $this->buildSystemHealthItem();
         }
 
-        $canViewSystemMonitor = $user->isSuperAdmin() || $user->can('View:SystemMonitor');
-        if ($canViewSystemMonitor || $gate->allows('viewAny', Doctor::class)) {
-            $cards[] = $this->buildSystemHealthCard($canViewSystemMonitor);
-        }
-
-        return $cards;
+        return $items;
     }
 
     /**
-     * @return array{key: string, label: string, value: string, secondary: string, badge: string, tone: string, url: string, cta: string}|null
+     * Ringkasan modul konten berizin dan draf terbaru untuk area kerja editorial Zona 2.
+     *
+     * @return array{
+     *     total_published: int,
+     *     total_draft: int,
+     *     modules_count: int,
+     *     first_create_url: ?string,
+     *     first_create_label: ?string,
+     *     modules: list<array{
+     *         key: string,
+     *         label: string,
+     *         published: int,
+     *         draft: int,
+     *         index_url: string,
+     *         draft_url: ?string,
+     *         create_url: ?string
+     *     }>,
+     *     recent_items: list<array{
+     *         title: string,
+     *         module_label: string,
+     *         is_draft: bool,
+     *         status_label: string,
+     *         updated_label: string,
+     *         edit_url: string,
+     *         sort_draft: int,
+     *         sort_timestamp: int
+     *     }>
+     * }|null
      */
-    private function buildContentCard(\Illuminate\Contracts\Auth\Access\Gate $gate): ?array
+    public function buildEditorialWorkspaceForUser(?User $user): ?array
     {
-        $modules = [
+        if (! $user) {
+            return null;
+        }
+
+        $gate = Gate::forUser($user);
+        $moduleSummaries = [];
+        $recentItems = [];
+        $totalPublished = 0;
+        $totalDraft = 0;
+        $firstCreateUrl = null;
+        $firstCreateLabel = null;
+
+        foreach ($this->contentModules() as $module) {
+            if (! $gate->allows('viewAny', $module['model'])) {
+                continue;
+            }
+
+            /** @var class-string<\Filament\Resources\Resource> $resourceClass */
+            $resourceClass = $module['resource'];
+            $published = ($module['published'])();
+            $draft = ($module['draft'])();
+            $canCreate = $gate->allows('create', $module['model']);
+            $createUrl = $canCreate ? $resourceClass::getUrl('create') : null;
+
+            $totalPublished += $published;
+            $totalDraft += $draft;
+
+            if ($createUrl !== null && $firstCreateUrl === null) {
+                $firstCreateUrl = $createUrl;
+                $firstCreateLabel = __('Buat :module', ['module' => $module['singular_label']]);
+            }
+
+            $moduleSummaries[] = [
+                'key' => $module['key'],
+                'label' => $module['label'],
+                'published' => $published,
+                'draft' => $draft,
+                'index_url' => $resourceClass::getUrl('index'),
+                'draft_url' => $draft > 0
+                    ? $resourceClass::getUrl('index', ['filters' => [$module['filter'] => ['value' => '0']]])
+                    : null,
+                'create_url' => $createUrl,
+            ];
+
+            /** @var Collection<int, Model> $records */
+            $records = ($module['recent'])();
+            foreach ($records as $record) {
+                $isDraft = ($module['is_draft'])($record);
+                $updatedAt = $record->getAttribute('updated_at');
+                $timestamp = $updatedAt instanceof Carbon ? $updatedAt->getTimestamp() : 0;
+
+                $canEdit = $gate->allows('update', $record);
+                $actionUrl = $canEdit
+                    ? $resourceClass::getUrl('edit', ['record' => $record])
+                    : $resourceClass::getUrl('index');
+
+                $recentItems[] = [
+                    'title' => $this->resolvePrimaryTitle($record, $module['title_column']),
+                    'module_label' => $module['label'],
+                    'is_draft' => $isDraft,
+                    'status_label' => $isDraft ? __('Draf') : __('Dipublikasikan'),
+                    'updated_label' => $updatedAt instanceof Carbon ? $updatedAt->format('d M Y, H:i') : '-',
+                    'edit_url' => $actionUrl,
+                    'sort_draft' => $isDraft ? 0 : 1,
+                    'sort_timestamp' => $timestamp,
+                ];
+            }
+        }
+
+        if ($moduleSummaries === []) {
+            return null;
+        }
+
+        // Prioritaskan draf yang belum tayang agar langsung muncul di urutan teratas editor.
+        usort($recentItems, static function (array $a, array $b): int {
+            return ($a['sort_draft'] <=> $b['sort_draft'])
+                ?: ($b['sort_timestamp'] <=> $a['sort_timestamp']);
+        });
+
+        return [
+            'total_published' => $totalPublished,
+            'total_draft' => $totalDraft,
+            'modules_count' => count($moduleSummaries),
+            'first_create_url' => $firstCreateUrl,
+            'first_create_label' => $firstCreateLabel,
+            'modules' => $moduleSummaries,
+            'recent_items' => array_slice($recentItems, 0, 5),
+        ];
+    }
+
+    public function canViewAnyContentModule(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        $gate = Gate::forUser($user);
+
+        foreach ($this->contentModules() as $module) {
+            if ($gate->allows('viewAny', $module['model'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return list<array{
+     *     key: string,
+     *     label: string,
+     *     singular_label: string,
+     *     model: class-string<Model>,
+     *     resource: class-string<\Filament\Resources\Resource>,
+     *     filter: string,
+     *     title_column: string,
+     *     published: callable(): int,
+     *     draft: callable(): int,
+     *     is_draft: callable(Model): bool,
+     *     recent: callable(): Collection<int, Model>
+     * }>
+     */
+    private function contentModules(): array
+    {
+        return [
             [
+                'key' => 'news',
+                'label' => __('Berita'),
+                'singular_label' => __('Berita'),
                 'model' => News::class,
                 'resource' => NewsResource::class,
                 'filter' => 'is_published',
+                'title_column' => 'title',
                 'published' => fn (): int => News::query()->where('is_published', true)->count(),
                 'draft' => fn (): int => News::query()->where('is_published', false)->count(),
+                'is_draft' => fn (Model $record): bool => ! (bool) $record->getAttribute('is_published'),
+                'recent' => fn () => News::query()->orderBy('is_published')->latest('updated_at')->limit(3)->get(['id', 'title', 'is_published', 'updated_at']),
             ],
             [
+                'key' => 'articles',
+                'label' => __('Artikel'),
+                'singular_label' => __('Artikel'),
                 'model' => Article::class,
                 'resource' => ArticleResource::class,
                 'filter' => 'is_active',
-                // Kolom articles.is_active tersimpan sebagai string 'yes'/'no' (bukan boolean).
+                'title_column' => 'title',
+                // Kolom articles.is_active tersimpan sebagai string 'yes'/'no'.
                 'published' => fn (): int => Article::query()->where('is_active', 'yes')->count(),
                 'draft' => fn (): int => Article::query()->where('is_active', '!=', 'yes')->count(),
+                'is_draft' => fn (Model $record): bool => (string) $record->getAttribute('is_active') !== 'yes',
+                'recent' => fn () => Article::query()->latest('updated_at')->limit(3)->get(['id', 'title', 'is_active', 'updated_at']),
             ],
             [
+                'key' => 'promotions',
+                'label' => __('Promosi'),
+                'singular_label' => __('Promosi'),
                 'model' => Promotion::class,
                 'resource' => PromotionResource::class,
                 'filter' => 'is_active',
+                'title_column' => 'title',
                 'published' => fn (): int => Promotion::query()->where('is_active', true)->count(),
                 'draft' => fn (): int => Promotion::query()->where('is_active', false)->count(),
+                'is_draft' => fn (Model $record): bool => ! (bool) $record->getAttribute('is_active'),
+                'recent' => fn () => Promotion::query()->orderBy('is_active')->latest('updated_at')->limit(3)->get(['id', 'title', 'is_active', 'updated_at']),
             ],
             [
+                'key' => 'banner_promotions',
+                'label' => __('Banner Promosi'),
+                'singular_label' => __('Banner Promosi'),
                 'model' => BannerPromotion::class,
                 'resource' => BannerPromotionResource::class,
                 'filter' => 'is_active',
+                'title_column' => 'title',
                 'published' => fn (): int => BannerPromotion::query()->where('is_active', true)->count(),
                 'draft' => fn (): int => BannerPromotion::query()->where('is_active', false)->count(),
+                'is_draft' => fn (Model $record): bool => ! (bool) $record->getAttribute('is_active'),
+                'recent' => fn () => BannerPromotion::query()->orderBy('is_active')->latest('updated_at')->limit(3)->get(['id', 'title', 'is_active', 'updated_at']),
             ],
             [
+                'key' => 'facility_services',
+                'label' => __('Fasilitas & Layanan'),
+                'singular_label' => __('Fasilitas & Layanan'),
                 'model' => FacilityService::class,
                 'resource' => FacilityServiceResource::class,
                 'filter' => 'is_active',
+                'title_column' => 'name',
                 'published' => fn (): int => FacilityService::query()->where('is_active', true)->count(),
                 'draft' => fn (): int => FacilityService::query()->where('is_active', false)->count(),
+                'is_draft' => fn (Model $record): bool => ! (bool) $record->getAttribute('is_active'),
+                'recent' => fn () => FacilityService::query()->orderBy('is_active')->latest('updated_at')->limit(3)->get(['id', 'name', 'is_active', 'updated_at']),
             ],
             [
+                'key' => 'room_facilities',
+                'label' => __('Kamar Rawat Inap'),
+                'singular_label' => __('Kamar Rawat Inap'),
                 'model' => RoomFacility::class,
                 'resource' => RoomFacilityResource::class,
                 'filter' => 'is_active',
+                'title_column' => 'name',
                 'published' => fn (): int => RoomFacility::query()->where('is_active', true)->count(),
                 'draft' => fn (): int => RoomFacility::query()->where('is_active', false)->count(),
+                'is_draft' => fn (Model $record): bool => ! (bool) $record->getAttribute('is_active'),
+                'recent' => fn () => RoomFacility::query()->orderBy('is_active')->latest('updated_at')->limit(3)->get(['id', 'name', 'is_active', 'updated_at']),
             ],
             [
+                'key' => 'online_libraries',
+                'label' => __('Perpustakaan Online'),
+                'singular_label' => __('Perpustakaan Online'),
                 'model' => OnlineLibrary::class,
                 'resource' => OnlineLibraryResource::class,
                 'filter' => 'is_published',
+                'title_column' => 'title',
                 'published' => fn (): int => OnlineLibrary::query()->where('is_published', true)->count(),
                 'draft' => fn (): int => OnlineLibrary::query()->where('is_published', false)->count(),
+                'is_draft' => fn (Model $record): bool => ! (bool) $record->getAttribute('is_published'),
+                'recent' => fn () => OnlineLibrary::query()->orderBy('is_published')->latest('updated_at')->limit(3)->get(['id', 'title', 'is_published', 'updated_at']),
             ],
         ];
+    }
 
+    /**
+     * @return array{key: string, label: string, value: string, secondary: string, badge: ?string, tone: string, url: string, cta: string}|null
+     */
+    private function buildContentItem(GateContract $gate): ?array
+    {
         $allowedModules = 0;
         $totalPublished = 0;
         $totalDraft = 0;
         $firstDraftUrl = null;
+        $firstCreateUrl = null;
         $fallbackUrl = null;
 
-        foreach ($modules as $module) {
+        foreach ($this->contentModules() as $module) {
             if (! $gate->allows('viewAny', $module['model'])) {
                 continue;
             }
@@ -159,6 +359,10 @@ class DashboardKpiService
 
             if ($fallbackUrl === null) {
                 $fallbackUrl = $resourceClass::getUrl('index');
+            }
+
+            if ($firstCreateUrl === null && $gate->allows('create', $module['model'])) {
+                $firstCreateUrl = $resourceClass::getUrl('create');
             }
 
             $published = ($module['published'])();
@@ -180,22 +384,35 @@ class DashboardKpiService
             return null;
         }
 
+        if ($totalPublished === 0 && $totalDraft === 0) {
+            return [
+                'key' => 'content_overview',
+                'label' => __('Konten Publik'),
+                'value' => '0',
+                'secondary' => __('Belum ada konten di :modules modul', ['modules' => $allowedModules]),
+                'badge' => null,
+                'tone' => 'neutral',
+                'url' => $firstCreateUrl ?? (string) $fallbackUrl,
+                'cta' => $firstCreateUrl !== null ? __('Buat Konten') : __('Kelola Konten'),
+            ];
+        }
+
         return [
             'key' => 'content_overview',
-            'label' => __('Konten Publikasi & Draf'),
+            'label' => __('Konten Publik'),
             'value' => (string) $totalPublished,
             'secondary' => __(':draft draf di :modules modul', ['draft' => $totalDraft, 'modules' => $allowedModules]),
-            'badge' => $totalDraft > 0 ? __(':count Draf', ['count' => $totalDraft]) : __('Semua Tayang'),
-            'tone' => $totalDraft > 0 ? 'warning' : 'success',
+            'badge' => $totalDraft > 0 ? __(':count Draf', ['count' => $totalDraft]) : null,
+            'tone' => $totalDraft > 0 ? 'warning' : 'neutral',
             'url' => $firstDraftUrl ?? (string) $fallbackUrl,
             'cta' => $totalDraft > 0 ? __('Tinjau Draf') : __('Kelola Konten'),
         ];
     }
 
     /**
-     * @return array{key: string, label: string, value: string, secondary: string, badge: string, tone: string, url: string, cta: string}
+     * @return array{key: string, label: string, value: string, secondary: string, badge: ?string, tone: string, url: string, cta: string}
      */
-    private function buildPromotionsCard(): array
+    private function buildPromotionsItem(GateContract $gate): array
     {
         $today = Promotion::today();
         $soonDate = Carbon::parse($today, (string) config('app.timezone', 'Asia/Jakarta'))
@@ -209,6 +426,21 @@ class DashboardKpiService
             ->whereDate('end_date', '<=', $soonDate)
             ->count();
 
+        if ($activeCount === 0) {
+            $canCreate = $gate->allows('create', Promotion::class);
+
+            return [
+                'key' => 'promotions',
+                'label' => __('Promosi Aktif'),
+                'value' => '0',
+                'secondary' => __('Belum ada promosi yang sedang berjalan'),
+                'badge' => null,
+                'tone' => 'neutral',
+                'url' => $canCreate ? PromotionResource::getUrl('create') : PromotionResource::getUrl('index'),
+                'cta' => $canCreate ? __('Buat Promosi') : __('Lihat Promosi'),
+            ];
+        }
+
         $url = $expiringSoonCount > 0
             ? PromotionResource::getUrl('index', ['filters' => ['expiring_soon' => ['isActive' => true]]])
             : PromotionResource::getUrl('index');
@@ -218,19 +450,19 @@ class DashboardKpiService
             'label' => __('Promosi Aktif'),
             'value' => (string) $activeCount,
             'secondary' => $expiringSoonCount > 0
-                ? __(':count promo berakhir ≤ 7 hari', ['count' => $expiringSoonCount])
+                ? __(':count promo berakhir dalam 7 hari', ['count' => $expiringSoonCount])
                 : __('Tidak ada yang segera berakhir'),
-            'badge' => $expiringSoonCount > 0 ? __('≤ 7 Hari: :count', ['count' => $expiringSoonCount]) : __('Aman'),
-            'tone' => $expiringSoonCount > 0 ? 'warning' : 'success',
+            'badge' => $expiringSoonCount > 0 ? __('<= 7 Hari: :count', ['count' => $expiringSoonCount]) : null,
+            'tone' => $expiringSoonCount > 0 ? 'warning' : 'neutral',
             'url' => $url,
             'cta' => $expiringSoonCount > 0 ? __('Cek Promo Berakhir') : __('Lihat Promosi'),
         ];
     }
 
     /**
-     * @return array{key: string, label: string, value: string, secondary: string, badge: string, tone: string, url: string, cta: string}
+     * @return array{key: string, label: string, value: string, secondary: string, badge: ?string, tone: string, url: string, cta: string}
      */
-    private function buildDoctorsCard(): array
+    private function buildDoctorsItem(): array
     {
         $activeDoctors = Doctor::query()
             ->where('is_active', true)
@@ -238,15 +470,27 @@ class DashboardKpiService
             ->get();
 
         $totalActive = $activeDoctors->count();
+
+        if ($totalActive === 0) {
+            return [
+                'key' => 'doctors',
+                'label' => __('Profil Dokter Bilingual'),
+                'value' => __('Belum ada data'),
+                'secondary' => __('Menunggu sinkronisasi data dokter'),
+                'badge' => null,
+                'tone' => 'neutral',
+                'url' => DoctorResource::getUrl('index'),
+                'cta' => __('Lihat Dokter'),
+            ];
+        }
+
         $completeCount = $activeDoctors->filter(fn (Doctor $doctor): bool => $doctor->is_profile_complete)->count();
         $incompleteCount = $totalActive - $completeCount;
-        $percent = $totalActive > 0 ? (int) round(($completeCount / $totalActive) * 100) : 0;
+        $percent = (int) round(($completeCount / $totalActive) * 100);
 
         $url = $incompleteCount > 0
             ? DoctorResource::getUrl('index', ['filters' => ['profile_status' => ['value' => '0']]])
             : DoctorResource::getUrl('index');
-
-        $tone = $totalActive === 0 ? 'neutral' : ($percent >= 90 ? 'success' : ($percent >= 50 ? 'warning' : 'danger'));
 
         return [
             'key' => 'doctors',
@@ -254,48 +498,21 @@ class DashboardKpiService
             'value' => $percent.'%',
             'secondary' => __(':complete/:total dokter aktif lengkap', ['complete' => $completeCount, 'total' => $totalActive]),
             'badge' => $incompleteCount > 0 ? __(':count Belum Lengkap', ['count' => $incompleteCount]) : __('Lengkap'),
-            'tone' => $tone,
+            'tone' => $incompleteCount === 0 ? 'success' : ($percent >= 50 ? 'warning' : 'danger'),
             'url' => $url,
             'cta' => $incompleteCount > 0 ? __('Lengkapi Profil') : __('Lihat Dokter'),
         ];
     }
 
     /**
-     * @return array{key: string, label: string, value: string, secondary: string, badge: string, tone: string, url: string, cta: string}
+     * @return array{key: string, label: string, value: string, secondary: string, badge: ?string, tone: string, url: string, cta: string}
      */
-    private function buildFeedbackCard(): array
-    {
-        $summary = $this->feedbackService->getFeedbackSummary();
-        $baru = (int) ($summary['baru'] ?? 0);
-        $diproses = (int) ($summary['diproses'] ?? 0);
-        $unresolved = $baru + $diproses;
-
-        $url = $unresolved > 0
-            ? FeedbackResource::getUrl('index', ['filters' => ['unresolved' => ['isActive' => true]]])
-            : FeedbackResource::getUrl('index');
-
-        return [
-            'key' => 'feedback',
-            'label' => __('Kritik & Saran Terbuka'),
-            'value' => (string) $unresolved,
-            'secondary' => __(':new baru · :in_progress diproses', ['new' => $baru, 'in_progress' => $diproses]),
-            'badge' => $unresolved > 0 ? __('Perlu Tindak Lanjut') : __('Semua Selesai'),
-            'tone' => $baru > 0 ? 'warning' : ($unresolved > 0 ? 'info' : 'success'),
-            'url' => $url,
-            'cta' => $unresolved > 0 ? __('Tinjau Tiket') : __('Lihat Semua'),
-        ];
-    }
-
-    /**
-     * @return array{key: string, label: string, value: string, secondary: string, badge: string, tone: string, url: string, cta: string}
-     */
-    private function buildSystemHealthCard(bool $canViewSystemMonitor): array
+    private function buildSystemHealthItem(): array
     {
         $failedJobsCount = $this->telemetryService->getFailedJobsCount();
         $rsApiEnabled = (bool) config('rsapi.enabled', true);
         $webhookLast = $this->telemetryService->getLastWebhookSnapshot();
         $webhookFailed = ($webhookLast['status'] ?? null) === 'failed';
-
         $activeDoctorsCount = Doctor::query()->where('is_active', true)->count();
 
         if ($failedJobsCount > 0 || $webhookFailed) {
@@ -304,26 +521,41 @@ class DashboardKpiService
             $tone = 'danger';
         } else {
             $value = $rsApiEnabled ? __('SIMRS Aktif') : __('SIMRS Offline');
-            $badge = __('0 Antrean Gagal');
+            $badge = null;
             $tone = $rsApiEnabled ? 'success' : 'neutral';
         }
-
-        $url = $canViewSystemMonitor
-            ? SystemMonitorPage::getUrl()
-            : DoctorResource::getUrl('index');
 
         return [
             'key' => 'system_health',
             'label' => __('SIMRS & Antrean Sistem'),
             'value' => $value,
-            'secondary' => __(':doctors dokter aktif · :failed antrean gagal', [
+            'secondary' => __(':doctors dokter aktif, :failed antrean gagal', [
                 'doctors' => $activeDoctorsCount,
                 'failed' => $failedJobsCount,
             ]),
             'badge' => $badge,
             'tone' => $tone,
-            'url' => $url,
-            'cta' => $canViewSystemMonitor ? __('Buka Monitor Sistem') : __('Lihat Dokter'),
+            'url' => SystemMonitorPage::getUrl(),
+            'cta' => __('Buka Monitor Sistem'),
         ];
+    }
+
+    private function resolvePrimaryTitle(Model $record, string $column): string
+    {
+        if (method_exists($record, 'getTranslation')) {
+            $idTitle = trim((string) $record->getTranslation($column, 'id', false));
+            if ($idTitle !== '') {
+                return $idTitle;
+            }
+
+            $enTitle = trim((string) $record->getTranslation($column, 'en', false));
+            if ($enTitle !== '') {
+                return $enTitle;
+            }
+        }
+
+        $raw = $record->getAttribute($column);
+
+        return is_string($raw) && trim($raw) !== '' ? trim($raw) : '-';
     }
 }

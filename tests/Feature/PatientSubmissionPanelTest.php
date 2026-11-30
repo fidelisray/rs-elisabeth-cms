@@ -28,12 +28,33 @@ class PatientSubmissionPanelTest extends TestCase
         $this->seedDefaultTestUsersAndRoles();
     }
 
-    public function test_all_roles_can_read_submission_lists_and_details_including_full_answers(): void
+    public function test_roles_require_explicit_view_permissions_to_read_submission_lists_and_details(): void
     {
         $feedback = Feedback::factory()->create(['complaint_detail' => 'Keluhan lengkap pasien untuk dibaca.', 'expected_solution' => 'Harapan tindak lanjut.']);
         $questionnaire = QuestionnaireResponse::factory()->create(['suggestions' => 'Saran pasien yang lengkap.']);
+
+        // Role tanpa ViewAny/View untuk Feedback & Kuesioner ditolak keras (403).
+        $unpermittedRole = Role::findOrCreate('Konten Saja', 'web');
+        $unpermitted = User::factory()->create(['must_change_password' => false]);
+        $unpermitted->assignRole($unpermittedRole);
+
+        $this->login($unpermitted->email);
+        $this->get(FeedbackResource::getUrl('index'))->assertForbidden();
+        $this->get(FeedbackResource::getUrl('view', ['record' => $feedback]))->assertForbidden();
+        $this->get(QuestionnaireResource::getUrl('index'))->assertForbidden();
+        $this->get(QuestionnaireResource::getUrl('view', ['record' => $questionnaire]))->assertForbidden();
+
+        // Role yang diberi izin eksplisit ViewAny/View dapat membaca daftar & detail.
+        $auditorRole = Role::findOrCreate('Auditor', 'web');
+        $auditorRole->syncPermissions([
+            'ViewAny:Feedback',
+            'View:Feedback',
+            'ViewAny:QuestionnaireResponse',
+            'View:QuestionnaireResponse',
+        ]);
         $auditor = User::factory()->create(['must_change_password' => false]);
-        $auditor->assignRole(Role::findOrCreate('Auditor', 'web'));
+        $auditor->assignRole($auditorRole);
+
         foreach (['marketing@rs-elisabeth.com', 'it@rs-elisabeth.com', $auditor->email] as $email) {
             $this->login($email);
             $this->get(FeedbackResource::getUrl('index'))->assertOk();

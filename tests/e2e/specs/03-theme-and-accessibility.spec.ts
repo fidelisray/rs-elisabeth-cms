@@ -52,8 +52,89 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
 
         expect(darkAccent).toBe('#1997e6');
 
-        // 4. Audit WCAG 2.0/2.1 AA pada halaman Dashboard.
-        await auditWcagAA(page, 'Admin Dashboard (/admin)');
+        // 4. Audit WCAG 2.0/2.1 AA pada halaman Dashboard (Light Mode & Dark Mode) + mobile reflow.
+        await auditWcagAA(page, 'Admin Dashboard Light (/admin)');
+
+        await page.evaluate(() => {
+            localStorage.setItem('theme', 'dark');
+        });
+        await page.reload({ waitUntil: 'networkidle' });
+        await expect
+            .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
+            .toBe(true);
+        await auditWcagAA(page, 'Admin Dashboard Dark (/admin)');
+
+        await page.evaluate(() => {
+            localStorage.setItem('theme', 'light');
+        });
+        await page.reload({ waitUntil: 'networkidle' });
+        await expect
+            .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
+            .toBe(false);
+
+        // Uji klik dan keyboard pada seluruh elemen interaktif Dashboard (R-32, R-35) + mobile 390px tanpa horizontal overflow (R-03).
+        const stripCells = page.locator('[data-rse-dashboard-kpi-strip] a[data-rse-kpi-card]');
+        const stripCount = await stripCells.count();
+        expect(stripCount).toBeGreaterThanOrEqual(3);
+        for (let i = 0; i < stripCount; i++) {
+            const href = await stripCells.nth(i).getAttribute('href');
+            expect(href ?? '').toContain('/admin/');
+        }
+
+        for (const tabKey of ['content', 'feedback', 'questionnaires', 'dynamic_forms']) {
+            const tab = page.locator(`[data-rse-pv-tab="${tabKey}"]`);
+            if ((await tab.count()) > 0) {
+                await tab.click();
+                await expect(tab).toHaveAttribute('aria-selected', 'true');
+                await expect(page.locator(`[data-rse-pv-panel="${tabKey}"]`)).toBeVisible();
+            }
+        }
+
+        const contentTab = page.locator('[data-rse-pv-tab="content"]');
+        if ((await contentTab.count()) > 0) {
+            await contentTab.click();
+            await expect(contentTab).toHaveAttribute('aria-selected', 'true');
+            await contentTab.focus();
+            await page.keyboard.press('ArrowRight');
+            await expect(page.locator('[data-rse-pv-tab="feedback"]')).toHaveAttribute('aria-selected', 'true');
+            await page.keyboard.press('End');
+            await expect(page.locator('[data-rse-pv-tab="dynamic_forms"]')).toHaveAttribute('aria-selected', 'true');
+            await page.keyboard.press('Home');
+            await expect(contentTab).toHaveAttribute('aria-selected', 'true');
+        }
+
+        const questionnairesTab = page.locator('[data-rse-pv-tab="questionnaires"]');
+        if ((await questionnairesTab.count()) > 0) {
+            await questionnairesTab.click();
+            const rawatJalanBtn = page.locator('[data-rse-pv-panel="questionnaires"] button.rse-ws-unit-btn', {
+                hasText: /Rawat Jalan/i,
+            }).first();
+            if ((await rawatJalanBtn.count()) > 0) {
+                await rawatJalanBtn.click();
+                await expect(rawatJalanBtn).toHaveAttribute('aria-pressed', 'true');
+            }
+        }
+
+        const originalViewport = page.viewportSize();
+        await page.setViewportSize({ width: 390, height: 844 });
+        const mobileMetrics = await page.evaluate(() => ({
+            scrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+        }));
+        expect(
+            mobileMetrics.scrollWidth,
+            `Mobile horizontal overflow (${mobileMetrics.scrollWidth} > ${mobileMetrics.innerWidth})`,
+        ).toBeLessThanOrEqual(mobileMetrics.innerWidth + 2);
+        if (originalViewport) {
+            await page.setViewportSize(originalViewport);
+        }
+
+        const systemStripLink = page.locator('[data-rse-kpi-card="system_health"]');
+        if ((await systemStripLink.count()) > 0) {
+            await systemStripLink.click();
+            await page.waitForLoadState('networkidle');
+            await expect(page.locator('[data-rse-system-monitor]')).toBeVisible();
+        }
 
         errors.assertZeroErrors();
     });

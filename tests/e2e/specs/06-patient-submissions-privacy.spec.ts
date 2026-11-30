@@ -28,8 +28,8 @@ test.describe('Patient Submissions Privacy & Strict Super Admin Follow-Up', () =
             await expect(page.locator('[data-rse-dashboard-kpi-strip]')).toBeVisible();
             await expect(page.locator('[data-rse-patient-voice-workspace]')).toBeVisible();
 
-            // Uji perpindahan 3 tab Patient Voice secara interaktif tanpa error.
-            for (const tabKey of ['feedback', 'questionnaires', 'dynamic_forms']) {
+            // Uji perpindahan 4 tab Area Kerja adaptif secara interaktif tanpa error.
+            for (const tabKey of ['content', 'feedback', 'questionnaires', 'dynamic_forms']) {
                 const tabButton = page.locator(`[data-rse-pv-tab="${tabKey}"]`);
                 await expect(tabButton).toBeVisible();
                 await tabButton.click();
@@ -95,6 +95,11 @@ test.describe('Patient Submissions Privacy & Strict Super Admin Follow-Up', () =
             );
 
             const errors = attachErrorTracker(page);
+
+            // Marketing tanpa View:SystemMonitor tidak boleh melihat kartu SIMRS & Antrean Sistem pada Dashboard.
+            await page.goto('/admin', { waitUntil: 'networkidle' });
+            await expect(page.locator('[data-rse-dashboard-kpi-strip]')).toBeVisible();
+            await expect(page.locator('[data-rse-kpi-card="system_health"]')).toHaveCount(0);
 
             await page.goto('/admin/feedbacks/feedback', { waitUntil: 'networkidle' });
             await expect(page.getByRole('button', { name: /Ekspor Data|Export Data/i })).toHaveCount(0);

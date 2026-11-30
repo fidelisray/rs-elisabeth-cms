@@ -1,195 +1,246 @@
 <x-filament-widgets::widget>
+    @php
+        $itemCount = max(1, count($cards));
+    @endphp
+
     <style>
-        .rse-kpi-grid {
+        .rse-ops-strip {
             --rse-surface: var(--rse-slate-surface, #ffffff);
-            --rse-surface-muted: var(--rse-slate-muted, #f8fafc);
+            --rse-surface-hover: var(--rse-slate-muted, #f8fafc);
             --rse-border: var(--rse-slate-border, #cbd5e1);
-            --rse-border-subtle: var(--rse-slate-divider, #e2e8f0);
+            --rse-divider: var(--rse-slate-divider, #e2e8f0);
             --rse-text: var(--rse-slate-text, #0f172a);
             --rse-text-secondary: var(--rse-slate-text-secondary, #475569);
+            --rse-link: var(--rse-brand-600, #095988);
             --rse-focus: var(--rse-brand-focus, #095988);
 
             display: grid;
             grid-template-columns: 1fr;
-            gap: 0.875rem;
+            background-color: var(--rse-surface);
+            border: 1px solid var(--rse-border);
+            border-radius: 0.75rem;
+            overflow: hidden;
             font-variant-numeric: tabular-nums;
         }
 
-        .dark .rse-kpi-grid {
+        .dark .rse-ops-strip {
             --rse-surface: var(--rse-slate-surface, #0f172a);
-            --rse-surface-muted: var(--rse-slate-muted, #1e293b);
+            --rse-surface-hover: var(--rse-slate-muted, #1e293b);
             --rse-border: var(--rse-slate-border, #334155);
-            --rse-border-subtle: var(--rse-slate-divider, #233044);
+            --rse-divider: var(--rse-slate-divider, #233044);
             --rse-text: var(--rse-slate-text, #f8fafc);
             --rse-text-secondary: var(--rse-slate-text-secondary, #cbd5e1);
-            --rse-focus: var(--rse-brand-focus, #1997e6);
+            --rse-link: var(--rse-brand-300, #52b5f7);
+            --rse-focus: var(--rse-brand-400, #1997e6);
         }
 
         @media (min-width: 640px) {
-            .rse-kpi-grid {
+            .rse-ops-strip[data-rse-strip-cols="2"],
+            .rse-ops-strip[data-rse-strip-cols="3"],
+            .rse-ops-strip[data-rse-strip-cols="4"] {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
 
-        @media (min-width: 1280px) {
-            .rse-kpi-grid {
-                grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        @media (min-width: 1024px) {
+            .rse-ops-strip[data-rse-strip-cols="2"] {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .rse-ops-strip[data-rse-strip-cols="3"] {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+
+            .rse-ops-strip[data-rse-strip-cols="4"] {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
             }
         }
 
-        .rse-kpi-card {
+        .rse-ops-cell {
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            gap: 0.625rem;
-            padding: 1rem 1.125rem;
-            border-radius: 0.75rem;
-            border: 1px solid var(--rse-border);
-            background-color: var(--rse-surface);
+            gap: 0.5rem;
+            min-width: 0;
+            min-height: 44px;
+            padding: 0.9375rem 1rem;
             text-decoration: none;
             color: var(--rse-text);
-            transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+            cursor: pointer;
+            border-top: 1px solid var(--rse-divider);
+            transition: background-color 150ms ease;
         }
 
-        .rse-kpi-card:hover {
-            border-color: var(--rse-brand-accent, #095988);
-            box-shadow: 0 4px 12px rgba(9, 89, 136, 0.08);
-            transform: translateY(-1px);
+        .rse-ops-cell:first-child {
+            border-top: none;
         }
 
-        .dark .rse-kpi-card:hover {
-            border-color: var(--rse-brand-400, #1997e6);
-            box-shadow: 0 4px 12px rgba(25, 151, 230, 0.14);
+        @media (min-width: 640px) {
+            .rse-ops-strip[data-rse-strip-cols="2"] .rse-ops-cell,
+            .rse-ops-strip[data-rse-strip-cols="3"] .rse-ops-cell,
+            .rse-ops-strip[data-rse-strip-cols="4"] .rse-ops-cell {
+                padding: 1rem 1.125rem;
+            }
+
+            .rse-ops-strip[data-rse-strip-cols="2"] .rse-ops-cell:nth-child(2),
+            .rse-ops-strip[data-rse-strip-cols="3"] .rse-ops-cell:nth-child(2),
+            .rse-ops-strip[data-rse-strip-cols="4"] .rse-ops-cell:nth-child(2) {
+                border-top: none;
+            }
+
+            .rse-ops-strip[data-rse-strip-cols="2"] .rse-ops-cell:nth-child(even),
+            .rse-ops-strip[data-rse-strip-cols="3"] .rse-ops-cell:nth-child(even),
+            .rse-ops-strip[data-rse-strip-cols="4"] .rse-ops-cell:nth-child(even) {
+                border-left: 1px solid var(--rse-divider);
+            }
         }
 
-        .rse-kpi-card:focus-visible {
+        @media (min-width: 1024px) {
+            .rse-ops-cell {
+                padding: 1.0625rem 1.25rem;
+                border-top: none !important;
+                border-left: 1px solid var(--rse-divider);
+            }
+
+            .rse-ops-cell:first-child {
+                border-left: none;
+            }
+        }
+
+        .rse-ops-cell:hover {
+            background-color: var(--rse-surface-hover);
+        }
+
+        .rse-ops-cell:active {
+            background-color: var(--rse-surface-hover);
+            box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.14);
+        }
+
+        .dark .rse-ops-cell:active {
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+        }
+
+        .rse-ops-cell:focus-visible {
             outline: 2px solid var(--rse-focus);
-            outline-offset: 2px;
+            outline-offset: -2px;
         }
 
-        .rse-kpi-head {
+        .rse-ops-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 0.5rem;
         }
 
-        .rse-kpi-label {
-            font-size: 0.78125rem;
+        .rse-ops-label {
+            font-size: 0.8125rem;
             font-weight: 600;
             color: var(--rse-text-secondary);
             line-height: 1.3;
         }
 
-        .rse-kpi-badge {
+        .rse-ops-status {
             display: inline-flex;
             align-items: center;
-            padding: 0.1875rem 0.5rem;
-            border-radius: 9999px;
+            padding: 0.125rem 0.5rem;
+            border-radius: 0.375rem;
             font-size: 0.6875rem;
             font-weight: 600;
             white-space: nowrap;
         }
 
-        .rse-kpi-badge--success {
+        .rse-ops-status--success {
             background-color: #d1fae5;
             color: #065f46;
         }
 
-        .dark .rse-kpi-badge--success {
+        .dark .rse-ops-status--success {
             background-color: #064e3b;
             color: #a7f3d0;
         }
 
-        .rse-kpi-badge--warning {
+        .rse-ops-status--warning {
             background-color: #fef3c7;
             color: #92400e;
         }
 
-        .dark .rse-kpi-badge--warning {
+        .dark .rse-ops-status--warning {
             background-color: #451a03;
             color: #fde68a;
         }
 
-        .rse-kpi-badge--danger {
+        .rse-ops-status--danger {
             background-color: #ffe4e6;
             color: #9f1239;
         }
 
-        .dark .rse-kpi-badge--danger {
+        .dark .rse-ops-status--danger {
             background-color: #4c0519;
             color: #fecdd3;
         }
 
-        .rse-kpi-badge--info {
-            background-color: #e0f2fe;
-            color: #075985;
-        }
-
-        .dark .rse-kpi-badge--info {
-            background-color: #082f49;
-            color: #bae6fd;
-        }
-
-        .rse-kpi-badge--neutral {
-            background-color: var(--rse-surface-muted);
-            color: var(--rse-text-secondary);
-            border: 1px solid var(--rse-border);
-        }
-
-        .rse-kpi-value {
-            font-size: 1.625rem;
-            font-weight: 800;
-            line-height: 1.15;
+        .rse-ops-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            line-height: 1.2;
             color: var(--rse-text);
-            letter-spacing: -0.02em;
+            letter-spacing: -0.015em;
         }
 
-        .rse-kpi-foot {
+        .rse-ops-foot {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 0.5rem;
-            padding-top: 0.5rem;
-            border-top: 1px solid var(--rse-border-subtle);
-            font-size: 0.75rem;
+            gap: 0.375rem 0.75rem;
+            font-size: 0.78125rem;
+            line-height: 1.35;
         }
 
-        .rse-kpi-secondary {
+        .rse-ops-secondary {
             color: var(--rse-text-secondary);
         }
 
-        .rse-kpi-cta {
-            color: var(--rse-brand-accent, #095988);
+        .rse-ops-cta {
+            color: var(--rse-link);
             font-weight: 600;
             white-space: nowrap;
         }
 
-        .dark .rse-kpi-cta {
-            color: var(--rse-brand-300, #52b5f7);
+        .rse-ops-cell:hover .rse-ops-cta {
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .rse-ops-cell {
+                transition: none;
+            }
         }
     </style>
 
     <section aria-label="{{ __('Ringkasan KPI Operasional') }}" data-rse-dashboard-kpi-strip>
-        <div class="rse-kpi-grid">
+        <div class="rse-ops-strip" data-rse-strip-cols="{{ min($itemCount, 4) }}">
             @foreach ($cards as $card)
                 <a
                     href="{{ $card['url'] }}"
-                    class="rse-kpi-card"
+                    class="rse-ops-cell"
                     data-rse-kpi-card="{{ $card['key'] }}"
                 >
-                    <div class="rse-kpi-head">
-                        <span class="rse-kpi-label">{{ $card['label'] }}</span>
-                        <span class="rse-kpi-badge rse-kpi-badge--{{ $card['tone'] }}">
-                            {{ $card['badge'] }}
-                        </span>
+                    <div class="rse-ops-head">
+                        <span class="rse-ops-label">{{ $card['label'] }}</span>
+                        @if (filled($card['badge']))
+                            <span class="rse-ops-status rse-ops-status--{{ $card['tone'] }}">
+                                {{ $card['badge'] }}
+                            </span>
+                        @endif
                     </div>
 
-                    <div class="rse-kpi-value">{{ $card['value'] }}</div>
+                    <div class="rse-ops-value">{{ $card['value'] }}</div>
 
-                    <div class="rse-kpi-foot">
-                        <span class="rse-kpi-secondary">{{ $card['secondary'] }}</span>
-                        <span class="rse-kpi-cta">{{ $card['cta'] }} &rarr;</span>
+                    <div class="rse-ops-foot">
+                        <span class="rse-ops-secondary">{{ $card['secondary'] }}</span>
+                        <span class="rse-ops-cta">{{ $card['cta'] }}</span>
                     </div>
                 </a>
             @endforeach

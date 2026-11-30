@@ -99,6 +99,16 @@ return [
                 'view',
                 'update',
             ],
+            // Kritik & Saran bersifat read-only bagi non-super_admin; tindak lanjut eksklusif super_admin.
+            FeedbackResource::class => [
+                'viewAny',
+                'view',
+            ],
+            // Kuesioner Kepuasan bersifat read-only; hak Ekspor diatur eksplisit di tab Izin Khusus.
+            QuestionnaireResource::class => [
+                'viewAny',
+                'view',
+            ],
             // Respons formulir kustom bersifat immutable; hak Ekspor diatur eksplisit di tab Izin Khusus.
             DynamicFormSubmissionResource::class => [
                 'viewAny',
@@ -110,10 +120,6 @@ return [
             UserResource::class,
             RoleResource::class,
             VendorRoleResource::class,
-            // Semua role aktif berhak membaca Feedback & Questionnaire (PatientSubmissionPolicy);
-            // hak Ekspor diatur eksplisit di tab Izin Khusus, sedangkan tindak lanjut Feedback eksklusif super_admin.
-            FeedbackResource::class,
-            QuestionnaireResource::class,
         ],
     ],
 

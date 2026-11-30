@@ -132,7 +132,7 @@ class ShieldRoleGuardTest extends TestCase
     public function test_creating_custom_role_via_shield_forces_web_guard_and_renders_sidebar_menus_for_new_user(): void
     {
         // Simulasi skenario nyata: admin membuat role baru "Marketing RS" (bahkan jika state guard_name dicoba diubah)
-        // dengan izin Articles, Banner Promotions, Doctors, Export:Feedback, dan View:SystemMonitor.
+        // dengan izin Articles, Banner Promotions, Doctors, Feedback (View + Export), dan View:SystemMonitor.
         Livewire::test(CreateRole::class)
             ->fillForm([
                 'name' => 'Marketing RS',
@@ -140,6 +140,7 @@ class ShieldRoleGuardTest extends TestCase
                 ArticleResource::class => ['ViewAny:Article', 'View:Article', 'Create:Article', 'Update:Article'],
                 BannerPromotionResource::class => ['ViewAny:BannerPromotion', 'View:BannerPromotion'],
                 DoctorResource::class => ['ViewAny:Doctor', 'View:Doctor', 'Update:Doctor'],
+                FeedbackResource::class => ['ViewAny:Feedback', 'View:Feedback'],
                 'custom_permissions_tab' => ['Export:Feedback', 'View:SystemMonitor'],
             ])
             ->call('create')
@@ -151,6 +152,7 @@ class ShieldRoleGuardTest extends TestCase
         $this->assertTrue($createdRole->hasPermissionTo('ViewAny:Article', 'web'));
         $this->assertTrue($createdRole->hasPermissionTo('ViewAny:BannerPromotion', 'web'));
         $this->assertTrue($createdRole->hasPermissionTo('ViewAny:Doctor', 'web'));
+        $this->assertTrue($createdRole->hasPermissionTo('ViewAny:Feedback', 'web'));
         $this->assertTrue($createdRole->hasPermissionTo('Export:Feedback', 'web'));
         $this->assertTrue($createdRole->hasPermissionTo('View:SystemMonitor', 'web'));
 
@@ -174,6 +176,8 @@ class ShieldRoleGuardTest extends TestCase
         $this->assertTrue(ArticleResource::canAccess());
         $this->assertTrue(BannerPromotionResource::canAccess());
         $this->assertTrue(DoctorResource::canAccess());
+        $this->assertTrue(FeedbackResource::canAccess());
+        $this->assertFalse(QuestionnaireResource::canAccess());
         $this->assertTrue(SystemMonitorPage::canAccess());
         $this->assertTrue(Gate::forUser($yusuf)->allows('export', Feedback::class));
 
@@ -185,6 +189,8 @@ class ShieldRoleGuardTest extends TestCase
         $this->assertContains('Artikel', $navLabels);
         $this->assertContains('Banner Promosi', $navLabels);
         $this->assertContains('Profil Dokter', $navLabels);
+        $this->assertContains('Kritik & Saran', $navLabels);
+        $this->assertNotContains('Kuesioner Kepuasan', $navLabels);
         $this->assertContains('Sistem & Integrasi', $navLabels);
     }
 
@@ -244,11 +250,19 @@ class ShieldRoleGuardTest extends TestCase
     {
         $resources = FilamentShield::getResources() ?? [];
 
-        // Resource eksklusif super_admin & read-only otomatis tidak tampil di matriks izin operasional.
+        // Resource eksklusif super_admin tidak tampil di matriks izin operasional.
         $this->assertArrayNotHasKey(UserResource::class, $resources);
         $this->assertArrayNotHasKey(RoleResource::class, $resources);
-        $this->assertArrayNotHasKey(FeedbackResource::class, $resources);
-        $this->assertArrayNotHasKey(QuestionnaireResource::class, $resources);
+
+        // Feedback & Kuesioner tersedia eksplisit hanya untuk ViewAny & View (read-only).
+        $this->assertSame(
+            ['viewAny', 'view'],
+            array_keys($resources[FeedbackResource::class]['permissions'] ?? []),
+        );
+        $this->assertSame(
+            ['viewAny', 'view'],
+            array_keys($resources[QuestionnaireResource::class]['permissions'] ?? []),
+        );
 
         // DoctorResource (SIMRS) hanya punya viewAny, view, update.
         $this->assertSame(

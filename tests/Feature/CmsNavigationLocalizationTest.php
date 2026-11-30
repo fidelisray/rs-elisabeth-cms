@@ -632,7 +632,7 @@ class CmsNavigationLocalizationTest extends TestCase
             $enResponse->assertDontSee('User Management');
         }
 
-        // panel_user hanya melihat Dasbor dan Masukan Pasien (via PatientSubmissionPolicy).
+        // panel_user tanpa izin modul hanya melihat Dasbor (termasuk tidak melihat Masukan Pasien).
         $this->switchAuthenticatedUser($panelOnlyUser);
 
         $panel = Filament::getPanel('admin');
@@ -641,17 +641,12 @@ class CmsNavigationLocalizationTest extends TestCase
 
         $expectedPanelUserGroupsId = [
             ['label' => null, 'items' => ['Dasbor']],
-            ['label' => 'Masukan Pasien', 'items' => ['Kritik & Saran', 'Kuesioner Kepuasan']],
         ];
 
-        $this->assertSame([null, 'Masukan Pasien'], $panelUserGroupLabels);
+        $this->assertSame([null], $panelUserGroupLabels);
         $this->assertSame(
             ['Dasbor'],
             collect($panelUserGroups[0]->getItems())->map(fn (NavigationItem $item): string => $item->getLabel())->values()->all()
-        );
-        $this->assertSame(
-            ['Kritik & Saran', 'Kuesioner Kepuasan'],
-            collect($panelUserGroups[1]->getItems())->map(fn (NavigationItem $item): string => $item->getLabel())->values()->all()
         );
 
         $panelUserResponse = $this->get('/admin')->assertOk();
@@ -661,17 +656,17 @@ class CmsNavigationLocalizationTest extends TestCase
 
         $panelUserSidebarHtml = $this->extractSidebarNavigationHtml($panelUserHtml);
         $this->assertSame(
-            ['Dasbor', 'Kritik & Saran', 'Kuesioner Kepuasan'],
+            ['Dasbor'],
             $this->extractSidebarItemLabels($panelUserSidebarHtml)
         );
-        $this->assertSame(1, preg_match_all('/<li\b[^>]*\bdata-group-label="([^"]+)"/s', $panelUserSidebarHtml, $panelUserRenderedGroups));
-        $this->assertSame(['Masukan Pasien'], $panelUserRenderedGroups[1]);
+        $this->assertSame(0, preg_match_all('/<li\b[^>]*\bdata-group-label="([^"]+)"/s', $panelUserSidebarHtml, $panelUserRenderedGroups));
 
         $panelUserSidebarText = $this->extractSidebarNavigationText($panelUserHtml);
         foreach ([
             'Pemasaran & Editorial',
             'Layanan & Kamar',
             'Dokter & Perpustakaan',
+            'Masukan Pasien',
             'Kontrol Akses',
             'Artikel',
             'Banner Promosi',
@@ -681,20 +676,16 @@ class CmsNavigationLocalizationTest extends TestCase
             'Kamar Rawat Inap',
             'Profil Dokter',
             'Perpustakaan Online',
+            'Kritik & Saran',
+            'Kuesioner Kepuasan',
             'Manajemen Pengguna',
             'Peran',
         ] as $hiddenForPanelUser) {
             $this->assertStringNotContainsString($hiddenForPanelUser, $panelUserSidebarText);
         }
 
-        app()->forgetScopedInstances();
-        $panelUserFeedbackHtml = $this->get('/admin/feedbacks/feedback')->assertOk()->getContent();
-        $this->assertSidebarDomStructure($panelUserFeedbackHtml, $expectedPanelUserGroupsId, 'Masukan Pasien', 'Kritik & Saran');
-
-        app()->forgetScopedInstances();
-        $panelUserQuestionnaireHtml = $this->get('/admin/questionnaires')->assertOk()->getContent();
-        $this->assertSidebarDomStructure($panelUserQuestionnaireHtml, $expectedPanelUserGroupsId, 'Masukan Pasien', 'Kuesioner Kepuasan');
-
+        $this->get('/admin/feedbacks/feedback')->assertForbidden();
+        $this->get('/admin/questionnaires')->assertForbidden();
         $this->get('/admin/articles')->assertForbidden();
         $this->get('/admin/facility-services')->assertForbidden();
         $this->get('/admin/doctors')->assertForbidden();
@@ -711,12 +702,11 @@ class CmsNavigationLocalizationTest extends TestCase
         $expectedPartialGroupsId = [
             ['label' => null, 'items' => ['Dasbor']],
             ['label' => 'Pemasaran & Editorial', 'items' => ['Artikel']],
-            ['label' => 'Masukan Pasien', 'items' => ['Kritik & Saran', 'Kuesioner Kepuasan']],
         ];
 
         $partialNavGroups = array_values(Filament::getPanel('admin')->getNavigation());
         $this->assertSame(
-            [null, 'Pemasaran & Editorial', 'Masukan Pasien'],
+            [null, 'Pemasaran & Editorial'],
             collect($partialNavGroups)->map(fn (NavigationGroup $group): ?string => $group->getLabel())->all()
         );
         $partialDashboardHtml = $this->get('/admin')->assertOk()->getContent();
@@ -727,7 +717,7 @@ class CmsNavigationLocalizationTest extends TestCase
         $this->switchAuthenticatedUser($panelOnlyUser);
         $groupsAfterDirectPerm = array_values(Filament::getPanel('admin')->getNavigation());
         $this->assertSame(
-            [null, 'Masukan Pasien'],
+            [null],
             collect($groupsAfterDirectPerm)->map(fn (NavigationGroup $group): ?string => $group->getLabel())->all()
         );
 
@@ -937,6 +927,8 @@ class CmsNavigationLocalizationTest extends TestCase
                     'Fasilitas & Layanan',
                     'Formulir Kuesioner Kustom',
                     'Kamar Rawat Inap',
+                    'Kritik & Saran',
+                    'Kuesioner Kepuasan',
                     'Perpustakaan Online',
                     'Profil Dokter',
                     'Promosi',
@@ -960,10 +952,12 @@ class CmsNavigationLocalizationTest extends TestCase
                     'Custom Questionnaire Response',
                     'Doctor Profile',
                     'Facility & Service',
+                    'Feedback',
                     'Inpatient Room',
                     'News',
                     'Online Library',
                     'Promotion',
+                    'Satisfaction Questionnaire',
                 ],
                 'custom_tab' => 'Custom Permissions',
                 'custom_labels' => [
