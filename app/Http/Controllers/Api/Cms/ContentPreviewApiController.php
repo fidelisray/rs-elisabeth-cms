@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Services\ContentPreviewService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use OpenApi\Attributes as OA;
 
 /**
  * Endpoint additive pratinjau draf konten untuk rs-elisabeth-web.
@@ -24,6 +25,20 @@ class ContentPreviewApiController extends Controller
         private readonly ContentPreviewService $previewService,
     ) {}
 
+    #[OA\Get(
+        path: '/api/v1/cms/preview/{module}/{id}',
+        summary: 'Preview draft or scheduled content with a signed HMAC token',
+        security: [['HmacAuth' => []]],
+        tags: ['Preview'],
+        description: 'Returns a non-cached content payload for draft, scheduled, or published content across supported modules when both CMS HMAC headers and the 15-minute draft preview token are valid.'
+    )]
+    #[OA\Parameter(name: 'module', description: 'Content module', in: 'path', required: true, schema: new OA\Schema(type: 'string', enum: ['news', 'articles', 'promotions', 'facility_services', 'room_facilities']))]
+    #[OA\Parameter(name: 'id', description: 'Record ID', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
+    #[OA\Parameter(name: 'token', description: 'Stateless HMAC-SHA256 preview token', in: 'query', required: true, schema: new OA\Schema(type: 'string'))]
+    #[OA\Parameter(name: 'lang', description: 'Optional locale override (id or en)', in: 'query', required: false, schema: new OA\Schema(type: 'string', enum: ['id', 'en']))]
+    #[OA\Response(response: 200, description: 'Preview payload returned')]
+    #[OA\Response(response: 403, description: 'Invalid or expired preview token')]
+    #[OA\Response(response: 404, description: 'Unsupported module or content not found')]
     public function show(Request $request, string $module, int $id): JsonResponse
     {
         if (! $this->previewService->isSupportedModule($module)) {

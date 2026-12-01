@@ -313,7 +313,7 @@ class DynamicFormAnswerFilterTest extends TestCase
             'mode' => DynamicFormMode::Questionnaire->value,
             'locale' => 'id',
             'status' => DynamicFormStatus::Draft->value,
-            'is_public' => true,
+            'is_public_listed' => true,
         ]);
 
         $versionService = app(DynamicFormVersionService::class);

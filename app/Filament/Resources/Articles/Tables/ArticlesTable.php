@@ -83,8 +83,8 @@ class ArticlesTable
                     ->falseLabel(__('Draf / Nonaktif'))
                     ->placeholder(__('Semua'))
                     ->queries(
-                        true: fn (Builder $query): Builder => $query->where('is_active', 'yes'),
-                        false: fn (Builder $query): Builder => $query->where('is_active', '!=', 'yes'),
+                        true: fn (Builder $query): Builder => $query->where('is_active', true),
+                        false: fn (Builder $query): Builder => $query->where('is_active', false),
                     ),
                 SelectFilter::make('publication_state')
                     ->label(__('Keadaan Jadwal'))
@@ -97,7 +97,7 @@ class ArticlesTable
                         return match ($data['value'] ?? null) {
                             'published' => $query->publishedLive(),
                             'scheduled' => $query->scheduledPending(),
-                            'draft' => $query->where('is_active', '!=', 'yes'),
+                            'draft' => $query->where('is_active', false),
                             default => $query,
                         };
                     }),

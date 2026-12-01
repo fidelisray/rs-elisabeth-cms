@@ -16,12 +16,21 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class ViewFeedback extends ViewRecord
 {
     protected static string $resource = FeedbackResource::class;
+
+    protected function resolveRecord(int|string $key): Model
+    {
+        $record = parent::resolveRecord($key);
+        $record->load(['categoryItems', 'followups']);
+
+        return $record;
+    }
 
     protected function getHeaderActions(): array
     {

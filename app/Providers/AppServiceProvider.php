@@ -8,6 +8,7 @@ use App\Services\FeedbackService;
 use App\Services\WebFrontendWebhookService;
 use Filament\Forms\Components\Field;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -43,6 +44,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Guardrail non-produksi: tangkap N+1 query & typo mass-assignment saat dev/testing tanpa mengganggu produksi.
+        $strictModels = ! $this->app->isProduction();
+        Model::preventLazyLoading($strictModels);
+        Model::preventSilentlyDiscardingAttributes($strictModels);
+
         Field::macro('clearErrorOnInput', function (): static {
             return $this->extraFieldWrapperAttributes([
                 'x-on:input' => "

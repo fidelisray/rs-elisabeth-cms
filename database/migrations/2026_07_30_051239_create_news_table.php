@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\AuditUserColumns;
 use App\Support\BilingualJsonConstraints;
 use App\Support\TranslatedSlugIndexes;
 use Illuminate\Database\Migrations\Migration;
@@ -13,7 +14,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('news', function (Blueprint $table) {
+        Schema::create('news', function (Blueprint $table): void {
             $table->id();
             $table->jsonb('title');
             $table->jsonb('slug');
@@ -23,11 +24,14 @@ return new class extends Migration
             $table->jsonb('content');
             $table->string('image_path')->nullable();
             $table->boolean('is_published')->default(false);
+            $table->timestamp('published_at')->nullable();
+            $table->timestamp('scheduled_notified_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
-            $table->string('created_by')->nullable();
-            $table->string('updated_by')->nullable();
-            $table->string('deleted_by')->nullable();
+            AuditUserColumns::add($table);
+
+            $table->index(['is_published', 'published_at'], 'news_published_schedule_idx');
+            $table->index(['deleted_at', 'is_published', 'published_at'], 'news_deleted_published_schedule_idx');
         });
 
         BilingualJsonConstraints::add('news', ['title', 'slug', 'content'], ['shorts', 'category']);

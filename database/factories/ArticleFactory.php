@@ -19,7 +19,7 @@ class ArticleFactory extends Factory
             'content' => ['id' => '<p>'.implode('</p><p>', $this->faker->paragraphs(5)).'</p>', 'en' => '<p>'.implode('</p><p>', $this->faker->paragraphs(5)).'</p>'],
             'tags' => ['id' => implode(',', $this->faker->words(3)), 'en' => implode(',', $this->faker->words(3))],
             'author' => 'dr. '.$this->faker->lastName(),
-            'is_active' => 'yes',
+            'is_active' => true,
             'views' => $this->faker->numberBetween(10, 500),
         ];
     }

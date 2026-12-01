@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\DynamicFormMode;
 use App\Enums\DynamicFormStatus;
 use App\Models\Concerns\GuardsHardDelete;
+use App\Models\Concerns\TracksAuditUsers;
 use App\Observers\WebFrontendWebhookObserver;
 use App\Support\ApiCacheInvalidator;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -13,7 +14,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Auth;
 
 #[ObservedBy([WebFrontendWebhookObserver::class])]
 class DynamicForm extends Model
@@ -24,6 +24,7 @@ class DynamicForm extends Model
     }
     use HasFactory;
     use SoftDeletes;
+    use TracksAuditUsers;
 
     protected $fillable = [
         'title',
@@ -205,21 +206,6 @@ class DynamicForm extends Model
     protected static function boot(): void
     {
         parent::boot();
-
-        static::creating(function (self $model): void {
-            $model->created_by ??= Auth::user()?->email ?? 'system';
-        });
-
-        static::updating(function (self $model): void {
-            $model->updated_by = Auth::user()?->email ?? 'system';
-        });
-
-        static::deleting(function (self $model): void {
-            if (! $model->isForceDeleting()) {
-                $model->deleted_by = Auth::user()?->email ?? 'system';
-                $model->saveQuietly();
-            }
-        });
 
         static::saved(function (): void {
             ApiCacheInvalidator::forgetForModule('dynamic_forms');

@@ -78,6 +78,14 @@ class CrmLeadResource extends Resource
         return 'info';
     }
 
+    /**
+     * @return Builder<CrmLead>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with('assignedUser:id,name,email');
+    }
+
     public static function table(Table $table): Table
     {
         return $table

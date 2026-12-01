@@ -3,12 +3,12 @@
 namespace App\Models;
 
 use App\Models\Concerns\GuardsHardDelete;
+use App\Models\Concerns\TracksAuditUsers;
 use App\Services\FeedbackService;
 use App\Services\QuestionnaireAnalyticsService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * Satu pengisian kuesioner kepuasan pasien.
@@ -21,6 +21,7 @@ class QuestionnaireResponse extends Model
     }
     use HasFactory;
     use SoftDeletes;
+    use TracksAuditUsers;
 
     /**
      * Jenis kuesioner. Format URL, sama di seluruh kontrak.
@@ -78,14 +79,6 @@ class QuestionnaireResponse extends Model
 
             $model->positive_answers_count = $positive;
             $model->total_answers_count = $total;
-        });
-
-        static::creating(function (self $model): void {
-            $model->created_by = Auth::user()?->email ?? 'system';
-        });
-
-        static::updating(function (self $model): void {
-            $model->updated_by = Auth::user()?->email ?? 'system';
         });
 
         $invalidate = static function (): void {

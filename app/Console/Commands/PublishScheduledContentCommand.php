@@ -28,7 +28,7 @@ class PublishScheduledContentCommand extends Command
         $now = now((string) config('app.timezone', 'Asia/Jakarta'));
 
         $dueNewsIds = $this->claimDueRecords(News::class, 'is_published', true, $now);
-        $dueArticleIds = $this->claimDueRecords(Article::class, 'is_active', 'yes', $now);
+        $dueArticleIds = $this->claimDueRecords(Article::class, 'is_active', true, $now);
 
         if ($dueNewsIds !== []) {
             ApiCacheInvalidator::forgetForModule('news');

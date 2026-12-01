@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\GuardsHardDelete;
+use App\Models\Concerns\TracksAuditUsers;
 use App\Observers\WebFrontendWebhookObserver;
 use App\Support\ApiCacheInvalidator;
 use App\Traits\ConvertsImagesToWebp;
@@ -13,7 +14,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Auth;
 
 #[ObservedBy([WebFrontendWebhookObserver::class])]
 class Promotion extends Model
@@ -26,6 +26,7 @@ class Promotion extends Model
     use HasCmsTranslations;
     use HasFactory;
     use SoftDeletes;
+    use TracksAuditUsers;
 
     public array $translatable = [
         'title',
@@ -101,20 +102,7 @@ class Promotion extends Model
      */
     protected static function booted(): void
     {
-        static::creating(function ($model) {
-            $model->created_by = Auth::user()?->email ?? 'system';
-        });
-
-        static::updating(function ($model) {
-            $model->updated_by = Auth::user()?->email ?? 'system';
-        });
-
-        static::deleting(function ($model) {
-            $model->deleted_by = Auth::user()?->email ?? 'system';
-            $model->saveQuietly();
-        });
-
-        static::saved(function ($model) {
+        static::saved(function (): void {
             ApiCacheInvalidator::forgetForModule('promotions');
         });
 

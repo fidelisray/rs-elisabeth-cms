@@ -27,6 +27,7 @@ use Illuminate\Contracts\Auth\Access\Gate as GateContract;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -35,6 +36,16 @@ use Illuminate\Support\Facades\Gate;
  */
 class DashboardKpiService
 {
+    /**
+     * Cache intra-request untuk hitungan agregat modul agar buildForUser() dan
+     * buildEditorialWorkspaceForUser() tidak menjalankan ulang query COUNT yang sama.
+     *
+     * @var array<string, array{published: int, scheduled: int, draft: int}>
+     */
+    private array $moduleCountsCache = [];
+
+    private ?int $activeDoctorsCountCache = null;
+
     public function __construct(
         protected FeedbackService $feedbackService,
         protected IntegrationTelemetryService $telemetryService,
@@ -135,8 +146,9 @@ class DashboardKpiService
 
             /** @var class-string<\Filament\Resources\Resource> $resourceClass */
             $resourceClass = $module['resource'];
-            $published = ($module['published'])();
-            $draft = ($module['draft'])();
+            $counts = $this->resolveModuleCounts($module);
+            $published = $counts['published'];
+            $draft = $counts['draft'];
             $canCreate = $gate->allows('create', $module['model']);
             $createUrl = $canCreate ? $resourceClass::getUrl('create') : null;
 
@@ -238,10 +250,11 @@ class DashboardKpiService
      *     model: class-string<Model>,
      *     resource: class-string<\Filament\Resources\Resource>,
      *     filter: string,
+     *     flag_column: string,
+     *     schedulable: bool,
      *     title_column: string,
-     *     published: callable(): int,
-     *     draft: callable(): int,
      *     is_draft: callable(Model): bool,
+     *     is_scheduled?: callable(Model): bool,
      *     recent: callable(): Collection<int, Model>
      * }>
      */
@@ -255,10 +268,9 @@ class DashboardKpiService
                 'model' => News::class,
                 'resource' => NewsResource::class,
                 'filter' => 'is_published',
+                'flag_column' => 'is_published',
+                'schedulable' => true,
                 'title_column' => 'title',
-                'published' => fn (): int => News::query()->publishedLive()->count(),
-                'scheduled' => fn (): int => News::query()->scheduledPending()->count(),
-                'draft' => fn (): int => News::query()->where('is_published', false)->count(),
                 'is_draft' => fn (Model $record): bool => ! (bool) $record->getAttribute('is_published'),
                 'is_scheduled' => fn (Model $record): bool => $record instanceof News && $record->publicationState() === 'scheduled',
                 'recent' => fn () => News::query()->orderBy('is_published')->latest('updated_at')->limit(3)->get(['id', 'title', 'is_published', 'published_at', 'updated_at']),
@@ -270,14 +282,12 @@ class DashboardKpiService
                 'model' => Article::class,
                 'resource' => ArticleResource::class,
                 'filter' => 'is_active',
+                'flag_column' => 'is_active',
+                'schedulable' => true,
                 'title_column' => 'title',
-                // Kolom articles.is_active tersimpan sebagai string 'yes'/'no'.
-                'published' => fn (): int => Article::query()->publishedLive()->count(),
-                'scheduled' => fn (): int => Article::query()->scheduledPending()->count(),
-                'draft' => fn (): int => Article::query()->where('is_active', '!=', 'yes')->count(),
-                'is_draft' => fn (Model $record): bool => (string) $record->getAttribute('is_active') !== 'yes',
+                'is_draft' => fn (Model $record): bool => ! (bool) $record->getAttribute('is_active'),
                 'is_scheduled' => fn (Model $record): bool => $record instanceof Article && $record->publicationState() === 'scheduled',
-                'recent' => fn () => Article::query()->latest('updated_at')->limit(3)->get(['id', 'title', 'is_active', 'published_at', 'updated_at']),
+                'recent' => fn () => Article::query()->orderBy('is_active')->latest('updated_at')->limit(3)->get(['id', 'title', 'is_active', 'published_at', 'updated_at']),
             ],
             [
                 'key' => 'promotions',
@@ -286,9 +296,9 @@ class DashboardKpiService
                 'model' => Promotion::class,
                 'resource' => PromotionResource::class,
                 'filter' => 'is_active',
+                'flag_column' => 'is_active',
+                'schedulable' => false,
                 'title_column' => 'title',
-                'published' => fn (): int => Promotion::query()->where('is_active', true)->count(),
-                'draft' => fn (): int => Promotion::query()->where('is_active', false)->count(),
                 'is_draft' => fn (Model $record): bool => ! (bool) $record->getAttribute('is_active'),
                 'recent' => fn () => Promotion::query()->orderBy('is_active')->latest('updated_at')->limit(3)->get(['id', 'title', 'is_active', 'updated_at']),
             ],
@@ -299,9 +309,9 @@ class DashboardKpiService
                 'model' => BannerPromotion::class,
                 'resource' => BannerPromotionResource::class,
                 'filter' => 'is_active',
+                'flag_column' => 'is_active',
+                'schedulable' => false,
                 'title_column' => 'title',
-                'published' => fn (): int => BannerPromotion::query()->where('is_active', true)->count(),
-                'draft' => fn (): int => BannerPromotion::query()->where('is_active', false)->count(),
                 'is_draft' => fn (Model $record): bool => ! (bool) $record->getAttribute('is_active'),
                 'recent' => fn () => BannerPromotion::query()->orderBy('is_active')->latest('updated_at')->limit(3)->get(['id', 'title', 'is_active', 'updated_at']),
             ],
@@ -312,9 +322,9 @@ class DashboardKpiService
                 'model' => FacilityService::class,
                 'resource' => FacilityServiceResource::class,
                 'filter' => 'is_active',
+                'flag_column' => 'is_active',
+                'schedulable' => false,
                 'title_column' => 'name',
-                'published' => fn (): int => FacilityService::query()->where('is_active', true)->count(),
-                'draft' => fn (): int => FacilityService::query()->where('is_active', false)->count(),
                 'is_draft' => fn (Model $record): bool => ! (bool) $record->getAttribute('is_active'),
                 'recent' => fn () => FacilityService::query()->orderBy('is_active')->latest('updated_at')->limit(3)->get(['id', 'name', 'is_active', 'updated_at']),
             ],
@@ -325,9 +335,9 @@ class DashboardKpiService
                 'model' => RoomFacility::class,
                 'resource' => RoomFacilityResource::class,
                 'filter' => 'is_active',
+                'flag_column' => 'is_active',
+                'schedulable' => false,
                 'title_column' => 'name',
-                'published' => fn (): int => RoomFacility::query()->where('is_active', true)->count(),
-                'draft' => fn (): int => RoomFacility::query()->where('is_active', false)->count(),
                 'is_draft' => fn (Model $record): bool => ! (bool) $record->getAttribute('is_active'),
                 'recent' => fn () => RoomFacility::query()->orderBy('is_active')->latest('updated_at')->limit(3)->get(['id', 'name', 'is_active', 'updated_at']),
             ],
@@ -338,13 +348,67 @@ class DashboardKpiService
                 'model' => OnlineLibrary::class,
                 'resource' => OnlineLibraryResource::class,
                 'filter' => 'is_published',
+                'flag_column' => 'is_published',
+                'schedulable' => false,
                 'title_column' => 'title',
-                'published' => fn (): int => OnlineLibrary::query()->where('is_published', true)->count(),
-                'draft' => fn (): int => OnlineLibrary::query()->where('is_published', false)->count(),
                 'is_draft' => fn (Model $record): bool => ! (bool) $record->getAttribute('is_published'),
                 'recent' => fn () => OnlineLibrary::query()->orderBy('is_published')->latest('updated_at')->limit(3)->get(['id', 'title', 'is_published', 'updated_at']),
             ],
         ];
+    }
+
+    /**
+     * Hitung published, scheduled, dan draft dalam 1 query SQL agregat kondisional per modul
+     * (portabel SQLite & PostgreSQL 15) lalu memoize selama siklus request aktif.
+     *
+     * @param  array{key: string, model: class-string<Model>, flag_column: string, schedulable: bool}  $module
+     * @return array{published: int, scheduled: int, draft: int}
+     */
+    private function resolveModuleCounts(array $module): array
+    {
+        $cacheKey = $module['key'];
+        if (isset($this->moduleCountsCache[$cacheKey])) {
+            return $this->moduleCountsCache[$cacheKey];
+        }
+
+        /** @var class-string<Model> $modelClass */
+        $modelClass = $module['model'];
+        $flag = $module['flag_column'];
+
+        if ($module['schedulable']) {
+            $nowString = now((string) config('app.timezone', 'Asia/Jakarta'))->format('Y-m-d H:i:s');
+            $row = $modelClass::query()
+                ->selectRaw(
+                    "SUM(CASE WHEN {$flag} AND (published_at IS NULL OR published_at <= ?) THEN 1 ELSE 0 END) AS published_count, ".
+                    "SUM(CASE WHEN {$flag} AND published_at IS NOT NULL AND published_at > ? THEN 1 ELSE 0 END) AS scheduled_count, ".
+                    "SUM(CASE WHEN NOT {$flag} THEN 1 ELSE 0 END) AS draft_count",
+                    [$nowString, $nowString],
+                )
+                ->toBase()
+                ->first();
+
+            $counts = [
+                'published' => (int) ($row->published_count ?? 0),
+                'scheduled' => (int) ($row->scheduled_count ?? 0),
+                'draft' => (int) ($row->draft_count ?? 0),
+            ];
+        } else {
+            $row = $modelClass::query()
+                ->selectRaw(
+                    "SUM(CASE WHEN {$flag} THEN 1 ELSE 0 END) AS published_count, ".
+                    "SUM(CASE WHEN NOT {$flag} THEN 1 ELSE 0 END) AS draft_count",
+                )
+                ->toBase()
+                ->first();
+
+            $counts = [
+                'published' => (int) ($row->published_count ?? 0),
+                'scheduled' => 0,
+                'draft' => (int) ($row->draft_count ?? 0),
+            ];
+        }
+
+        return $this->moduleCountsCache[$cacheKey] = $counts;
     }
 
     /**
@@ -377,9 +441,10 @@ class DashboardKpiService
                 $firstCreateUrl = $resourceClass::getUrl('create');
             }
 
-            $published = ($module['published'])();
-            $scheduled = isset($module['scheduled']) ? ($module['scheduled'])() : 0;
-            $draft = ($module['draft'])();
+            $counts = $this->resolveModuleCounts($module);
+            $published = $counts['published'];
+            $scheduled = $counts['scheduled'];
+            $draft = $counts['draft'];
 
             $totalPublished += $published;
             $totalScheduled += $scheduled;
@@ -441,12 +506,18 @@ class DashboardKpiService
             ->addDays(7)
             ->toDateString();
 
-        $activeCount = Promotion::query()->activeOn($today)->count();
-        $expiringSoonCount = Promotion::query()
+        $endDateExpr = DB::getDriverName() === 'sqlite' ? 'DATE(end_date)' : 'end_date';
+        $promoStats = Promotion::query()
             ->activeOn($today)
-            ->whereNotNull('end_date')
-            ->whereDate('end_date', '<=', $soonDate)
-            ->count();
+            ->selectRaw(
+                "COUNT(*) AS active_count, SUM(CASE WHEN end_date IS NOT NULL AND {$endDateExpr} <= ? THEN 1 ELSE 0 END) AS expiring_soon_count",
+                [$soonDate],
+            )
+            ->toBase()
+            ->first();
+
+        $activeCount = (int) ($promoStats->active_count ?? 0);
+        $expiringSoonCount = (int) ($promoStats->expiring_soon_count ?? 0);
 
         if ($activeCount === 0) {
             $canCreate = $gate->allows('create', Promotion::class);
@@ -492,6 +563,7 @@ class DashboardKpiService
             ->get();
 
         $totalActive = $activeDoctors->count();
+        $this->activeDoctorsCountCache = $totalActive;
 
         if ($totalActive === 0) {
             return [
@@ -535,7 +607,7 @@ class DashboardKpiService
         $rsApiEnabled = (bool) config('rsapi.enabled', true);
         $webhookLast = $this->telemetryService->getLastWebhookSnapshot();
         $webhookFailed = ($webhookLast['status'] ?? null) === 'failed';
-        $activeDoctorsCount = Doctor::query()->where('is_active', true)->count();
+        $activeDoctorsCount = $this->activeDoctorsCountCache ??= Doctor::query()->where('is_active', true)->count();
 
         if ($failedJobsCount > 0 || $webhookFailed) {
             $value = __(':count Gagal', ['count' => max($failedJobsCount, $webhookFailed ? 1 : 0)]);

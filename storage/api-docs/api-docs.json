@@ -91,6 +91,181 @@
                 ]
             }
         },
+        "/api/v1/cms/preview/{module}/{id}": {
+            "get": {
+                "tags": [
+                    "Preview"
+                ],
+                "summary": "Preview draft or scheduled content with a signed HMAC token",
+                "description": "Returns a non-cached content payload for draft, scheduled, or published content across supported modules when both CMS HMAC headers and the 15-minute draft preview token are valid.",
+                "operationId": "bc264cc49bb2f29591835de6c3580b01",
+                "parameters": [
+                    {
+                        "name": "module",
+                        "in": "path",
+                        "description": "Content module",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "news",
+                                "articles",
+                                "promotions",
+                                "facility_services",
+                                "room_facilities"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "Record ID",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "token",
+                        "in": "query",
+                        "description": "Stateless HMAC-SHA256 preview token",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "lang",
+                        "in": "query",
+                        "description": "Optional locale override (id or en)",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "id",
+                                "en"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Preview payload returned"
+                    },
+                    "403": {
+                        "description": "Invalid or expired preview token"
+                    },
+                    "404": {
+                        "description": "Unsupported module or content not found"
+                    }
+                },
+                "security": [
+                    {
+                        "HmacAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/cms/leads": {
+            "post": {
+                "tags": [
+                    "CrmLeads"
+                ],
+                "summary": "Submit a patient inquiry or marketing lead",
+                "description": "Stores an inbound patient inquiry from rs-elisabeth-web (promotion, facility service, inpatient room, or general) with honeypot protection and non-PII audit trail.",
+                "operationId": "ff05df519fe85eecf45ab8ade3cb61f1",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "full_name",
+                                    "phone_number",
+                                    "message",
+                                    "source_type"
+                                ],
+                                "properties": {
+                                    "full_name": {
+                                        "type": "string",
+                                        "maxLength": 150
+                                    },
+                                    "phone_number": {
+                                        "type": "string",
+                                        "maxLength": 30
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "nullable": true
+                                    },
+                                    "message": {
+                                        "type": "string",
+                                        "maxLength": 2000
+                                    },
+                                    "source_type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "promotion",
+                                            "facility_service",
+                                            "room_facility",
+                                            "general"
+                                        ]
+                                    },
+                                    "source_id": {
+                                        "type": "integer",
+                                        "nullable": true
+                                    },
+                                    "utm_source": {
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "utm_campaign": {
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "locale": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "enum": [
+                                            "id",
+                                            "en"
+                                        ]
+                                    },
+                                    "source_channel": {
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "submitted_at": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "nullable": true
+                                    },
+                                    "hp_website": {
+                                        "type": "string",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Lead recorded"
+                    },
+                    "422": {
+                        "description": "Validation error or referenced content not found"
+                    }
+                },
+                "security": [
+                    {
+                        "HmacAuth": []
+                    }
+                ]
+            }
+        },
         "/api/v1/cms/forms": {
             "get": {
                 "tags": [
@@ -276,7 +451,7 @@
                     "DynamicForms"
                 ],
                 "summary": "Step-1 private file upload for a dynamic form field",
-                "description": "Validates MIME/extension/size against the published form schema and stores the file in private storage, returning a short-lived upload_token.",
+                "description": "Validates MIME/extension/size against the published form schema, converts JPG/PNG images to optimized WebP, and stores the file in private MinIO/storage, returning a short-lived upload_token.",
                 "operationId": "155a1e7a829e9ee0d6e36f33b6cf501a",
                 "parameters": [
                     {
@@ -679,6 +854,14 @@
         {
             "name": "Banner Promotions",
             "description": "Banner Promotions"
+        },
+        {
+            "name": "Preview",
+            "description": "Preview"
+        },
+        {
+            "name": "CrmLeads",
+            "description": "CrmLeads"
         },
         {
             "name": "DynamicForms",

@@ -203,7 +203,7 @@ class ApiRateLimitAndPageTest extends TestCase
             'title' => ['id' => 'A', 'en' => 'A EN'],
             'slug' => ['id' => 'a', 'en' => 'a-en'],
             'content' => ['id' => 'c', 'en' => 'c EN'],
-            'is_active' => 'yes',
+            'is_active' => true,
         ]));
         Promotion::withoutEvents(fn () => Promotion::create([
             'title' => ['id' => 'P', 'en' => 'P EN'],

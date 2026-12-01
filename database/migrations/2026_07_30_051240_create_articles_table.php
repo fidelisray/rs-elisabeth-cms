@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\AuditUserColumns;
 use App\Support\BilingualJsonConstraints;
 use App\Support\TranslatedSlugIndexes;
 use Illuminate\Database\Migrations\Migration;
@@ -13,24 +14,25 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('articles', function (Blueprint $table) {
+        Schema::create('articles', function (Blueprint $table): void {
             $table->id();
             $table->jsonb('title');
             $table->jsonb('slug');
-            $table->string('image_path', 100)->nullable();
+            $table->string('image_path', 255)->nullable();
             $table->jsonb('shorts')->nullable();
             $table->jsonb('content');
             $table->jsonb('tags')->nullable();
-            $table->string('author', 50)->nullable();
-            $table->string('is_active', 10)->nullable()->default('no');
-            $table->integer('views')->nullable()->default(0);
+            $table->string('author', 100)->nullable();
+            $table->boolean('is_active')->default(false);
+            $table->timestamp('published_at')->nullable();
+            $table->timestamp('scheduled_notified_at')->nullable();
+            $table->unsignedInteger('views')->default(0);
+            $table->timestamps();
+            $table->softDeletes();
+            AuditUserColumns::add($table);
 
-            // Audit Trails & Timestamps
-            $table->timestamps(); // created_at, updated_at
-            $table->softDeletes(); // deleted_at
-            $table->string('created_by')->nullable();
-            $table->string('updated_by')->nullable();
-            $table->string('deleted_by')->nullable();
+            $table->index(['is_active', 'published_at'], 'articles_active_schedule_idx');
+            $table->index(['deleted_at', 'is_active', 'published_at'], 'articles_deleted_active_schedule_idx');
         });
 
         BilingualJsonConstraints::add('articles', ['title', 'slug', 'content'], ['shorts', 'tags']);

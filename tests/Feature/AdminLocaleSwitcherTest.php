@@ -194,7 +194,7 @@ class AdminLocaleSwitcherTest extends TestCase
             'slug' => ['id' => 'artikel-isolasi-bahasa', 'en' => 'language-isolation-article'],
             'shorts' => ['id' => 'Ringkasan ID', 'en' => 'EN Summary'],
             'content' => ['id' => 'Isi artikel ID.', 'en' => 'EN article content.'],
-            'category' => ['id' => 'Kesehatan', 'en' => 'Health'],
+            'tags' => ['id' => 'Kesehatan', 'en' => 'Health'],
             'is_active' => true,
         ]);
 

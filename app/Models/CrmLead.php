@@ -7,11 +7,11 @@ namespace App\Models;
 use App\Enums\CrmLeadSourceType;
 use App\Enums\CrmLeadStatus;
 use App\Models\Concerns\GuardsHardDelete;
+use App\Models\Concerns\TracksAuditUsers;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
 /**
@@ -26,6 +26,7 @@ class CrmLead extends Model
     }
     use HasFactory;
     use SoftDeletes;
+    use TracksAuditUsers;
 
     protected $table = 'crm_leads';
 
@@ -71,7 +72,6 @@ class CrmLead extends Model
         parent::boot();
 
         static::creating(function (self $model): void {
-            $model->created_by ??= Auth::user()?->email ?? 'system';
             if (! filled($model->lead_code)) {
                 $model->lead_code = self::generateLeadCode();
             }
@@ -83,17 +83,6 @@ class CrmLead extends Model
             }
             if ($model->submitted_at === null) {
                 $model->submitted_at = now((string) config('app.timezone', 'Asia/Jakarta'));
-            }
-        });
-
-        static::updating(function (self $model): void {
-            $model->updated_by = Auth::user()?->email ?? 'system';
-        });
-
-        static::deleting(function (self $model): void {
-            if (! $model->isForceDeleting()) {
-                $model->deleted_by = Auth::user()?->email ?? 'system';
-                $model->saveQuietly();
             }
         });
     }

@@ -69,8 +69,8 @@ class MarketingReorderTest extends TestCase
     public function test_marketing_can_reorder_facilities(): void
     {
         [$a, $b] = FacilityService::withoutEvents(fn () => [
-            FacilityService::create(['name' => ['id' => 'A', 'en' => 'A EN'], 'slug' => ['id' => 'a', 'en' => 'a-en'], 'tagline' => ['id' => 'Tag', 'en' => 'Tag EN'], 'description' => ['id' => 'd', 'en' => 'd EN'], 'is_active' => true, 'sort_order' => 1]),
-            FacilityService::create(['name' => ['id' => 'B', 'en' => 'B EN'], 'slug' => ['id' => 'b', 'en' => 'b-en'], 'tagline' => ['id' => 'Tag', 'en' => 'Tag EN'], 'description' => ['id' => 'd', 'en' => 'd EN'], 'is_active' => true, 'sort_order' => 2]),
+            FacilityService::create(['name' => ['id' => 'A', 'en' => 'A EN'], 'slug' => ['id' => 'a', 'en' => 'a-en'], 'short_description' => ['id' => 'Tag', 'en' => 'Tag EN'], 'description' => ['id' => 'd', 'en' => 'd EN'], 'is_active' => true, 'sort_order' => 1]),
+            FacilityService::create(['name' => ['id' => 'B', 'en' => 'B EN'], 'slug' => ['id' => 'b', 'en' => 'b-en'], 'short_description' => ['id' => 'Tag', 'en' => 'Tag EN'], 'description' => ['id' => 'd', 'en' => 'd EN'], 'is_active' => true, 'sort_order' => 2]),
         ]);
 
         $component = Livewire::test(ListFacilityServices::class);

@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\AuditUserColumns;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -29,13 +30,12 @@ return new class extends Migration
             $table->timestamp('contacted_at')->nullable();
             $table->timestamp('converted_at')->nullable();
             $table->timestamp('closed_at')->nullable();
-            $table->string('created_by')->nullable();
-            $table->string('updated_by')->nullable();
-            $table->string('deleted_by')->nullable();
+            AuditUserColumns::add($table);
             $table->timestamps();
             $table->softDeletes();
 
             $table->index(['status', 'submitted_at'], 'crm_leads_status_submitted_idx');
+            $table->index(['deleted_at', 'status', 'submitted_at'], 'crm_leads_deleted_status_submitted_idx');
             $table->index(['source_type', 'source_id'], 'crm_leads_source_idx');
             $table->index(['assigned_to_user_id', 'status'], 'crm_leads_assignee_status_idx');
         });

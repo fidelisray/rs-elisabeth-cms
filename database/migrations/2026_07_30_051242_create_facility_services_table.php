@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\AuditUserColumns;
 use App\Support\BilingualJsonConstraints;
 use App\Support\TranslatedSlugIndexes;
 use Illuminate\Database\Migrations\Migration;
@@ -13,7 +14,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('facility_services', function (Blueprint $table) {
+        Schema::create('facility_services', function (Blueprint $table): void {
             $table->id();
             $table->jsonb('name');
             $table->jsonb('slug');
@@ -21,7 +22,7 @@ return new class extends Migration
             $table->jsonb('short_description')->nullable();
             $table->string('image_path')->nullable();
             $table->string('category')->nullable();
-            $table->json('highlights')->nullable();
+            $table->jsonb('highlights')->nullable();
             $table->jsonb('wa_link_text')->nullable();
             $table->string('wa_number')->nullable();
             $table->jsonb('wa_prefilled_message')->nullable();
@@ -30,9 +31,9 @@ return new class extends Migration
             $table->boolean('is_active')->default(false);
             $table->timestamps();
             $table->softDeletes();
-            $table->string('created_by')->nullable();
-            $table->string('updated_by')->nullable();
-            $table->string('deleted_by')->nullable();
+            AuditUserColumns::add($table);
+
+            $table->index(['is_active', 'sort_order'], 'facility_services_active_sort_idx');
         });
 
         BilingualJsonConstraints::add('facility_services', ['name', 'slug', 'description'], ['short_description', 'wa_link_text', 'wa_prefilled_message']);

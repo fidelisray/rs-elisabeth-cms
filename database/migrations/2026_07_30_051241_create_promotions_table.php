@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\AuditUserColumns;
 use App\Support\BilingualJsonConstraints;
 use App\Support\TranslatedSlugIndexes;
 use Illuminate\Database\Migrations\Migration;
@@ -13,7 +14,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('promotions', function (Blueprint $table) {
+        Schema::create('promotions', function (Blueprint $table): void {
             $table->id();
             $table->jsonb('title');
             $table->jsonb('slug');
@@ -25,9 +26,10 @@ return new class extends Migration
             $table->boolean('is_active')->default(true);
             $table->timestamps();
             $table->softDeletes();
-            $table->string('created_by')->nullable();
-            $table->string('updated_by')->nullable();
-            $table->string('deleted_by')->nullable();
+            AuditUserColumns::add($table);
+
+            $table->index(['is_active', 'start_date', 'end_date'], 'promotions_active_dates_idx');
+            $table->index(['deleted_at', 'is_active'], 'promotions_deleted_active_idx');
         });
 
         BilingualJsonConstraints::add('promotions', ['title', 'slug', 'description'], ['shorts']);

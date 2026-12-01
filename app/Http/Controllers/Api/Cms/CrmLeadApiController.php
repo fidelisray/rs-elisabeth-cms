@@ -16,6 +16,7 @@ use App\Models\RoomFacility;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use OpenApi\Attributes as OA;
 
 /**
  * Endpoint additive POST /api/v1/cms/leads untuk menangkap permintaan informasi & prospek pasien
@@ -23,6 +24,35 @@ use Illuminate\Support\Str;
  */
 class CrmLeadApiController extends Controller
 {
+    #[OA\Post(
+        path: '/api/v1/cms/leads',
+        summary: 'Submit a patient inquiry or marketing lead',
+        security: [['HmacAuth' => []]],
+        tags: ['CrmLeads'],
+        description: 'Stores an inbound patient inquiry from rs-elisabeth-web (promotion, facility service, inpatient room, or general) with honeypot protection and non-PII audit trail.'
+    )]
+    #[OA\RequestBody(
+        required: true,
+        content: new OA\JsonContent(
+            required: ['full_name', 'phone_number', 'message', 'source_type'],
+            properties: [
+                new OA\Property(property: 'full_name', type: 'string', maxLength: 150),
+                new OA\Property(property: 'phone_number', type: 'string', maxLength: 30),
+                new OA\Property(property: 'email', type: 'string', format: 'email', nullable: true),
+                new OA\Property(property: 'message', type: 'string', maxLength: 2000),
+                new OA\Property(property: 'source_type', type: 'string', enum: ['promotion', 'facility_service', 'room_facility', 'general']),
+                new OA\Property(property: 'source_id', type: 'integer', nullable: true),
+                new OA\Property(property: 'utm_source', type: 'string', nullable: true),
+                new OA\Property(property: 'utm_campaign', type: 'string', nullable: true),
+                new OA\Property(property: 'locale', type: 'string', enum: ['id', 'en'], nullable: true),
+                new OA\Property(property: 'source_channel', type: 'string', nullable: true),
+                new OA\Property(property: 'submitted_at', type: 'string', format: 'date-time', nullable: true),
+                new OA\Property(property: 'hp_website', type: 'string', nullable: true),
+            ]
+        )
+    )]
+    #[OA\Response(response: 201, description: 'Lead recorded')]
+    #[OA\Response(response: 422, description: 'Validation error or referenced content not found')]
     public function store(StoreCrmLeadApiRequest $request): JsonResponse
     {
         $validated = $request->validated();

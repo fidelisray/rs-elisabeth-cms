@@ -6,12 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Cms\StoreFeedbackApiRequest;
 use App\Models\Feedback;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class FeedbackApiController extends Controller
 {
     /**
-     * Menyimpan kritik dan saran pasien dari Web Frontend.
+     * Menyimpan kritik dan saran pasien dari Web Frontend secara atomik bersama kategori ternormalisasi.
      *
      * Data pribadi tidak dicatat ke log. Respons hanya memuat nomor tiket.
      */
@@ -19,7 +20,7 @@ class FeedbackApiController extends Controller
     {
         $data = $request->validated();
 
-        $feedback = Feedback::create([
+        $feedback = DB::transaction(fn (): Feedback => Feedback::create([
             'ticket_number' => $this->generateTicketNumber(),
             'reporter_name' => $data['reporter_name'],
             'relation_to_patient' => $data['relation_to_patient'],
@@ -34,7 +35,8 @@ class FeedbackApiController extends Controller
             'source' => $data['source'] ?? 'web_public',
             'submitted_at' => $data['submitted_at'] ?? now(),
             'status' => 'baru',
-        ]);
+            'created_by' => 'api_public',
+        ]));
 
         return response()->json([
             'success' => true,

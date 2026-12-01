@@ -56,7 +56,8 @@ class UserForm
                     // Role akun super_admin terkunci (K-3, K-7): tidak ditampilkan sebagai opsi,
                     // jadi pada record itu field tidak wajib, tidak bisa diubah, dan tidak disimpan.
                     ->disabled(fn (?User $record): bool => $record?->isSuperAdmin() ?? false)
-                    ->dehydrated(fn (?User $record): bool => ! ($record?->isSuperAdmin() ?? false))
+                    ->saved(fn (?User $record): bool => ! ($record?->isSuperAdmin() ?? false))
+                    ->dehydrated(false)
                     ->required(fn (?User $record): bool => ! ($record?->isSuperAdmin() ?? false))
                     ->clearErrorOnChange(),
 

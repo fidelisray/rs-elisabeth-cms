@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\GuardsHardDelete;
+use App\Models\Concerns\TracksAuditUsers;
 use App\Observers\WebFrontendWebhookObserver;
 use App\Support\ApiCacheInvalidator;
 use App\Traits\ConvertsImagesToWebp;
@@ -11,7 +12,6 @@ use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Auth;
 
 #[ObservedBy([WebFrontendWebhookObserver::class])]
 class BannerPromotion extends Model
@@ -22,6 +22,7 @@ class BannerPromotion extends Model
     }
     use HasCmsTranslations;
     use HasFactory;
+    use TracksAuditUsers;
 
     public array $translatable = [
         'title',
@@ -59,21 +60,8 @@ class BannerPromotion extends Model
     {
         parent::boot();
 
-        // Isi created_by dan sort_order otomatis saat data pertama kali dibuat
-        static::creating(function (self $model) {
-            $model->created_by = Auth::user()?->email ?? 'system';
+        static::creating(function (self $model): void {
             $model->sort_order = (int) static::max('sort_order') + 1;
-        });
-
-        // Isi updated_by setiap kali data diperbarui
-        static::updating(function (self $model) {
-            $model->updated_by = Auth::user()?->email ?? 'system';
-        });
-
-        // Isi deleted_by saat data di-soft-delete
-        static::deleting(function (self $model) {
-            $model->deleted_by = Auth::user()?->email ?? 'system';
-            $model->saveQuietly();
         });
 
         // Hapus cache API setiap ada perubahan data (create / update)

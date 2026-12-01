@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\AuditUserColumns;
 use App\Support\BilingualJsonConstraints;
 use App\Support\TranslatedSlugIndexes;
 use Illuminate\Database\Migrations\Migration;
@@ -13,7 +14,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('online_libraries', function (Blueprint $table) {
+        Schema::create('online_libraries', function (Blueprint $table): void {
             $table->id();
             $table->jsonb('title');
             $table->jsonb('slug');
@@ -25,9 +26,9 @@ return new class extends Migration
             $table->boolean('is_published')->default(false);
             $table->timestamps();
             $table->softDeletes();
-            $table->string('created_by')->nullable();
-            $table->string('updated_by')->nullable();
-            $table->string('deleted_by')->nullable();
+            AuditUserColumns::add($table);
+
+            $table->index(['is_published', 'deleted_at', 'created_at'], 'online_libraries_published_created_idx');
         });
 
         BilingualJsonConstraints::add('online_libraries', ['title', 'slug'], ['description', 'category']);

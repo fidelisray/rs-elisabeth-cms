@@ -10,6 +10,7 @@ use App\Enums\HospitalComplaintUnit;
 use App\Exceptions\ExportAbortedException;
 use App\Models\AuditLog;
 use App\Models\Feedback;
+use App\Models\FeedbackCategory;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -156,13 +157,13 @@ class FeedbackExecutivePdfService
         Carbon $now,
     ): array {
         $rows = (clone $query)
+            ->without('categoryItems')
             ->reorder()
             ->select([
                 'id',
                 'status',
                 'priority',
                 'assigned_unit',
-                'categories',
                 'submitted_at',
                 'sla_due_at',
                 'resolved_at',
@@ -234,14 +235,21 @@ class FeedbackExecutivePdfService
             $unitCase = HospitalComplaintUnit::tryFrom((string) ($feedback->assigned_unit ?? ''));
             $unitLabel = $unitCase ? $unitCase->bakuLabel() : 'Belum Ditugaskan';
             $unitCounts[$unitLabel] = ($unitCounts[$unitLabel] ?? 0) + 1;
+        }
 
-            foreach ((array) ($feedback->categories ?? []) as $category) {
-                if (is_string($category)) {
-                    $cleanCategory = trim($category);
-                    if ($cleanCategory !== '') {
-                        $categoryCounts[$cleanCategory] = ($categoryCounts[$cleanCategory] ?? 0) + 1;
-                    }
-                }
+        // Agregasi kategori keluhan langsung via 1 query SQL GROUP BY pada tabel ternormalisasi feedback_categories.
+        $categoryRows = FeedbackCategory::query()
+            ->whereIn('feedback_id', (clone $query)->without('categoryItems')->reorder()->select('id'))
+            ->selectRaw('category, COUNT(*) AS aggregate_count')
+            ->groupBy('category')
+            ->orderByDesc('aggregate_count')
+            ->orderBy('category')
+            ->get();
+
+        foreach ($categoryRows as $row) {
+            $cleanCategory = trim((string) $row->category);
+            if ($cleanCategory !== '') {
+                $categoryCounts[$cleanCategory] = (int) $row->aggregate_count;
             }
         }
 

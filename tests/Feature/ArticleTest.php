@@ -108,7 +108,7 @@ class ArticleTest extends TestCase
     }
 
     /**
-     * [Happy Path] Memastikan cast 'is_active' bekerja: true tersimpan sebagai 'yes' di DB.
+     * [Happy Path] Memastikan cast 'is_active' bekerja sebagai boolean murni di DB.
      */
     public function test_article_is_active_cast_works_correctly(): void
     {
@@ -120,8 +120,8 @@ class ArticleTest extends TestCase
             'is_active' => true,
         ]);
 
-        // 2. Assert: Nilai di DB haruslah string 'yes'
-        $this->assertDatabaseHas('articles', ['id' => $article->id, 'is_active' => 'yes']);
+        // 2. Assert: Nilai di DB haruslah boolean true
+        $this->assertDatabaseHas('articles', ['id' => $article->id, 'is_active' => true]);
 
         // 3. Assert: Nilai yang dikembalikan model haruslah boolean true
         $this->assertTrue($article->fresh()->is_active);

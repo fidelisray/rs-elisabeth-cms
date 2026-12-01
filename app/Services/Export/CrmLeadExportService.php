@@ -55,7 +55,7 @@ class CrmLeadExportService
 
         $rowGenerator = function () use ($orderedQuery, $anonymized, $timezone): Generator {
             /** @var CrmLead $lead */
-            foreach ($orderedQuery->cursor() as $lead) {
+            foreach ($orderedQuery->lazy(500) as $lead) {
                 yield $this->mapRow($lead, $anonymized, $timezone);
             }
         };

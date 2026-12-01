@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\GuardsHardDelete;
+use App\Models\Concerns\TracksAuditUsers;
 use App\Observers\WebFrontendWebhookObserver;
 use App\Support\ApiCacheInvalidator;
 use App\Traits\HasCmsTranslations;
@@ -10,7 +11,6 @@ use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 #[ObservedBy([WebFrontendWebhookObserver::class])]
@@ -23,6 +23,7 @@ class OnlineLibrary extends Model
     use HasCmsTranslations;
     use HasFactory;
     use SoftDeletes;
+    use TracksAuditUsers;
 
     protected $table = 'online_libraries';
 
@@ -78,20 +79,7 @@ class OnlineLibrary extends Model
             }
         });
 
-        static::creating(function ($model) {
-            $model->created_by = Auth::user()?->email ?? 'system';
-        });
-
-        static::updating(function ($model) {
-            $model->updated_by = Auth::user()?->email ?? 'system';
-        });
-
-        static::deleting(function ($model) {
-            $model->deleted_by = Auth::user()?->email ?? 'system';
-            $model->saveQuietly();
-        });
-
-        static::saved(function ($model) {
+        static::saved(function (): void {
             ApiCacheInvalidator::forgetForModule('online_libraries');
         });
 

@@ -6,13 +6,15 @@ use App\Enums\FeedbackPriority;
 use App\Enums\FeedbackSlaStatus;
 use App\Enums\HospitalComplaintUnit;
 use App\Models\Concerns\GuardsHardDelete;
+use App\Models\Concerns\TracksAuditUsers;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * Kritik dan saran pasien. Data pribadi: hanya dibaca role yang berwenang.
@@ -25,10 +27,25 @@ class Feedback extends Model
     }
     use HasFactory;
     use SoftDeletes;
+    use TracksAuditUsers;
 
     public const STATUSES = ['baru', 'diproses', 'selesai'];
 
     protected $table = 'feedbacks';
+
+    /**
+     * @var list<string>
+     */
+    protected $with = [
+        'categoryItems',
+    ];
+
+    /**
+     * Buffer sementara kategori sebelum/saat model disimpan ke tabel feedback_categories.
+     *
+     * @var list<string>|null
+     */
+    private ?array $pendingCategories = null;
 
     protected $fillable = [
         'ticket_number',
@@ -51,6 +68,9 @@ class Feedback extends Model
         'sla_due_at',
         'resolved_at',
         'internal_note',
+        'created_by_user_id',
+        'updated_by_user_id',
+        'deleted_by_user_id',
         'created_by',
         'updated_by',
         'deleted_by',
@@ -59,20 +79,17 @@ class Feedback extends Model
     protected function casts(): array
     {
         return [
-            'categories' => 'array',
             'submitted_at' => 'datetime',
             'sla_due_at' => 'datetime',
             'resolved_at' => 'datetime',
         ];
     }
 
-    protected static function boot()
+    protected static function boot(): void
     {
         parent::boot();
 
         static::creating(function (self $model): void {
-            $model->created_by = Auth::user()?->email ?? 'system';
-
             if (! filled($model->priority) || FeedbackPriority::tryFrom((string) $model->priority) === null) {
                 $model->priority = FeedbackPriority::Medium->value;
             }
@@ -90,9 +107,108 @@ class Feedback extends Model
             }
         });
 
-        static::updating(function (self $model): void {
-            $model->updated_by = Auth::user()?->email ?? 'system';
+        static::saved(function (self $model): void {
+            if ($model->pendingCategories !== null) {
+                $categories = $model->pendingCategories;
+                $model->pendingCategories = null;
+                $model->syncCategories($categories);
+            }
         });
+    }
+
+    /**
+     * @return HasMany<FeedbackCategory, $this>
+     */
+    public function categoryItems(): HasMany
+    {
+        return $this->hasMany(FeedbackCategory::class)->orderBy('id');
+    }
+
+    /**
+     * Atribut virtual categories yang terhubung langsung ke tabel ternormalisasi feedback_categories.
+     *
+     * @return Attribute<list<string>, array<int, mixed>|null>
+     */
+    protected function categories(): Attribute
+    {
+        return Attribute::make(
+            get: function (): array {
+                if ($this->pendingCategories !== null) {
+                    return $this->pendingCategories;
+                }
+
+                if (! $this->exists) {
+                    return [];
+                }
+
+                return $this->categoryItems
+                    ->pluck('category')
+                    ->map(static fn (mixed $item): string => (string) $item)
+                    ->values()
+                    ->all();
+            },
+            set: function (mixed $value): array {
+                $this->pendingCategories = self::normalizeCategoryList(is_array($value) ? $value : []);
+
+                return [];
+            },
+        );
+    }
+
+    /**
+     * Sinkronisasi baris tabel feedback_categories secara idempoten dan memperbarui relasi di memori.
+     *
+     * @param  array<int, mixed>  $categories
+     */
+    public function syncCategories(array $categories): void
+    {
+        $normalized = self::normalizeCategoryList($categories);
+
+        $this->categoryItems()->delete();
+
+        $models = new EloquentCollection;
+        if ($normalized !== []) {
+            $rows = array_map(
+                fn (string $category): array => [
+                    'feedback_id' => $this->getKey(),
+                    'category' => $category,
+                ],
+                $normalized,
+            );
+
+            FeedbackCategory::query()->insert($rows);
+
+            foreach ($normalized as $category) {
+                $item = new FeedbackCategory([
+                    'feedback_id' => $this->getKey(),
+                    'category' => $category,
+                ]);
+                $item->exists = true;
+                $models->push($item);
+            }
+        }
+
+        $this->setRelation('categoryItems', $models);
+    }
+
+    /**
+     * @param  array<int, mixed>  $categories
+     * @return list<string>
+     */
+    private static function normalizeCategoryList(array $categories): array
+    {
+        $clean = [];
+        foreach ($categories as $item) {
+            if (! is_string($item)) {
+                continue;
+            }
+            $trimmed = trim($item);
+            if ($trimmed !== '' && ! in_array($trimmed, $clean, true)) {
+                $clean[] = $trimmed;
+            }
+        }
+
+        return $clean;
     }
 
     /**

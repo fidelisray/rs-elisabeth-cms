@@ -155,8 +155,8 @@ class ReorderCacheInvalidationTest extends TestCase
     {
         $this->actAsReorderer();
         [$first, $second] = FacilityService::withoutEvents(fn () => [
-            FacilityService::create(['name' => ['id' => 'F1', 'en' => 'F1 EN'], 'slug' => ['id' => 'f1', 'en' => 'f1-en'], 'tagline' => ['id' => 'Tag', 'en' => 'Tag EN'], 'description' => ['id' => 'd', 'en' => 'd EN'], 'is_active' => true, 'sort_order' => 1]),
-            FacilityService::create(['name' => ['id' => 'F2', 'en' => 'F2 EN'], 'slug' => ['id' => 'f2', 'en' => 'f2-en'], 'tagline' => ['id' => 'Tag', 'en' => 'Tag EN'], 'description' => ['id' => 'd', 'en' => 'd EN'], 'is_active' => true, 'sort_order' => 2]),
+            FacilityService::create(['name' => ['id' => 'F1', 'en' => 'F1 EN'], 'slug' => ['id' => 'f1', 'en' => 'f1-en'], 'short_description' => ['id' => 'Tag', 'en' => 'Tag EN'], 'description' => ['id' => 'd', 'en' => 'd EN'], 'is_active' => true, 'sort_order' => 1]),
+            FacilityService::create(['name' => ['id' => 'F2', 'en' => 'F2 EN'], 'slug' => ['id' => 'f2', 'en' => 'f2-en'], 'short_description' => ['id' => 'Tag', 'en' => 'Tag EN'], 'description' => ['id' => 'd', 'en' => 'd EN'], 'is_active' => true, 'sort_order' => 2]),
         ]);
 
         $this->assertSame(['F1', 'F2'], collect($this->withHmac()->getJson('/api/v1/cms/facilities')->json('data'))->pluck('name')->all());

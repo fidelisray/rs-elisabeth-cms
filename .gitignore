@@ -57,3 +57,5 @@ switch-env.ps1
 /test-results
 /tests/e2e/.auth
 /storage/framework/e2e-*.php
+AGENTS.md
+boost.json

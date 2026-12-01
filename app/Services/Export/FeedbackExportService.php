@@ -55,6 +55,7 @@ class FeedbackExportService
         $timezone = (string) config('app.timezone', 'Asia/Jakarta');
 
         $orderedQuery = (clone $filteredQuery)
+            ->with('categoryItems')
             ->withCount('followups')
             ->reorder()
             ->orderByDesc('submitted_at')
@@ -62,7 +63,7 @@ class FeedbackExportService
 
         $rowGenerator = function () use ($orderedQuery, $anonymized, $includeInternalNote, $timezone): Generator {
             /** @var Feedback $feedback */
-            foreach ($orderedQuery->cursor() as $feedback) {
+            foreach ($orderedQuery->lazy(500) as $feedback) {
                 yield $this->mapRow($feedback, $anonymized, $includeInternalNote, $timezone);
             }
         };
