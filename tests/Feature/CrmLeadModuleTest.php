@@ -93,13 +93,14 @@ class CrmLeadModuleTest extends TestCase
         $this->assertSame('Promo MCU Jantung 2026', $lead->source_title_snapshot);
         $this->assertSame('https://wa.me/6281234567890', $lead->whatsappUrl());
 
-        // AuditLog tidak boleh memuat PII kontak atau pesan
+        // AuditLog tidak boleh memuat PII kontak atau pesan di kolom mana pun (termasuk subject_email)
         $audit = AuditLog::query()->where('action', 'crm_lead.received')->latest('id')->first();
         $this->assertNotNull($audit);
+        $this->assertNull($audit->subject_email);
         $this->assertSame($lead->lead_code, $audit->metadata['lead_code'] ?? null);
-        $auditJson = json_encode($audit->metadata, JSON_THROW_ON_ERROR);
+        $auditRowJson = json_encode($audit->toArray(), JSON_THROW_ON_ERROR);
         foreach (['LEAD_PII_NAME_XYZ', '081234567890', 'lead.secret@example.test', 'LEAD_PII_MESSAGE_SECRET'] as $pii) {
-            $this->assertStringNotContainsString($pii, $auditJson);
+            $this->assertStringNotContainsString($pii, $auditRowJson);
         }
 
         // Honeypot terisi -> 422
@@ -144,7 +145,9 @@ class CrmLeadModuleTest extends TestCase
         // Idempotensi seeder
         $this->seed(PermissionSeeder::class);
 
-        $lead = CrmLead::factory()->create();
+        $lead = CrmLead::factory()->create([
+            'email' => 'pipeline.pii@example.test',
+        ]);
 
         // Tanpa izin -> UpdateCrmLeadPipeline ditolak 403
         $action = app(UpdateCrmLeadPipeline::class);
@@ -177,13 +180,16 @@ class CrmLeadModuleTest extends TestCase
         $this->assertNotNull($updated->converted_at);
         $this->assertNull($updated->closed_at);
 
-        // AuditLog tidak pernah menyalin isi follow_up_note
+        // AuditLog tidak pernah menyalin isi follow_up_note maupun email prospek ke subject_email
         $audit = AuditLog::query()->where('action', 'crm_lead.updated')->latest('id')->first();
         $this->assertNotNull($audit);
+        $this->assertNull($audit->subject_email);
         $this->assertSame('new', $audit->metadata['from_status'] ?? null);
         $this->assertSame('converted', $audit->metadata['to_status'] ?? null);
         $this->assertTrue($audit->metadata['has_note'] ?? false);
-        $this->assertStringNotContainsString('CATATAN_FOLLOWUP_RAHASIA_999', json_encode($audit->metadata, JSON_THROW_ON_ERROR));
+        $auditRowJson = json_encode($audit->toArray(), JSON_THROW_ON_ERROR);
+        $this->assertStringNotContainsString('CATATAN_FOLLOWUP_RAHASIA_999', $auditRowJson);
+        $this->assertStringNotContainsString('pipeline.pii@example.test', $auditRowJson);
 
         // No-op ditolak
         try {

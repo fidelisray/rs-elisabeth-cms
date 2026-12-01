@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Filament\Pages\Auth\CustomProfile;
 use App\Filament\Pages\Auth\ForcePasswordChange;
 use App\Models\AuditLog;
+use App\Models\CrmLead;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -191,5 +192,21 @@ class AuditLogTest extends TestCase
         foreach ($secrets as $secret) {
             $this->assertStringNotContainsString($secret, $allAuditsPayload);
         }
+    }
+
+    public function test_record_only_captures_subject_email_for_user_subjects(): void
+    {
+        $user = User::factory()->create(['email' => 'internal.staff@rs-elisabeth.com']);
+        $lead = CrmLead::factory()->create(['email' => 'prospect.pii@example.test']);
+
+        $userAudit = AuditLog::record('user.updated', $user);
+        $leadAudit = AuditLog::record('crm_lead.received', $lead, ['lead_code' => $lead->lead_code]);
+
+        $this->assertSame('internal.staff@rs-elisabeth.com', $userAudit->subject_email);
+        $this->assertNull($leadAudit->subject_email);
+        $this->assertStringNotContainsString(
+            'prospect.pii@example.test',
+            json_encode($leadAudit->toArray(), JSON_THROW_ON_ERROR)
+        );
     }
 }

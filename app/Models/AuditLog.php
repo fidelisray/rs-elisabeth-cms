@@ -34,10 +34,19 @@ class AuditLog extends Model
         ];
     }
 
+    /**
+     * Catat peristiwa audit append-only.
+     *
+     * Kolom `subject_email` hanya diisi bila subjek adalah akun internal (`User`),
+     * agar email pasien/prospek dari model domain lain (misalnya `CrmLead`) tidak
+     * pernah tersalin sebagai PII ke tabel `audit_logs`.
+     *
+     * @param  array<string, mixed>  $metadata
+     */
     public static function record(string $action, ?Model $subject = null, array $metadata = []): self
     {
         $actor = Auth::user();
-        $subjectEmail = $subject?->getAttribute('email');
+        $subjectEmail = $subject instanceof User ? $subject->email : null;
 
         return static::create([
             'actor_user_id' => $actor?->getKey(),
