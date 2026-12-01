@@ -203,12 +203,65 @@ class ScheduledPublishAndPreviewTest extends TestCase
 
             $service = app(ContentPreviewService::class);
 
-            // Live URL untuk konten published
+            // Live URL untuk konten published (selaras rute aktual rs-elisabeth-web tanpa prefix /en)
             $liveLinkId = $service->buildPreviewLink('news', $publishedNews, 'id', $now);
             $liveLinkEn = $service->buildPreviewLink('news', $publishedNews, 'en', $now);
             $this->assertFalse($liveLinkId['is_draft']);
-            $this->assertSame('https://rs-elisabeth.test/berita/berita-live', $liveLinkId['url']);
-            $this->assertSame('https://rs-elisabeth.test/en/berita/live-news', $liveLinkEn['url']);
+            $this->assertSame('https://rs-elisabeth.test/news/berita-live', $liveLinkId['url']);
+            $this->assertSame('https://rs-elisabeth.test/news/live-news?lang=en', $liveLinkEn['url']);
+
+            $publishedArticle = Article::factory()->create([
+                'slug' => ['id' => 'artikel-live', 'en' => 'live-article'],
+                'is_active' => true,
+                'published_at' => null,
+            ]);
+            $publishedPromo = Promotion::factory()->create([
+                'slug' => ['id' => 'promo-live', 'en' => 'live-promo'],
+                'is_active' => true,
+                'start_date' => $now->copy()->subDay()->toDateString(),
+                'end_date' => $now->copy()->addDays(5)->toDateString(),
+            ]);
+            $publishedFacility = FacilityService::factory()->create([
+                'slug' => ['id' => 'igd-24-jam', 'en' => '24h-emergency'],
+                'is_active' => true,
+            ]);
+            $publishedRoom = RoomFacility::factory()->create([
+                'slug' => ['id' => 'vip-anggrek', 'en' => 'vip-orchid'],
+                'is_active' => true,
+            ]);
+
+            $this->assertSame(
+                'https://rs-elisabeth.test/articles/artikel-live',
+                $service->buildPreviewLink('articles', $publishedArticle, 'id', $now)['url']
+            );
+            $this->assertSame(
+                'https://rs-elisabeth.test/articles/live-article?lang=en',
+                $service->buildPreviewLink('articles', $publishedArticle, 'en', $now)['url']
+            );
+            $this->assertSame(
+                'https://rs-elisabeth.test/promotions?promo=promo-live',
+                $service->buildPreviewLink('promotions', $publishedPromo, 'id', $now)['url']
+            );
+            $this->assertSame(
+                'https://rs-elisabeth.test/promotions?promo=live-promo&lang=en',
+                $service->buildPreviewLink('promotions', $publishedPromo, 'en', $now)['url']
+            );
+            $this->assertSame(
+                'https://rs-elisabeth.test/fasilitas?facility=igd-24-jam',
+                $service->buildPreviewLink('facility_services', $publishedFacility, 'id', $now)['url']
+            );
+            $this->assertSame(
+                'https://rs-elisabeth.test/fasilitas?facility=24h-emergency&lang=en',
+                $service->buildPreviewLink('facility_services', $publishedFacility, 'en', $now)['url']
+            );
+            $this->assertSame(
+                'https://rs-elisabeth.test/ruang-perawatan/vip-anggrek',
+                $service->buildPreviewLink('room_facilities', $publishedRoom, 'id', $now)['url']
+            );
+            $this->assertSame(
+                'https://rs-elisabeth.test/ruang-perawatan/vip-orchid?lang=en',
+                $service->buildPreviewLink('room_facilities', $publishedRoom, 'en', $now)['url']
+            );
 
             // Draft token URL & verifikasi endpoint GET /api/v1/cms/preview/{module}/{id} pada 4 modul draf
             $draftCases = [

@@ -32,10 +32,16 @@ return [
     'preview_path' => '/'.ltrim((string) env('WEB_FRONTEND_PREVIEW_PATH', '/preview'), '/'),
 
     'module_paths' => [
-        'news' => env('WEB_FRONTEND_PATH_NEWS', '/berita'),
-        'articles' => env('WEB_FRONTEND_PATH_ARTICLES', '/artikel'),
-        'promotions' => env('WEB_FRONTEND_PATH_PROMOTIONS', '/promo'),
-        'facility_services' => env('WEB_FRONTEND_PATH_FACILITIES', '/layanan'),
-        'room_facilities' => env('WEB_FRONTEND_PATH_ROOMS', '/kamar-rawat-inap'),
+        'news' => env('WEB_FRONTEND_PATH_NEWS', '/news'),
+        'articles' => env('WEB_FRONTEND_PATH_ARTICLES', '/articles'),
+        'promotions' => env('WEB_FRONTEND_PATH_PROMOTIONS', '/promotions'),
+        'facility_services' => env('WEB_FRONTEND_PATH_FACILITIES', '/fasilitas'),
+        'room_facilities' => env('WEB_FRONTEND_PATH_ROOMS', '/ruang-perawatan'),
+    ],
+
+    // Modul tanpa rute detail /{slug} di rs-elisabeth-web diarahkan ke halaman index dengan deep-link query param.
+    'module_query_params' => [
+        'promotions' => 'promo',
+        'facility_services' => 'facility',
     ],
 ];

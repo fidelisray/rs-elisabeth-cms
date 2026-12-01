@@ -157,11 +157,24 @@ class ContentPreviewService
             }
 
             $modulePath = '/'.ltrim((string) config("web_frontend.module_paths.{$module}", '/'.$module), '/');
-            $localePrefix = $normalizedLocale === 'en' ? '/en' : '';
+            $queryParam = config("web_frontend.module_query_params.{$module}");
+
+            if (is_string($queryParam) && trim($queryParam) !== '') {
+                $query = [$queryParam => $slug];
+                if ($normalizedLocale === 'en') {
+                    $query['lang'] = 'en';
+                }
+                $liveUrl = $baseUrl.$modulePath.'?'.http_build_query($query);
+            } else {
+                $liveUrl = $baseUrl.$modulePath.'/'.rawurlencode($slug);
+                if ($normalizedLocale === 'en') {
+                    $liveUrl .= '?'.http_build_query(['lang' => 'en']);
+                }
+            }
 
             return [
                 'locale' => $normalizedLocale,
-                'url' => $baseUrl.$localePrefix.$modulePath.'/'.rawurlencode($slug),
+                'url' => $liveUrl,
                 'is_draft' => false,
                 'publication_state' => $state,
                 'expires_at' => null,
