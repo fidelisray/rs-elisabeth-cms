@@ -22,27 +22,42 @@ FROM php:8.4.27-fpm-alpine AS fpm_app
 LABEL maintainer="RS Elisabeth" \
       description="PHP-FPM Application Image for RS Elisabeth CMS"
 
-# 1. Install Alpine system dependencies
+# 1+2. Install runtime libraries (permanen) lalu kompilasi ekstensi PHP dengan
+#      build dependencies sementara (--virtual) yang dihapus pada layer yang sama,
+#      sehingga paket *-dev (compiler, llvm dari postgresql-dev, dll) tidak
+#      tertinggal di image akhir (menghindari layer ratusan MB).
 RUN apk add --no-cache \
-    git \
-    curl \
-    libpng-dev \
-    libxml2-dev \
-    zip \
-    unzip \
-    icu-dev \
-    libzip-dev \
-    postgresql-dev \
-    zlib-dev \
-    libjpeg-turbo-dev \
-    freetype-dev \
-    oniguruma-dev \
-    libwebp-dev \
-    bash
-
-# 2. Configure & Install PHP Extensions
-RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
-    && docker-php-ext-install pdo_pgsql mbstring exif pcntl bcmath gd intl zip opcache \
+        bash \
+        curl \
+        git \
+        zip \
+        unzip \
+        libpq \
+        icu-libs \
+        icu-data-full \
+        libpng \
+        libjpeg-turbo \
+        freetype \
+        libwebp \
+        libzip \
+        oniguruma \
+        libxml2 \
+    && apk add --no-cache --virtual .build-deps \
+        $PHPIZE_DEPS \
+        libpq-dev \
+        icu-dev \
+        libpng-dev \
+        libjpeg-turbo-dev \
+        freetype-dev \
+        libwebp-dev \
+        libzip-dev \
+        zlib-dev \
+        oniguruma-dev \
+        libxml2-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install -j"$(nproc)" pdo_pgsql mbstring exif pcntl bcmath gd intl zip opcache \
+    && apk del --no-network .build-deps \
+    && rm -rf /tmp/* /var/cache/apk/* \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && { \
         echo "upload_max_filesize = 64M"; \
@@ -79,19 +94,24 @@ COPY --from=node_builder /app/public/build /var/www/html/public/build
 ARG BUILD_APP_K="base64:ZG9ja2VyYnVpbGRrZXkxMjM0NTY3ODkwYWJjZGVmZ2g="
 RUN APP_KEY="${BUILD_APP_K}" composer dump-autoload --optimize \
     && APP_KEY="${BUILD_APP_K}" php artisan package:discover --ansi \
-    && APP_KEY="${BUILD_APP_K}" php artisan filament:upgrade
+    && APP_KEY="${BUILD_APP_K}" php artisan filament:upgrade \
+    && rm -f /usr/bin/composer
 
-# 10. Set permissions untuk folder-folder krusial Laravel
-#     Buat juga public_shared/ (staging area untuk shared volume dengan Nginx)
-RUN chown -R www-data:www-data /var/www/html \
-    && chmod -R 775 /var/www/html/storage \
-    && chmod -R 775 /var/www/html/bootstrap/cache \
-    && mkdir -p /var/www/html/public_shared \
-    && chown www-data:www-data /var/www/html/public_shared
+# 10. Set permissions hanya untuk folder yang perlu writable oleh www-data.
+#     Tidak memakai `chown -R /var/www/html` karena akan menyalin ulang seluruh
+#     vendor/ dan source ke layer baru (ratusan MB). Kode aplikasi cukup read-only.
+#     Buat juga public_shared/ (staging area untuk shared volume dengan Nginx).
+RUN mkdir -p /var/www/html/public_shared \
+        /var/www/html/storage/framework/cache/data \
+        /var/www/html/storage/framework/sessions \
+        /var/www/html/storage/framework/views \
+        /var/www/html/storage/logs \
+    && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public_shared \
+    && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 
-# 11. Salin & set permission entrypoint
+# 11. Salin entrypoint, pastikan line-ending LF (anti CRLF Windows), dan set executable
 COPY docker/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
 
 # PHP-FPM listen di port 9000
 EXPOSE 9000

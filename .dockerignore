@@ -31,6 +31,24 @@ Dockerfile
 /storage/logs/*
 /storage/pail
 !/storage/logs/.gitignore
+/storage/app/private/*
+!/storage/app/private/.gitignore
+/storage/app/public/*
+!/storage/app/public/.gitignore
+/storage/app/json
+/storage/framework/cache/data/*
+!/storage/framework/cache/data/.gitignore
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+/storage/framework/views/*
+!/storage/framework/views/.gitignore
+/storage/framework/testing/*
+!/storage/framework/testing/.gitignore
+
+# --- Tooling & Analisis Lokal (tidak dibutuhkan runtime) ---
+/.codegraph
+/.agents
+/docs
 
 # --- Editor & IDE Files ---
 .vscode
