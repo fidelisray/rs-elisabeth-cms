@@ -91,6 +91,7 @@ class SystemMonitorPage extends Page
             'doctors' => __('Profil Dokter'),
             'online_libraries' => __('Perpustakaan Online'),
             'dynamic_forms' => __('Formulir Kuesioner Kustom'),
+            'site_themes' => __('Tema Website'),
         ];
     }
 

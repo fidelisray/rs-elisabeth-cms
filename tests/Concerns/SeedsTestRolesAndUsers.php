@@ -27,6 +27,7 @@ trait SeedsTestRolesAndUsers
         'RoomFacility',
         'OnlineLibrary',
         'DynamicForm',
+        'SiteTheme',
     ];
 
     /**

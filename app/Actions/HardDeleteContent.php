@@ -23,7 +23,7 @@ class HardDeleteContent
     /**
      * Kolom file media yang dihapus bersama record.
      */
-    public const MEDIA_COLUMNS = ['image_path'];
+    public const MEDIA_COLUMNS = ['image_path', 'greeting_artwork_path'];
 
     public function handle(Model $record): bool
     {

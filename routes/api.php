@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\Cms\OnlineLibraryApiController;
 use App\Http\Controllers\Api\Cms\PromotionApiController;
 use App\Http\Controllers\Api\Cms\QuestionnaireApiController;
 use App\Http\Controllers\Api\Cms\RoomFacilityApiController;
+use App\Http\Controllers\Api\Cms\SiteThemeApiController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -73,4 +74,7 @@ Route::prefix('v1/cms')
 
         // Prospek & permintaan informasi pasien dari website publik (FR-14 CRM Leads).
         Route::post('/leads', [CrmLeadApiController::class, 'store']);
+
+        // Konfigurasi tema musiman aktif untuk website publik (Dynamic Thematic UI).
+        Route::get('/site-theme', [SiteThemeApiController::class, 'show']);
     });

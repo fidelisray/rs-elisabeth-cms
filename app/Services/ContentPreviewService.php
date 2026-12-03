@@ -9,11 +9,13 @@ use App\Http\Resources\Api\Cms\FacilityServiceResource;
 use App\Http\Resources\Api\Cms\NewsResource;
 use App\Http\Resources\Api\Cms\PromotionResource;
 use App\Http\Resources\Api\Cms\RoomFacilityResource;
+use App\Http\Resources\Api\Cms\SiteThemeResource;
 use App\Models\Article;
 use App\Models\FacilityService;
 use App\Models\News;
 use App\Models\Promotion;
 use App\Models\RoomFacility;
+use App\Models\SiteTheme;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
@@ -48,6 +50,10 @@ class ContentPreviewService
         'room_facilities' => [
             'model' => RoomFacility::class,
             'resource' => RoomFacilityResource::class,
+        ],
+        'site_themes' => [
+            'model' => SiteTheme::class,
+            'resource' => SiteThemeResource::class,
         ],
     ];
 
@@ -91,6 +97,10 @@ class ContentPreviewService
     public function publicationState(string $module, Model $record, ?Carbon $now = null): string
     {
         if ($record instanceof News || $record instanceof Article) {
+            return $record->publicationState($now);
+        }
+
+        if ($record instanceof SiteTheme) {
             return $record->publicationState($now);
         }
 
@@ -143,7 +153,7 @@ class ContentPreviewService
             ];
         }
 
-        if (! $isDraft) {
+        if (! $isDraft && $module !== 'site_themes') {
             $slug = $this->extractTranslatedSlug($record, $normalizedLocale);
             if ($slug === null) {
                 return [
@@ -195,17 +205,23 @@ class ContentPreviewService
         }
 
         $previewPath = '/'.ltrim((string) config('web_frontend.preview_path', '/preview'), '/');
-        $query = http_build_query([
+        $queryParams = [
             'module' => $module,
             'id' => (int) $record->getKey(),
             'lang' => $normalizedLocale,
             'token' => $signed['token'],
-        ]);
+        ];
+
+        if ($module === 'site_themes') {
+            $queryParams['page'] = 'home';
+        }
+
+        $query = http_build_query($queryParams);
 
         return [
             'locale' => $normalizedLocale,
             'url' => $baseUrl.$previewPath.'?'.$query,
-            'is_draft' => true,
+            'is_draft' => $isDraft,
             'publication_state' => $state,
             'expires_at' => $signed['expires_at'],
             'reason' => null,

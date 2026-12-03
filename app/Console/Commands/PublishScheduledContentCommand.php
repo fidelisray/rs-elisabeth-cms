@@ -8,6 +8,7 @@ use App\Jobs\SendCacheInvalidationWebhookJob;
 use App\Models\Article;
 use App\Models\AuditLog;
 use App\Models\News;
+use App\Models\SiteTheme;
 use App\Support\ApiCacheInvalidator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -29,6 +30,8 @@ class PublishScheduledContentCommand extends Command
 
         $dueNewsIds = $this->claimDueRecords(News::class, 'is_published', true, $now);
         $dueArticleIds = $this->claimDueRecords(Article::class, 'is_active', true, $now);
+        $startedThemeIds = $this->claimDueSiteThemes('starts_at', 'start_notified_at', $now);
+        $endedThemeIds = $this->claimDueSiteThemes('ends_at', 'end_notified_at', $now);
 
         if ($dueNewsIds !== []) {
             ApiCacheInvalidator::forgetForModule('news');
@@ -50,14 +53,56 @@ class PublishScheduledContentCommand extends Command
             ]);
         }
 
-        $total = count($dueNewsIds) + count($dueArticleIds);
+        if ($startedThemeIds !== [] || $endedThemeIds !== []) {
+            ApiCacheInvalidator::forgetForModule('site_themes');
+            SendCacheInvalidationWebhookJob::dispatch('site_themes');
+            AuditLog::record('site_theme.schedule_transitioned', null, [
+                'module' => 'site_themes',
+                'started_ids' => $startedThemeIds,
+                'ended_ids' => $endedThemeIds,
+            ]);
+        }
+
+        $themeTransitionCount = count($startedThemeIds) + count($endedThemeIds);
         $this->info(sprintf(
-            'Scheduled publish check complete: %d news, %d articles activated.',
+            'Scheduled publish check complete: %d news, %d articles activated, %d site theme transitions.',
             count($dueNewsIds),
             count($dueArticleIds),
+            $themeTransitionCount,
         ));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Tandai transisi jadwal tema (starts_at / ends_at) secara atomik agar webhook terkirim tepat 1 kali.
+     *
+     * @return list<int>
+     */
+    private function claimDueSiteThemes(string $scheduleColumn, string $notifiedColumn, Carbon $now): array
+    {
+        return DB::transaction(static function () use ($scheduleColumn, $notifiedColumn, $now): array {
+            $ids = SiteTheme::query()
+                ->where('is_active', true)
+                ->whereNotNull($scheduleColumn)
+                ->where($scheduleColumn, '<=', $now)
+                ->whereNull($notifiedColumn)
+                ->pluck('id')
+                ->map(static fn ($id): int => (int) $id)
+                ->values()
+                ->all();
+
+            if ($ids === []) {
+                return [];
+            }
+
+            SiteTheme::query()
+                ->whereIn('id', $ids)
+                ->whereNull($notifiedColumn)
+                ->update([$notifiedColumn => $now]);
+
+            return $ids;
+        });
     }
 
     /**

@@ -1,7 +1,11 @@
 @php
+    $isSiteTheme = ($module ?? '') === 'site_themes';
     $stateLabel = match ($publicationState) {
-        'published' => __('Tayang Langsung'),
+        'published' => $isSiteTheme
+            ? __('Tayang Langsung (Pratinjau Multi-Halaman :ttl Menit)', ['ttl' => $ttlMinutes])
+            : __('Tayang Langsung'),
         'scheduled' => __('Terjadwal (Token Pratinjau :ttl Menit)', ['ttl' => $ttlMinutes]),
+        'ended' => __('Berakhir (Token Pratinjau :ttl Menit)', ['ttl' => $ttlMinutes]),
         default => __('Draf (Token Pratinjau :ttl Menit)', ['ttl' => $ttlMinutes]),
     };
 

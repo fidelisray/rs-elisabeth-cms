@@ -43,6 +43,7 @@ class PermissionSeeder extends Seeder
         'Role',
         'OnlineLibrary',
         'DynamicForm',
+        'SiteTheme',
     ];
 
     /**

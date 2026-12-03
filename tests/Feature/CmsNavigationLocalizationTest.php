@@ -16,6 +16,7 @@ use App\Filament\Resources\Promotions\PromotionResource;
 use App\Filament\Resources\Questionnaires\QuestionnaireResource;
 use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\RoomFacilities\RoomFacilityResource;
+use App\Filament\Resources\SiteThemes\SiteThemeResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Widgets\FeedbackSectionWidget;
 use App\Filament\Widgets\QuestionnaireSectionWidget;
@@ -31,6 +32,7 @@ use App\Models\Promotion;
 use App\Models\QuestionnaireResponse;
 use App\Models\Role;
 use App\Models\RoomFacility;
+use App\Models\SiteTheme;
 use App\Models\User;
 use DOMDocument;
 use DOMElement;
@@ -97,6 +99,7 @@ class CmsNavigationLocalizationTest extends TestCase
             'ViewAny:News',
             'ViewAny:OnlineLibrary',
             'ViewAny:Promotion',
+            'ViewAny:SiteTheme',
             'ViewAny:QuestionnaireResponse',
             'ViewAny:User',
             'ViewAny:Role',
@@ -149,6 +152,14 @@ class CmsNavigationLocalizationTest extends TestCase
                         'group_enum' => AdminNavigationGroup::MarketingEditorial,
                         'group_label' => 'Pemasaran & Editorial',
                         'sort' => 4,
+                    ],
+                    SiteThemeResource::class => [
+                        'nav' => 'Tema Website',
+                        'plural' => 'Tema Website',
+                        'singular' => 'Tema Website',
+                        'group_enum' => AdminNavigationGroup::MarketingEditorial,
+                        'group_label' => 'Pemasaran & Editorial',
+                        'sort' => 5,
                     ],
                     FacilityServiceResource::class => [
                         'nav' => 'Fasilitas & Layanan',
@@ -267,6 +278,14 @@ class CmsNavigationLocalizationTest extends TestCase
                         'group_label' => 'Marketing & Editorial',
                         'sort' => 4,
                     ],
+                    SiteThemeResource::class => [
+                        'nav' => 'Site Themes',
+                        'plural' => 'Site Themes',
+                        'singular' => 'Site Theme',
+                        'group_enum' => AdminNavigationGroup::MarketingEditorial,
+                        'group_label' => 'Marketing & Editorial',
+                        'sort' => 5,
+                    ],
                     FacilityServiceResource::class => [
                         'nav' => 'Facilities & Services',
                         'plural' => 'Facilities & Services',
@@ -382,7 +401,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 'dashboard' => 'Dasbor',
                 'groups' => [
                     ['label' => null, 'items' => ['Dasbor']],
-                    ['label' => 'Pemasaran & Editorial', 'items' => ['Artikel', 'Banner Promosi', 'Berita', 'Promosi']],
+                    ['label' => 'Pemasaran & Editorial', 'items' => ['Artikel', 'Banner Promosi', 'Berita', 'Promosi', 'Tema Website']],
                     ['label' => 'Layanan & Kamar', 'items' => ['Fasilitas & Layanan', 'Kamar Rawat Inap']],
                     ['label' => 'Dokter & Perpustakaan', 'items' => ['Profil Dokter', 'Perpustakaan Online']],
                     ['label' => 'Masukan Pasien', 'items' => ['Kritik & Saran', 'Kuesioner Kepuasan', 'Formulir Kuesioner Kustom', 'Respons Formulir Kustom', 'Prospek Pasien']],
@@ -426,7 +445,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 'dashboard' => 'Dashboard',
                 'groups' => [
                     ['label' => null, 'items' => ['Dashboard']],
-                    ['label' => 'Marketing & Editorial', 'items' => ['Articles', 'Banner Promotions', 'News', 'Promotions']],
+                    ['label' => 'Marketing & Editorial', 'items' => ['Articles', 'Banner Promotions', 'News', 'Promotions', 'Site Themes']],
                     ['label' => 'Services & Rooms', 'items' => ['Facilities & Services', 'Inpatient Rooms']],
                     ['label' => 'Doctors & Library', 'items' => ['Doctor Profiles', 'Online Library']],
                     ['label' => 'Patient Feedback', 'items' => ['Feedback & Suggestions', 'Satisfaction Questionnaires', 'Custom Questionnaire Form', 'Custom Questionnaire Responses', 'Patient Inquiries']],
@@ -573,7 +592,7 @@ class CmsNavigationLocalizationTest extends TestCase
 
         $expectedStaffGroupsId = [
             ['label' => null, 'items' => ['Dasbor']],
-            ['label' => 'Pemasaran & Editorial', 'items' => ['Artikel', 'Banner Promosi', 'Berita', 'Promosi']],
+            ['label' => 'Pemasaran & Editorial', 'items' => ['Artikel', 'Banner Promosi', 'Berita', 'Promosi', 'Tema Website']],
             ['label' => 'Layanan & Kamar', 'items' => ['Fasilitas & Layanan', 'Kamar Rawat Inap']],
             ['label' => 'Dokter & Perpustakaan', 'items' => ['Profil Dokter', 'Perpustakaan Online']],
             ['label' => 'Masukan Pasien', 'items' => ['Kritik & Saran', 'Kuesioner Kepuasan', 'Formulir Kuesioner Kustom', 'Respons Formulir Kustom']],
@@ -581,7 +600,7 @@ class CmsNavigationLocalizationTest extends TestCase
 
         $expectedStaffGroupsEn = [
             ['label' => null, 'items' => ['Dashboard']],
-            ['label' => 'Marketing & Editorial', 'items' => ['Articles', 'Banner Promotions', 'News', 'Promotions']],
+            ['label' => 'Marketing & Editorial', 'items' => ['Articles', 'Banner Promotions', 'News', 'Promotions', 'Site Themes']],
             ['label' => 'Services & Rooms', 'items' => ['Facilities & Services', 'Inpatient Rooms']],
             ['label' => 'Doctors & Library', 'items' => ['Doctor Profiles', 'Online Library']],
             ['label' => 'Patient Feedback', 'items' => ['Feedback & Suggestions', 'Satisfaction Questionnaires', 'Custom Questionnaire Form', 'Custom Questionnaire Responses']],
@@ -672,6 +691,7 @@ class CmsNavigationLocalizationTest extends TestCase
             'Banner Promosi',
             'Berita',
             'Promosi',
+            'Tema Website',
             'Fasilitas & Layanan',
             'Kamar Rawat Inap',
             'Profil Dokter',
@@ -781,6 +801,10 @@ class CmsNavigationLocalizationTest extends TestCase
             'slug' => ['id' => 'promo-uji', 'en' => 'test-promo'],
             'description' => ['id' => 'Deskripsi promo', 'en' => 'Promo description'],
         ]);
+        $siteTheme = SiteTheme::factory()->create([
+            'name' => 'Tema Natal Uji',
+            'is_active' => false,
+        ]);
         $questionnaire = QuestionnaireResponse::factory()->create();
         $role = Role::findByName('marketing', 'web');
 
@@ -795,6 +819,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 NewsResource::getUrl('index') => 'Berita',
                 OnlineLibraryResource::getUrl('index') => 'Perpustakaan Online',
                 PromotionResource::getUrl('index') => 'Promosi',
+                SiteThemeResource::getUrl('index') => 'Tema Website',
                 QuestionnaireResource::getUrl('index') => 'Kuesioner Kepuasan',
                 UserResource::getUrl('index') => 'Pengguna',
                 RoleResource::getUrl('index') => 'Peran',
@@ -805,6 +830,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 NewsResource::getUrl('create') => 'Buat Berita',
                 OnlineLibraryResource::getUrl('create') => 'Buat Perpustakaan Online',
                 PromotionResource::getUrl('create') => 'Buat Promosi',
+                SiteThemeResource::getUrl('create') => 'Buat Tema Website',
                 UserResource::getUrl('create') => 'Buat Pengguna',
                 RoleResource::getUrl('create') => 'Buat Peran',
                 ArticleResource::getUrl('edit', ['record' => $article]) => 'Ubah Artikel Uji',
@@ -816,6 +842,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 NewsResource::getUrl('edit', ['record' => $news]) => 'Ubah Berita Uji',
                 OnlineLibraryResource::getUrl('edit', ['record' => $library]) => 'Ubah Dokumen Uji',
                 PromotionResource::getUrl('edit', ['record' => $promotion]) => 'Ubah Promo Uji',
+                SiteThemeResource::getUrl('edit', ['record' => $siteTheme]) => 'Ubah Tema Natal Uji',
                 UserResource::getUrl('edit', ['record' => $this->marketing]) => 'Ubah '.$this->marketing->name,
                 RoleResource::getUrl('edit', ['record' => $role]) => 'Ubah marketing',
                 RoleResource::getUrl('view', ['record' => $role]) => 'Lihat marketing',
@@ -832,6 +859,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 NewsResource::getUrl('index') => 'News',
                 OnlineLibraryResource::getUrl('index') => 'Online Library',
                 PromotionResource::getUrl('index') => 'Promotions',
+                SiteThemeResource::getUrl('index') => 'Site Themes',
                 QuestionnaireResource::getUrl('index') => 'Satisfaction Questionnaires',
                 UserResource::getUrl('index') => 'Users',
                 RoleResource::getUrl('index') => 'Roles',
@@ -842,6 +870,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 NewsResource::getUrl('create') => 'Create News',
                 OnlineLibraryResource::getUrl('create') => 'Create Online Library',
                 PromotionResource::getUrl('create') => 'Create Promotion',
+                SiteThemeResource::getUrl('create') => 'Create Site Theme',
                 UserResource::getUrl('create') => 'Create User',
                 RoleResource::getUrl('create') => 'Create Role',
                 // Record title remains anchored to Indonesian primary title even in EN panel mode.
@@ -854,6 +883,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 NewsResource::getUrl('edit', ['record' => $news]) => 'Edit Berita Uji',
                 OnlineLibraryResource::getUrl('edit', ['record' => $library]) => 'Edit Dokumen Uji',
                 PromotionResource::getUrl('edit', ['record' => $promotion]) => 'Edit Promo Uji',
+                SiteThemeResource::getUrl('edit', ['record' => $siteTheme]) => 'Edit Tema Natal Uji',
                 UserResource::getUrl('edit', ['record' => $this->marketing]) => 'Edit '.$this->marketing->name,
                 RoleResource::getUrl('edit', ['record' => $role]) => 'Edit marketing',
                 RoleResource::getUrl('view', ['record' => $role]) => 'View marketing',
@@ -934,6 +964,7 @@ class CmsNavigationLocalizationTest extends TestCase
                     'Promosi',
                     'Prospek Pasien',
                     'Respons Formulir Kustom',
+                    'Tema Website',
                 ],
                 'custom_tab' => 'Izin Khusus',
                 'custom_labels' => [
@@ -961,6 +992,7 @@ class CmsNavigationLocalizationTest extends TestCase
                     'Patient Inquiry',
                     'Promotion',
                     'Satisfaction Questionnaire',
+                    'Site Theme',
                 ],
                 'custom_tab' => 'Custom Permissions',
                 'custom_labels' => [
@@ -1099,6 +1131,7 @@ class CmsNavigationLocalizationTest extends TestCase
             '/admin/news',
             '/admin/online-libraries',
             '/admin/promotions',
+            '/admin/site-themes',
             '/admin/questionnaires',
         ] as $url) {
             $this->get($url)->assertOk();
@@ -1118,6 +1151,7 @@ class CmsNavigationLocalizationTest extends TestCase
             '/admin/news',
             '/admin/online-libraries',
             '/admin/promotions',
+            '/admin/site-themes',
             '/admin/questionnaires',
         ] as $url) {
             $this->get($url)->assertOk();

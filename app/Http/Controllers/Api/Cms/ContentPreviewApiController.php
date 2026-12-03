@@ -32,7 +32,7 @@ class ContentPreviewApiController extends Controller
         tags: ['Preview'],
         description: 'Returns a non-cached content payload for draft, scheduled, or published content across supported modules when both CMS HMAC headers and the 15-minute draft preview token are valid.'
     )]
-    #[OA\Parameter(name: 'module', description: 'Content module', in: 'path', required: true, schema: new OA\Schema(type: 'string', enum: ['news', 'articles', 'promotions', 'facility_services', 'room_facilities']))]
+    #[OA\Parameter(name: 'module', description: 'Content module', in: 'path', required: true, schema: new OA\Schema(type: 'string', enum: ['news', 'articles', 'promotions', 'facility_services', 'room_facilities', 'site_themes']))]
     #[OA\Parameter(name: 'id', description: 'Record ID', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
     #[OA\Parameter(name: 'token', description: 'Stateless HMAC-SHA256 preview token', in: 'query', required: true, schema: new OA\Schema(type: 'string'))]
     #[OA\Parameter(name: 'lang', description: 'Optional locale override (id or en)', in: 'query', required: false, schema: new OA\Schema(type: 'string', enum: ['id', 'en']))]

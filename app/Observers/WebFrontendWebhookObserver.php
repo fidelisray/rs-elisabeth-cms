@@ -11,6 +11,7 @@ use App\Models\FacilityService;
 use App\Models\News;
 use App\Models\Promotion;
 use App\Models\RoomFacility;
+use App\Models\SiteTheme;
 use Illuminate\Database\Eloquent\Model;
 
 class WebFrontendWebhookObserver
@@ -32,6 +33,7 @@ class WebFrontendWebhookObserver
             $model instanceof RoomFacility => 'room_facilities',
             $model instanceof BannerPromotion => 'banner_promotions',
             $model instanceof DynamicForm => 'dynamic_forms',
+            $model instanceof SiteTheme => 'site_themes',
             default => null,
         };
     }
