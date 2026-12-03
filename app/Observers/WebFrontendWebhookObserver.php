@@ -16,6 +16,23 @@ use Illuminate\Database\Eloquent\Model;
 
 class WebFrontendWebhookObserver
 {
+    private static int $suppressedDepth = 0;
+
+    /**
+     * Tahan sementara dispatch webhook per-baris untuk operasi sinkronisasi massal
+     * tanpa mematikan event Eloquent lain (TracksAuditUsers / AuditLog).
+     */
+    public static function withoutDispatching(callable $callback): mixed
+    {
+        self::$suppressedDepth++;
+
+        try {
+            return $callback();
+        } finally {
+            self::$suppressedDepth = max(0, self::$suppressedDepth - 1);
+        }
+    }
+
     /**
      * Tentukan nama modul Web Frontend berdasarkan model terkait.
      */
@@ -43,6 +60,10 @@ class WebFrontendWebhookObserver
      */
     public function saved(Model $model): void
     {
+        if (self::$suppressedDepth > 0) {
+            return;
+        }
+
         $module = $this->getModule($model);
         if ($module) {
             $event = $model->wasRecentlyCreated ? 'content.created' : 'content.updated';
@@ -56,6 +77,10 @@ class WebFrontendWebhookObserver
      */
     public function deleted(Model $model): void
     {
+        if (self::$suppressedDepth > 0) {
+            return;
+        }
+
         $module = $this->getModule($model);
         if ($module) {
             $slug = $model->slug ?? null;

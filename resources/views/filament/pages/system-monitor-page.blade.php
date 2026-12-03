@@ -4,6 +4,8 @@
         $doctorSyncStatus = $doctorSyncLast['status'] ?? null;
         $failedTotal = (int) ($failedJobs['total'] ?? 0);
         $failedRows = $failedJobs['recent'] ?? [];
+        $pendingTotal = (int) ($pendingJobs['total'] ?? 0);
+        $pendingStalled = (bool) ($pendingJobs['is_stalled'] ?? false);
         $activeDoctors = (int) ($flags['active_doctors_count'] ?? 0);
         $completeDoctors = (int) ($flags['complete_doctors_count'] ?? 0);
         $doctorCompletionPct = $activeDoctors > 0 ? (int) round(($completeDoctors / $activeDoctors) * 100) : 0;
@@ -345,8 +347,16 @@
                         <h2 id="rse-sm-runtime-heading" class="rse-sm-card-title">{{ __('Runtime & Penyimpanan') }}</h2>
                         <p class="rse-sm-card-sub">{{ __('Konfigurasi operasional aktif non-sensitif') }}</p>
                     </div>
-                    <span class="rse-sm-badge rse-sm-badge--{{ $failedTotal > 0 ? 'danger' : 'success' }}">
-                        {{ $failedTotal > 0 ? __(':count Antrean Gagal', ['count' => $failedTotal]) : __('Antrean Sehat') }}
+                    <span class="rse-sm-badge rse-sm-badge--{{ $failedTotal > 0 ? 'danger' : ($pendingStalled ? 'warning' : ($pendingTotal > 0 ? 'neutral' : 'success')) }}">
+                        @if ($failedTotal > 0)
+                            {{ __(':count Antrean Gagal', ['count' => $failedTotal]) }}
+                        @elseif ($pendingStalled)
+                            {{ __(':count Antrean Tertahan', ['count' => $pendingTotal]) }}
+                        @elseif ($pendingTotal > 0)
+                            {{ __(':count Antrean Menunggu', ['count' => $pendingTotal]) }}
+                        @else
+                            {{ __('Antrean Sehat') }}
+                        @endif
                     </span>
                 </div>
 
@@ -368,6 +378,10 @@
                         <dd>{{ $flags['cache_store'] }} / {{ $flags['queue_connection'] }}</dd>
                     </div>
                     <div class="rse-sm-row">
+                        <dt>{{ __('Antrean Menunggu (jobs)') }}</dt>
+                        <dd>{{ __(':total job (:webhook webhook)', ['total' => $pendingTotal, 'webhook' => (int) ($pendingJobs['webhook_count'] ?? 0)]) }}</dd>
+                    </div>
+                    <div class="rse-sm-row">
                         <dt>{{ __('Zona Waktu Aplikasi') }}</dt>
                         <dd>{{ $flags['app_timezone'] }}</dd>
                     </div>
@@ -376,6 +390,12 @@
                 <div class="rse-sm-note">
                     {{ __('Pembersihan unggahan sementara formulir berjalan otomatis setiap 02:30 WIB.') }}
                 </div>
+                @if ($pendingStalled)
+                    <div class="rse-sm-note" role="alert">
+                        <strong>{{ __('Antrean tertahan sejak :time.', ['time' => $pendingOldestAt ?? '-']) }}</strong>
+                        {{ __('Queue worker kemungkinan tidak berjalan. Jalankan atau periksa proses worker (php artisan queue:work).') }}
+                    </div>
+                @endif
             </section>
         </div>
 
@@ -395,7 +415,11 @@
 
             @if ($failedRows === [])
                 <div class="rse-sm-empty">
-                    {{ __('Tidak ada antrean gagal saat ini. Seluruh background job berjalan normal.') }}
+                    @if ($pendingStalled)
+                        {{ __('Tidak ada antrean gagal, tetapi :count antrean tertahan belum diproses oleh queue worker.', ['count' => $pendingTotal]) }}
+                    @else
+                        {{ __('Tidak ada antrean gagal saat ini. Seluruh background job berjalan normal.') }}
+                    @endif
                 </div>
             @else
                 <div class="rse-sm-table-wrap">

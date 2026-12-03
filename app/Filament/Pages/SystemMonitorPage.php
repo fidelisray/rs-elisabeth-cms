@@ -143,12 +143,15 @@ class SystemMonitorPage extends Page
         $webhookLast = $telemetry->getLastWebhookSnapshot();
         $doctorSyncLast = $telemetry->getLastDoctorSyncSnapshot();
         $failedJobs = $telemetry->getFailedJobsSummary(10);
+        $pendingJobs = $telemetry->getPendingJobsSummary();
 
         return [
             'flags' => $flags,
             'webhookLast' => $webhookLast,
             'doctorSyncLast' => $doctorSyncLast,
             'failedJobs' => $failedJobs,
+            'pendingJobs' => $pendingJobs,
+            'pendingOldestAt' => $this->formatRecordedAt($pendingJobs['oldest_at']),
             'canTriggerCacheInvalidation' => static::canTriggerCacheInvalidation(),
             'webhookLastAt' => $this->formatRecordedAt($webhookLast['recorded_at'] ?? null),
             'doctorSyncLastAt' => $this->formatRecordedAt($doctorSyncLast['recorded_at'] ?? null),

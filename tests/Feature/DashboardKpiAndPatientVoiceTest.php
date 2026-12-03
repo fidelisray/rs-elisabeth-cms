@@ -145,6 +145,26 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
         $this->assertTrue($editorial['recent_items'][0]['is_draft']);
     }
 
+    public function test_dashboard_system_health_warns_when_pending_jobs_are_stalled(): void
+    {
+        $stalledAt = time() - 600;
+        DB::table('jobs')->insert([
+            'queue' => 'default',
+            'payload' => json_encode(['displayName' => 'App\\Jobs\\SendCacheInvalidationWebhookJob']),
+            'attempts' => 0,
+            'reserved_at' => null,
+            'available_at' => $stalledAt,
+            'created_at' => $stalledAt,
+        ]);
+
+        $this->actingAs($this->superAdmin);
+        $cards = collect(app(DashboardKpiService::class)->buildForUser($this->superAdmin))->keyBy('key');
+
+        $this->assertSame('1 Tertahan', $cards['system_health']['value']);
+        $this->assertSame('warning', $cards['system_health']['tone']);
+        $this->assertSame('Worker Tidak Aktif', $cards['system_health']['badge']);
+    }
+
     public function test_dashboard_strictly_hides_system_health_and_unpermitted_patient_voice_from_non_it_roles(): void
     {
         // Marketing tanpa View:SystemMonitor tidak boleh melihat kartu SIMRS & Antrean Sistem.

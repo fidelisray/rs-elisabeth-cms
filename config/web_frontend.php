@@ -24,6 +24,13 @@ return [
 
     'timeout' => (int) env('WEB_FRONTEND_WEBHOOK_TIMEOUT', 5),
 
+    // Saat QUEUE_CONNECTION=sync (lingkungan lokal), kegagalan HTTP webhook tidak
+    // menjatuhkan request simpan konten di Filament (tetap dicatat di log & telemetri).
+    'fail_silently_on_sync' => filter_var(env('WEB_FRONTEND_WEBHOOK_FAIL_SILENTLY_ON_SYNC', true), FILTER_VALIDATE_BOOLEAN),
+
+    // Ambang usia antrean tertahan (detik) sebelum monitor menandai worker berpotensi tidak aktif.
+    'pending_jobs_stale_seconds' => max(30, (int) env('QUEUE_PENDING_STALE_SECONDS', 120)),
+
     // Kredensial penandatanganan token pratinjau draf (stateless HMAC-SHA256, fallback ke webhook secret).
     'preview_secret' => env('WEB_FRONTEND_PREVIEW_SECRET') ?: env('WEB_FRONTEND_WEBHOOK_SECRET'),
 

@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Doctor;
+use App\Observers\WebFrontendWebhookObserver;
+use App\Support\ApiCacheInvalidator;
 use App\Support\DoctorSpecialtyScope;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -95,46 +97,52 @@ class DoctorSyncService
         $updatedCount = 0;
         $unchangedCount = 0;
 
-        DB::transaction(function () use ($uniqueDoctors, &$createdCount, &$updatedCount, &$unchangedCount) {
-            foreach ($uniqueDoctors as $paramedicCode => $data) {
-                $doctor = Doctor::withTrashed()->where('paramedic_code', $paramedicCode)->first();
+        WebFrontendWebhookObserver::withoutDispatching(function () use ($uniqueDoctors, &$createdCount, &$updatedCount, &$unchangedCount): void {
+            DB::transaction(function () use ($uniqueDoctors, &$createdCount, &$updatedCount, &$unchangedCount) {
+                foreach ($uniqueDoctors as $paramedicCode => $data) {
+                    $doctor = Doctor::withTrashed()->where('paramedic_code', $paramedicCode)->first();
 
-                if ($doctor) {
-                    // Hanya perbarui data master resmi dari SIMRS (TIDAK menyentuh bio, location, experience, education)
-                    $doctor->name = $data['name'];
-                    $doctor->specialty_code = $data['specialty_code'];
-                    $doctor->specialty_name = $data['specialty_name'];
-                    if (! empty($data['service_unit_name'])) {
-                        $doctor->service_unit_name = $data['service_unit_name'];
-                    }
-
-                    if ($doctor->trashed()) {
-                        $doctor->restore();
-                        if ($doctor->isDirty()) {
-                            $doctor->save();
+                    if ($doctor) {
+                        // Hanya perbarui data master resmi dari SIMRS (TIDAK menyentuh bio, location, experience, education)
+                        $doctor->name = $data['name'];
+                        $doctor->specialty_code = $data['specialty_code'];
+                        $doctor->specialty_name = $data['specialty_name'];
+                        if (! empty($data['service_unit_name'])) {
+                            $doctor->service_unit_name = $data['service_unit_name'];
                         }
-                        $updatedCount++;
-                    } elseif ($doctor->isDirty()) {
-                        $doctor->save();
-                        $updatedCount++;
-                    } else {
-                        $unchangedCount++;
-                    }
-                } else {
-                    // Hanya data resmi SIMRS; konten marketing dibiarkan NULL sampai diverifikasi.
-                    $newDoctor = new Doctor;
-                    $newDoctor->paramedic_code = $paramedicCode;
-                    $newDoctor->name = $data['name'];
-                    $newDoctor->specialty_code = $data['specialty_code'];
-                    $newDoctor->specialty_name = $data['specialty_name'];
-                    $newDoctor->service_unit_name = $data['service_unit_name'];
-                    $newDoctor->is_active = true;
 
-                    $newDoctor->save();
-                    $createdCount++;
+                        if ($doctor->trashed()) {
+                            $doctor->restore();
+                            if ($doctor->isDirty()) {
+                                $doctor->save();
+                            }
+                            $updatedCount++;
+                        } elseif ($doctor->isDirty()) {
+                            $doctor->save();
+                            $updatedCount++;
+                        } else {
+                            $unchangedCount++;
+                        }
+                    } else {
+                        // Hanya data resmi SIMRS; konten marketing dibiarkan NULL sampai diverifikasi.
+                        $newDoctor = new Doctor;
+                        $newDoctor->paramedic_code = $paramedicCode;
+                        $newDoctor->name = $data['name'];
+                        $newDoctor->specialty_code = $data['specialty_code'];
+                        $newDoctor->specialty_name = $data['specialty_name'];
+                        $newDoctor->service_unit_name = $data['service_unit_name'];
+                        $newDoctor->is_active = true;
+
+                        $newDoctor->save();
+                        $createdCount++;
+                    }
                 }
-            }
+            });
         });
+
+        if ($createdCount > 0 || $updatedCount > 0) {
+            ApiCacheInvalidator::forModule('doctors');
+        }
 
         $result = [
             'created' => $createdCount,

@@ -34,6 +34,7 @@ class SetupMinioStorageCommand extends Command
         'online-libraries',
         'promotions',
         'room_facilities',
+        'site-themes',
     ];
 
     /**

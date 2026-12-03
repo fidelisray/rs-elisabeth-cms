@@ -253,6 +253,49 @@ class SystemMonitorAndAuditLogsTest extends TestCase
         $this->assertSame($countBeforeRateLimit, AuditLog::where('action', 'cache.invalidated_manually')->count());
     }
 
+    public function test_system_monitor_flags_stalled_pending_jobs_instead_of_reporting_a_healthy_queue(): void
+    {
+        $this->actingAs($this->superAdmin);
+        Config::set('queue.default', 'database');
+
+        $this->get('/admin/system-monitor')->assertOk()->assertSee('Antrean Sehat');
+
+        $freshAt = time();
+        $jobId = DB::table('jobs')->insertGetId([
+            'queue' => 'default',
+            'payload' => json_encode(['displayName' => 'App\\Jobs\\SendCacheInvalidationWebhookJob', 'data' => ['command' => 'RAW-PAYLOAD-NEVER-SHOW']]),
+            'attempts' => 0,
+            'reserved_at' => null,
+            'available_at' => $freshAt,
+            'created_at' => $freshAt,
+        ]);
+
+        $freshSummary = app(IntegrationTelemetryService::class)->getPendingJobsSummary();
+        $this->assertFalse($freshSummary['is_stalled']);
+
+        $this->get('/admin/system-monitor')
+            ->assertOk()
+            ->assertSee('1 Antrean Menunggu')
+            ->assertDontSee('RAW-PAYLOAD-NEVER-SHOW');
+
+        $stalledAt = time() - 600;
+        DB::table('jobs')->where('id', $jobId)->update([
+            'available_at' => $stalledAt,
+            'created_at' => $stalledAt,
+        ]);
+
+        $summary = app(IntegrationTelemetryService::class)->getPendingJobsSummary();
+        $this->assertSame(1, $summary['total']);
+        $this->assertSame(1, $summary['webhook_count']);
+        $this->assertTrue($summary['is_stalled']);
+
+        $this->get('/admin/system-monitor')
+            ->assertOk()
+            ->assertSee('1 Antrean Tertahan')
+            ->assertDontSee('Antrean Sehat')
+            ->assertDontSee('RAW-PAYLOAD-NEVER-SHOW');
+    }
+
     public function test_system_monitor_displays_telemetry_and_sanitized_failed_jobs_without_leaking_secrets_or_pii(): void
     {
         Config::set('web_frontend.webhook_url', 'https://web.example.test/api/webhook');

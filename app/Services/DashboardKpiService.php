@@ -607,12 +607,17 @@ class DashboardKpiService
         $rsApiEnabled = (bool) config('rsapi.enabled', true);
         $webhookLast = $this->telemetryService->getLastWebhookSnapshot();
         $webhookFailed = ($webhookLast['status'] ?? null) === 'failed';
+        $pendingJobs = $this->telemetryService->getPendingJobsSummary();
         $activeDoctorsCount = $this->activeDoctorsCountCache ??= Doctor::query()->where('is_active', true)->count();
 
         if ($failedJobsCount > 0 || $webhookFailed) {
             $value = __(':count Gagal', ['count' => max($failedJobsCount, $webhookFailed ? 1 : 0)]);
             $badge = __('Perlu Perhatian');
             $tone = 'danger';
+        } elseif ($pendingJobs['is_stalled']) {
+            $value = __(':count Tertahan', ['count' => $pendingJobs['total']]);
+            $badge = __('Worker Tidak Aktif');
+            $tone = 'warning';
         } else {
             $value = $rsApiEnabled ? __('SIMRS Aktif') : __('SIMRS Offline');
             $badge = null;

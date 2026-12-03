@@ -149,6 +149,54 @@ class IntegrationTelemetryService
     }
 
     /**
+     * Ringkasan read-only antrean tertahan di tabel jobs (tanpa payload mentah).
+     *
+     * @return array{total: int, webhook_count: int, oldest_age_seconds: int, oldest_at: ?string, is_stalled: bool}
+     */
+    public function getPendingJobsSummary(): array
+    {
+        $empty = ['total' => 0, 'webhook_count' => 0, 'oldest_age_seconds' => 0, 'oldest_at' => null, 'is_stalled' => false];
+
+        try {
+            if (! Schema::hasTable('jobs')) {
+                return $empty;
+            }
+
+            $total = (int) DB::table('jobs')->count();
+            if ($total === 0) {
+                return $empty;
+            }
+
+            $webhookCount = (int) DB::table('jobs')
+                ->where('payload', 'like', '%SendCacheInvalidationWebhookJob%')
+                ->count();
+
+            $oldestAvailableAt = (int) DB::table('jobs')
+                ->whereNull('reserved_at')
+                ->where('available_at', '<=', time())
+                ->min('available_at');
+
+            $oldestTimestamp = $oldestAvailableAt > 0
+                ? $oldestAvailableAt
+                : (int) DB::table('jobs')->min('created_at');
+
+            $age = $oldestAvailableAt > 0 ? max(0, time() - $oldestAvailableAt) : 0;
+            $threshold = (int) config('web_frontend.pending_jobs_stale_seconds', 120);
+            $isSyncQueue = (string) config('queue.default', 'database') === 'sync';
+
+            return [
+                'total' => $total,
+                'webhook_count' => $webhookCount,
+                'oldest_age_seconds' => $age,
+                'oldest_at' => $oldestTimestamp > 0 ? date('c', $oldestTimestamp) : null,
+                'is_stalled' => ($oldestAvailableAt > 0 && $age >= $threshold) || $isSyncQueue,
+            ];
+        } catch (\Throwable) {
+            return $empty;
+        }
+    }
+
+    /**
      * Ringkasan read-only aman dari tabel failed_jobs (maks N terbaru).
      * Payload mentah TIDAK pernah dikembalikan untuk mencegah kebocoran PII/secret.
      *

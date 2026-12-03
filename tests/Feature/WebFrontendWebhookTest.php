@@ -5,10 +5,14 @@ namespace Tests\Feature;
 use App\Jobs\SendCacheInvalidationWebhookJob;
 use App\Models\Article;
 use App\Models\BannerPromotion;
+use App\Models\Doctor;
 use App\Models\FacilityService;
 use App\Models\News;
 use App\Models\Promotion;
 use App\Models\RoomFacility;
+use App\Services\DoctorApiService;
+use App\Services\DoctorSyncService;
+use App\Services\WebFrontendWebhookService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Config;
@@ -250,6 +254,70 @@ class WebFrontendWebhookTest extends TestCase
                 && $body['event'] === 'content.deleted'
                 && $body['slug'] === 'banner-hari-kesehatan';
         });
+    }
+
+    public function test_sync_connection_does_not_break_model_save_when_webhook_endpoint_fails(): void
+    {
+        Http::fake(['*' => Http::response(['error' => 'down'], 500)]);
+
+        $news = News::create([
+            'title' => ['id' => 'Berita Saat Web Mati', 'en' => 'News While Web Down'],
+            'slug' => ['id' => 'berita-saat-web-mati', 'en' => 'news-while-web-down'],
+            'content' => ['id' => 'Konten', 'en' => 'Content'],
+        ]);
+
+        $this->assertDatabaseHas('news', ['id' => $news->id]);
+        Http::assertSentCount(1);
+    }
+
+    public function test_queued_job_rethrows_webhook_failure_so_retry_still_works(): void
+    {
+        Http::fake(['*' => Http::response(['error' => 'down'], 500)]);
+        config(['web_frontend.fail_silently_on_sync' => false]);
+
+        $this->expectException(\RuntimeException::class);
+
+        (new SendCacheInvalidationWebhookJob('news'))->handle(app(WebFrontendWebhookService::class));
+    }
+
+    public function test_older_duplicate_jobs_are_skipped_but_newer_changes_still_send(): void
+    {
+        Http::fake(['*' => Http::response(['success' => true], 200)]);
+        $service = app(WebFrontendWebhookService::class);
+        $beforeFirstSend = microtime(true) - 1;
+
+        (new SendCacheInvalidationWebhookJob('doctors', 'content.updated', null, $beforeFirstSend))->handle($service);
+        (new SendCacheInvalidationWebhookJob('doctors', 'content.updated', null, $beforeFirstSend))->handle($service);
+        (new SendCacheInvalidationWebhookJob('doctors', 'content.updated', null, $beforeFirstSend))->handle($service);
+
+        Http::assertSentCount(1);
+
+        (new SendCacheInvalidationWebhookJob('doctors', 'content.updated', null, microtime(true) + 1))->handle($service);
+
+        Http::assertSentCount(2);
+    }
+
+    public function test_doctor_sync_sends_a_single_webhook_while_keeping_audit_fields(): void
+    {
+        Http::fake(['*' => Http::response(['success' => true], 200)]);
+        config(['rsapi.enabled' => true]);
+
+        $api = $this->createMock(DoctorApiService::class);
+        $api->method('getDaftarSpesialisasi')->willReturn([(object) ['Code' => 'SP-1', 'Name' => 'Bedah']]);
+        $api->method('getDokterBySpesialisasi')->willReturn([
+            'Success' => true,
+            'ScheduleRoutine' => array_map(
+                static fn (int $i): object => (object) ['ParamedicCode' => "BULK-{$i}", 'ParamedicName' => "Dokter {$i}"],
+                range(1, 12)
+            ),
+        ]);
+
+        $result = (new DoctorSyncService($api))->syncFromMedInfras();
+
+        $this->assertSame(12, $result['created']);
+        $this->assertSame('system', Doctor::where('paramedic_code', 'BULK-1')->firstOrFail()->created_by);
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request): bool => json_decode($request->body(), true)['module'] === 'doctors');
     }
 
     public function test_artisan_command_cache_invalidate(): void
