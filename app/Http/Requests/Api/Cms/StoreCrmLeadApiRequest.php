@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Requests\Api\Cms;
 
 use App\Enums\CrmLeadSourceType;
+use App\Support\PublicFormInputGuard;
+use Closure;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -20,9 +22,38 @@ class StoreCrmLeadApiRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $rawFullName = $this->input('full_name');
+        $rawPhone = $this->input('phone_number');
+        $rawEmail = $this->input('email');
+        $rawMessage = $this->input('message');
+        $rawSourceType = $this->input('source_type', CrmLeadSourceType::General->value);
+        $rawUtmSource = $this->input('utm_source');
+        $rawUtmCampaign = $this->input('utm_campaign');
+
+        $sourceType = is_string($rawSourceType)
+            ? trim(PublicFormInputGuard::stripControlChars($rawSourceType))
+            : $rawSourceType;
+
         $this->merge([
-            'phone_number' => preg_replace('/[^0-9+]/', '', (string) $this->input('phone_number', '')),
-            'source_type' => trim((string) $this->input('source_type', CrmLeadSourceType::General->value)) ?: CrmLeadSourceType::General->value,
+            'full_name' => $this->isScalarText($rawFullName)
+                ? PublicFormInputGuard::normalizePersonName((string) $rawFullName)
+                : $rawFullName,
+            'phone_number' => $this->isScalarText($rawPhone)
+                ? PublicFormInputGuard::normalizeIndonesianPhone((string) $rawPhone)
+                : $rawPhone,
+            'email' => $rawEmail === null
+                ? null
+                : ($this->isScalarText($rawEmail) ? PublicFormInputGuard::normalizeEmail((string) $rawEmail) : $rawEmail),
+            'message' => $this->isScalarText($rawMessage)
+                ? PublicFormInputGuard::normalizeMessage((string) $rawMessage)
+                : $rawMessage,
+            'source_type' => ($sourceType === '' || $sourceType === null) ? CrmLeadSourceType::General->value : $sourceType,
+            'utm_source' => $rawUtmSource === null
+                ? null
+                : ($this->isScalarText($rawUtmSource) ? PublicFormInputGuard::normalizeUtm((string) $rawUtmSource) : $rawUtmSource),
+            'utm_campaign' => $rawUtmCampaign === null
+                ? null
+                : ($this->isScalarText($rawUtmCampaign) ? PublicFormInputGuard::normalizeUtm((string) $rawUtmCampaign) : $rawUtmCampaign),
         ]);
     }
 
@@ -33,14 +64,69 @@ class StoreCrmLeadApiRequest extends FormRequest
     {
         return [
             'hp_website' => ['nullable', 'max:0'],
-            'full_name' => ['required', 'string', 'min:2', 'max:150'],
-            'phone_number' => ['required', 'string', 'min:10', 'max:15', 'regex:/^\+?[0-9]{10,15}$/'],
-            'email' => ['nullable', 'email', 'max:150'],
-            'message' => ['required', 'string', 'min:5', 'max:2000'],
+            'full_name' => [
+                'required',
+                'string',
+                'min:2',
+                'max:150',
+                static function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! is_string($value) || ! PublicFormInputGuard::isValidPersonName($value) || PublicFormInputGuard::containsSqlInjectionSignature($value)) {
+                        $fail("Nama lengkap hanya boleh berisi huruf, spasi, dan tanda baca nama umum (., '-).");
+                    }
+                },
+            ],
+            'phone_number' => [
+                'required',
+                'string',
+                static function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! is_string($value) || ! PublicFormInputGuard::isValidIndonesianPhone($value)) {
+                        $fail('Format nomor telepon / WhatsApp Indonesia tidak valid. Gunakan awalan 08 atau +628 (10-13 digit angka).');
+                    }
+                },
+            ],
+            'email' => [
+                'nullable',
+                'string',
+                'max:150',
+                static function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! is_string($value) || ! PublicFormInputGuard::isValidEmail($value)) {
+                        $fail('Format alamat email tidak valid. Gunakan format seperti nama@domain.com.');
+                    }
+                },
+            ],
+            'message' => [
+                'required',
+                'string',
+                'min:5',
+                'max:2000',
+                static function (string $attribute, mixed $value, Closure $fail): void {
+                    if (is_string($value) && PublicFormInputGuard::containsSqlInjectionSignature($value)) {
+                        $fail('Input mengandung pola karakter yang tidak diizinkan.');
+                    }
+                },
+            ],
             'source_type' => ['required', 'string', Rule::in(CrmLeadSourceType::values())],
             'source_id' => ['nullable', 'integer', 'min:1'],
-            'utm_source' => ['nullable', 'string', 'max:100'],
-            'utm_campaign' => ['nullable', 'string', 'max:150'],
+            'utm_source' => [
+                'nullable',
+                'string',
+                'max:100',
+                static function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! is_string($value) || ! PublicFormInputGuard::isValidUtm($value)) {
+                        $fail('Parameter sumber kampanye tidak valid.');
+                    }
+                },
+            ],
+            'utm_campaign' => [
+                'nullable',
+                'string',
+                'max:150',
+                static function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! is_string($value) || ! PublicFormInputGuard::isValidUtm($value)) {
+                        $fail('Parameter nama kampanye tidak valid.');
+                    }
+                },
+            ],
             'locale' => ['nullable', 'string', 'in:id,en'],
             'source_channel' => ['nullable', 'string', 'in:web_public,qr_barcode,whatsapp_cta'],
             'submitted_at' => ['nullable', 'date'],
@@ -55,5 +141,10 @@ class StoreCrmLeadApiRequest extends FormRequest
             'message' => 'Data tidak valid.',
             'errors' => $validator->errors(),
         ], JsonResponse::HTTP_UNPROCESSABLE_ENTITY));
+    }
+
+    private function isScalarText(mixed $value): bool
+    {
+        return is_string($value) || is_int($value) || is_float($value);
     }
 }

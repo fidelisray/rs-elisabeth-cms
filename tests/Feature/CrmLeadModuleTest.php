@@ -67,9 +67,9 @@ class CrmLeadModuleTest extends TestCase
         ]);
 
         $payload = [
-            'full_name' => 'LEAD_PII_NAME_XYZ',
+            'full_name' => 'LeadPiiNameXyz',
             'phone_number' => '0812-3456-7890',
-            'email' => 'lead.secret@example.test',
+            'email' => 'LEAD.SECRET@EXAMPLE.TEST',
             'message' => 'LEAD_PII_MESSAGE_SECRET mohon info biaya paket MCU.',
             'source_type' => CrmLeadSourceType::Promotion->value,
             'source_id' => $promo->id,
@@ -90,6 +90,7 @@ class CrmLeadModuleTest extends TestCase
         $this->assertNotNull($lead);
         $this->assertStringStartsWith('LD-', $lead->lead_code);
         $this->assertSame('081234567890', $lead->phone_number);
+        $this->assertSame('lead.secret@example.test', $lead->email);
         $this->assertSame('Promo MCU Jantung 2026', $lead->source_title_snapshot);
         $this->assertSame('https://wa.me/6281234567890', $lead->whatsappUrl());
 
@@ -99,7 +100,7 @@ class CrmLeadModuleTest extends TestCase
         $this->assertNull($audit->subject_email);
         $this->assertSame($lead->lead_code, $audit->metadata['lead_code'] ?? null);
         $auditRowJson = json_encode($audit->toArray(), JSON_THROW_ON_ERROR);
-        foreach (['LEAD_PII_NAME_XYZ', '081234567890', 'lead.secret@example.test', 'LEAD_PII_MESSAGE_SECRET'] as $pii) {
+        foreach (['LeadPiiNameXyz', '081234567890', 'lead.secret@example.test', 'LEAD_PII_MESSAGE_SECRET'] as $pii) {
             $this->assertStringNotContainsString($pii, $auditRowJson);
         }
 
@@ -113,6 +114,42 @@ class CrmLeadModuleTest extends TestCase
 
         // Tanpa HMAC -> 401
         $this->flushHeaders()->postJson('/api/v1/cms/leads', $payload)->assertStatus(401);
+    }
+
+    public function test_public_leads_api_normalizes_phone_and_email_and_rejects_sqli_payloads(): void
+    {
+        $validBody = json_encode([
+            'full_name' => '  dr.   Siti   Nur-Aini,   Sp.PD ',
+            'phone_number' => '+62 812-3456-7890',
+            'email' => '  Siti.NurAini@RS-ELISABETH.CO.ID  ',
+            'message' => "Saya ingin update jadwal kontrol dr. Syafi'i untuk paket rawat inap.",
+            'source_type' => CrmLeadSourceType::General->value,
+        ], JSON_THROW_ON_ERROR);
+
+        $this->signedRawPost('/api/v1/cms/leads', $validBody)->assertCreated();
+
+        $stored = CrmLead::query()->latest('id')->firstOrFail();
+        $this->assertSame('dr. Siti Nur-Aini, Sp.PD', $stored->full_name);
+        $this->assertSame('081234567890', $stored->phone_number);
+        $this->assertSame('siti.nuraini@rs-elisabeth.co.id', $stored->email);
+
+        $countBeforeAttack = CrmLead::query()->count();
+
+        $sqliBody = json_encode([
+            'full_name' => "Budi' OR '1'='1",
+            'phone_number' => "081234567890' OR 1=1",
+            'email' => 'attacker@localhost',
+            'message' => "'; DROP TABLE crm_leads; --",
+            'source_type' => CrmLeadSourceType::General->value,
+            'utm_source' => "' UNION SELECT * FROM users --",
+        ], JSON_THROW_ON_ERROR);
+
+        $this->signedRawPost('/api/v1/cms/leads', $sqliBody)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['full_name', 'phone_number', 'email', 'message', 'utm_source']);
+
+        // Tabel crm_leads harus tetap utuh dan tidak bertambah baris dari percobaan injeksi.
+        $this->assertSame($countBeforeAttack, CrmLead::query()->count());
     }
 
     private function signedRawPost(string $uri, string $rawBody): TestResponse

@@ -105,6 +105,59 @@ class FeedbackCaseManagementTest extends TestCase
         );
         $this->assertNull($feedback->resolved_at);
         $this->assertSame(FeedbackSlaStatus::OnTrack, $feedback->slaStatus());
+
+        // Normalisasi +628 ke 08xxxxxxxxxx dan penolakan payload SQLi langsung pada API CMS.
+        $normalizedPayload = json_encode([
+            'reporter_name' => "  dr.   Maria   Syafi'i ",
+            'relation_to_patient' => StoreFeedbackApiRequest::RELATIONS[0],
+            'patient_name' => "dr. Maria Syafi'i",
+            'phone_number' => '+62 812-3456-7890',
+            'categories' => [StoreFeedbackApiRequest::CATEGORIES[0]],
+            'complaint_detail' => 'Antrean farmasi cukup panjang pada pagi hari; mohon evaluasi.',
+            'expected_solution' => 'Mohon penambahan petugas loket pada jam sibuk.',
+        ], JSON_THROW_ON_ERROR);
+
+        $sigNorm = base64_encode(hash_hmac('sha256', $timestamp.'TESTING-APP'.$normalizedPayload, 'TESTING-SECRET-12345', true));
+        $normResponse = $this->call('POST', '/api/v1/cms/feedbacks', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_CONS_ID' => 'TESTING-APP',
+            'HTTP_X_TIMESTAMP' => $timestamp,
+            'HTTP_X_SIGNATURE' => $sigNorm,
+        ], $normalizedPayload);
+        $normResponse->assertCreated();
+        $savedFeedback = Feedback::where('ticket_number', (string) $normResponse->json('ticket_number'))->firstOrFail();
+        $this->assertSame('081234567890', $savedFeedback->phone_number);
+
+        $countBeforeAttack = Feedback::query()->count();
+        $attackPayload = json_encode([
+            'reporter_name' => 'Budi -- DROP TABLE',
+            'relation_to_patient' => StoreFeedbackApiRequest::RELATIONS[0],
+            'patient_name' => '=CMD|calc',
+            'phone_number' => "081234567890' OR '1'='1",
+            'categories' => [StoreFeedbackApiRequest::CATEGORIES[0]],
+            'complaint_detail' => "Keluhan'; DROP TABLE feedbacks; --",
+            'expected_solution' => "Solusi ' UNION SELECT null, version()",
+        ], JSON_THROW_ON_ERROR);
+
+        $sigAttack = base64_encode(hash_hmac('sha256', $timestamp.'TESTING-APP'.$attackPayload, 'TESTING-SECRET-12345', true));
+        $this->call('POST', '/api/v1/cms/feedbacks', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_CONS_ID' => 'TESTING-APP',
+            'HTTP_X_TIMESTAMP' => $timestamp,
+            'HTTP_X_SIGNATURE' => $sigAttack,
+        ], $attackPayload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors([
+                'reporter_name',
+                'patient_name',
+                'phone_number',
+                'complaint_detail',
+                'expected_solution',
+            ]);
+
+        $this->assertSame($countBeforeAttack, Feedback::query()->count());
     }
 
     public function test_followup_action_enforces_priority_sla_recalculation_manual_override_validation_and_append_only_timeline(): void
