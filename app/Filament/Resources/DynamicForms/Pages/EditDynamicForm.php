@@ -5,9 +5,12 @@ namespace App\Filament\Resources\DynamicForms\Pages;
 use App\Enums\DynamicFormStatus;
 use App\Filament\Resources\DynamicForms\Actions\DynamicFormShareAction;
 use App\Filament\Resources\DynamicForms\DynamicFormResource;
+use App\Filament\Resources\DynamicForms\Pages\Concerns\InteractsWithDynamicFormWizard;
 use App\Filament\Resources\DynamicForms\Schemas\DynamicFormWizardSchema;
+use App\Jobs\SendCacheInvalidationWebhookJob;
 use App\Livewire\DynamicFormLivePreview;
 use App\Models\DynamicForm;
+use App\Observers\WebFrontendWebhookObserver;
 use App\Services\DynamicForm\DynamicFormHtmlSanitizer;
 use App\Services\DynamicForm\DynamicFormLogicEvaluator;
 use App\Services\DynamicForm\DynamicFormVersionService;
@@ -28,6 +31,7 @@ use Livewire\Livewire;
 class EditDynamicForm extends EditRecord
 {
     use HasWizard;
+    use InteractsWithDynamicFormWizard;
 
     protected static string $resource = DynamicFormResource::class;
 
@@ -39,6 +43,16 @@ class EditDynamicForm extends EditRecord
     protected function hasSkippableSteps(): bool
     {
         return true;
+    }
+
+    protected function getSaveFormAction(): Action
+    {
+        return parent::getSaveFormAction()
+            ->livewireTarget('save')
+            ->extraAttributes([
+                'wire:loading.attr' => 'disabled',
+                'data-rse-df-submit' => '1',
+            ]);
     }
 
     public function getSubheading(): ?string
@@ -114,20 +128,29 @@ class EditDynamicForm extends EditRecord
                     $rawState = $this->form->getRawState();
                     $willPublishInSave = (bool) ($rawState['publish_now'] ?? false);
 
-                    $this->save(shouldRedirect: false, shouldSendSavedNotification: false);
-
                     try {
-                        $freshRecord = $this->getRecord()->fresh();
-                        if ($willPublishInSave && $freshRecord->latestDraftVersion() === null && $freshRecord->published_version_id) {
-                            $version = $freshRecord->publishedVersion;
-                        } else {
-                            $version = app(DynamicFormVersionService::class)->publishDraftVersion(
+                        $version = WebFrontendWebhookObserver::withoutDispatching(function () use ($willPublishInSave) {
+                            $this->save(shouldRedirect: false, shouldSendSavedNotification: false);
+
+                            $freshRecord = $this->getRecord()->fresh();
+                            if ($willPublishInSave && $freshRecord->latestDraftVersion() === null && $freshRecord->published_version_id) {
+                                return $freshRecord->publishedVersion;
+                            }
+
+                            return app(DynamicFormVersionService::class)->publishDraftVersion(
                                 $freshRecord,
                                 Auth::user()?->email,
                                 consolidateIntoEmptyPublished: true,
                             );
-                        }
+                        });
+
                         $this->getRecord()->refresh();
+                        SendCacheInvalidationWebhookJob::dispatchForApplication(
+                            'dynamic_forms',
+                            'content.updated',
+                            $this->getRecord()->slug
+                        );
+
                         Notification::make()
                             ->title(__('Versi v:version berhasil dipublikasikan', ['version' => $version->version_number]))
                             ->success()
@@ -157,6 +180,11 @@ class EditDynamicForm extends EditRecord
         $data['publish_now'] = $form->status === DynamicFormStatus::Published;
 
         return $data;
+    }
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        return $this->preserveDeferredWizardStepData($data);
     }
 
     protected function handleRecordUpdate(Model $record, array $data): Model
@@ -202,36 +230,46 @@ class EditDynamicForm extends EditRecord
             ]);
         }
 
-        return DB::transaction(function () use ($record, $data, $mergedSections, $publishNow, $versionService): DynamicForm {
-            $sanitizer = app(DynamicFormHtmlSanitizer::class);
+        $wasPublic = $record->status !== DynamicFormStatus::Draft || $record->published_version_id !== null;
 
-            $record->update([
-                'title' => $data['title'],
-                'slug' => $data['slug'],
-                'description' => $sanitizer->sanitize($data['description'] ?? null),
-                'mode' => $data['mode'],
-                'locale' => $data['locale'] ?? 'id',
-                'starts_at' => $data['starts_at'] ?? null,
-                'ends_at' => $data['ends_at'] ?? null,
-                'max_responses' => $data['max_responses'] ?? null,
-                'allow_multiple_submissions' => (bool) ($data['allow_multiple_submissions'] ?? true),
-                'is_public_listed' => (bool) ($data['is_public_listed'] ?? false),
-                'confirmation_message' => $data['confirmation_message'] ?? null,
-                'closed_message' => $data['closed_message'] ?? null,
-            ]);
+        $updated = DB::transaction(function () use ($record, $data, $mergedSections, $publishNow, $versionService): DynamicForm {
+            return WebFrontendWebhookObserver::withoutDispatching(function () use ($record, $data, $mergedSections, $publishNow, $versionService): DynamicForm {
+                $sanitizer = app(DynamicFormHtmlSanitizer::class);
 
-            $versionService->syncDraftStructure($record, $mergedSections, true, $publishNow);
+                $record->update([
+                    'title' => $data['title'],
+                    'slug' => $data['slug'],
+                    'description' => $sanitizer->sanitize($data['description'] ?? null),
+                    'mode' => $data['mode'],
+                    'locale' => $data['locale'] ?? 'id',
+                    'starts_at' => $data['starts_at'] ?? null,
+                    'ends_at' => $data['ends_at'] ?? null,
+                    'max_responses' => $data['max_responses'] ?? null,
+                    'allow_multiple_submissions' => (bool) ($data['allow_multiple_submissions'] ?? true),
+                    'is_public_listed' => (bool) ($data['is_public_listed'] ?? false),
+                    'confirmation_message' => $data['confirmation_message'] ?? null,
+                    'closed_message' => $data['closed_message'] ?? null,
+                ]);
 
-            if ($publishNow) {
-                $versionService->publishDraftVersion(
-                    $record,
-                    Auth::user()?->email,
-                    consolidateIntoEmptyPublished: true,
-                );
-            }
+                $versionService->syncDraftStructure($record, $mergedSections, true, $publishNow, alreadyNormalized: true);
 
-            return $record->fresh();
+                if ($publishNow) {
+                    $versionService->publishDraftVersion(
+                        $record,
+                        Auth::user()?->email,
+                        consolidateIntoEmptyPublished: true,
+                    );
+                }
+
+                return $record->fresh();
+            });
         });
+
+        if (! WebFrontendWebhookObserver::isSuppressed() && ($wasPublic || $publishNow || $updated->status !== DynamicFormStatus::Draft || $updated->published_version_id !== null)) {
+            SendCacheInvalidationWebhookJob::dispatchForApplication('dynamic_forms', 'content.updated', $updated->slug);
+        }
+
+        return $updated;
     }
 
     protected function getRedirectUrl(): ?string

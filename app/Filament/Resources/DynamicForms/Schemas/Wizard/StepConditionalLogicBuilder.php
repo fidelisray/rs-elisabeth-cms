@@ -32,17 +32,19 @@ final class StepConditionalLogicBuilder
         return Step::make(__('Percabangan Logika'))
             ->description(__('Atur tampilan bersyarat antar-pertanyaan dan lompatan antar-bagian secara deklaratif.'))
             ->extraAttributes(function (Step $component) use ($isEdit): array {
-                $attrs = ['wire:ignore.self' => true];
+                $stepKey = Js::from($component->getKey())->toHtml();
+                $targetKey = Js::from($component->resolveRelativeKey('step_conditional_logic_body'))->toHtml();
 
-                if ($isEdit) {
-                    $stepKey = Js::from($component->getKey())->toHtml();
-                    $targetKey = Js::from($component->resolveRelativeKey('step_conditional_logic_body'))->toHtml();
-                    $attrs['x-init'] = "\$watch('step', (next, prev) => { if (next === {$stepKey} && prev && next !== prev) { \$wire.partiallyRenderSchemaComponent({$targetKey}) } })";
-                }
+                $watchHandler = $isEdit
+                    ? "\$watch('step', function (next, prev) { if (next === {$stepKey} && prev && next !== prev) { \$wire.partiallyRenderSchemaComponent({$targetKey}) } })"
+                    : "\$watch('step', function (next, prev) { if (next === {$stepKey} && prev && next !== prev && ! \$el.querySelector('[data-rse-step3-loaded]')) { \$wire.partiallyRenderSchemaComponent({$targetKey}) } })";
 
-                return $attrs;
+                return [
+                    'wire:ignore.self' => true,
+                    'x-init' => $watchHandler,
+                ];
             })
-            ->afterValidation(function (Get $get): void {
+            ->afterValidation(function (Get $get, Component $component): void {
                 $sections = (array) ($get('sections') ?? []);
                 $logicConfig = (array) ($get('logic_config') ?? []);
                 $evaluator = app(DynamicFormLogicEvaluator::class);
@@ -80,24 +82,50 @@ final class StepConditionalLogicBuilder
                         'logic_config' => $errors,
                     ]);
                 }
+
+                $livewire = $component->getLivewire();
+                if (method_exists($livewire, 'activateWizardStep')) {
+                    $livewire->activateWizardStep(4);
+                }
             })
             ->schema([
-                Group::make([
-                    Placeholder::make('logic_guide')
-                        ->hiddenLabel()
-                        ->content(static function (Get $get, Component $component): HtmlString {
-                            $sections = WizardStateOptionsHelper::sectionsState($get, $component);
+                Group::make()
+                    ->key('step_conditional_logic_body', isInheritable: false)
+                    ->schema(static function (Component $component): array {
+                        $livewire = $component->getLivewire();
+                        $isActive = ! method_exists($livewire, 'isWizardStepActivated')
+                            || $livewire->isWizardStepActivated(3);
 
-                            return new HtmlString(view('filament.resources.dynamic-forms.components.logic-guide', [
-                                'sectionCount' => count($sections),
-                            ])->render());
-                        }),
+                        if (! $isActive) {
+                            return [
+                                Placeholder::make('step3_deferred_placeholder')
+                                    ->hiddenLabel()
+                                    ->content(static fn (): HtmlString => new HtmlString(
+                                        '<div class="rse-df-lazy-shell" data-rse-step3-deferred="1">'
+                                        .e(__('Aturan percabangan logika akan dimuat otomatis saat Anda membuka langkah ini.'))
+                                        .'</div>'
+                                    )),
+                            ];
+                        }
 
-                    self::visibilitySection(),
-                    self::choiceJumpsSection(),
-                    self::sectionJumpsSection(),
-                    self::logicFlowMapSection(),
-                ])->key('step_conditional_logic_body', isInheritable: false),
+                        return [
+                            Placeholder::make('logic_guide')
+                                ->hiddenLabel()
+                                ->extraAttributes(['data-rse-step3-loaded' => '1'])
+                                ->content(static function (Get $get, Component $component): HtmlString {
+                                    $sections = WizardStateOptionsHelper::sectionsState($get, $component);
+
+                                    return new HtmlString(view('filament.resources.dynamic-forms.components.logic-guide', [
+                                        'sectionCount' => count($sections),
+                                    ])->render());
+                                }),
+
+                            self::visibilitySection(),
+                            self::choiceJumpsSection(),
+                            self::sectionJumpsSection(),
+                            self::logicFlowMapSection(),
+                        ];
+                    }),
             ]);
     }
 

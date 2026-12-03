@@ -34,6 +34,7 @@ use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ViewField;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
@@ -596,6 +597,7 @@ class DynamicFormPanelTest extends TestCase
         ], false);
 
         $component = Livewire::test(EditDynamicForm::class, ['record' => $form->getRouteKey()])
+            ->call('activateWizardStep', 3)
             ->fillForm([
                 'title' => 'Form Logika UI',
                 'slug' => 'form-logika-ui',
@@ -1087,39 +1089,63 @@ class DynamicFormPanelTest extends TestCase
     {
         $this->actingAs($this->marketing);
 
-        // 1. Auto-deduplikasi sibling keys pada choices.*.label saat afterStateUpdated
+        // 1. Auto-deduplikasi sibling keys pada choices.*.label saat transisi Step 2 -> Step 3 (server safety net)
         $component = Livewire::test(CreateDynamicForm::class);
         $sections = $component->get('data.sections');
         $secKey = array_key_first($sections);
         $fldKey = array_key_first($sections[$secKey]['fields']);
 
-        $component->set("data.sections.{$secKey}.fields.{$fldKey}.type", 'radio');
+        $component
+            ->set('data.title', 'Form Deduplikasi Opsi')
+            ->set('data.slug', 'form-deduplikasi-opsi')
+            ->goToWizardStep(2)
+            ->set("data.sections.{$secKey}.title", 'Bagian Pilihan')
+            ->set("data.sections.{$secKey}.fields.{$fldKey}.label", 'Pilih Opsi')
+            ->set("data.sections.{$secKey}.fields.{$fldKey}.type", 'radio');
+
         $choices = $component->get("data.sections.{$secKey}.fields.{$fldKey}.options.choices");
         $choiceItemKeys = array_keys($choices);
 
         $component
             ->set("data.sections.{$secKey}.fields.{$fldKey}.options.choices.{$choiceItemKeys[0]}.label", 'Sama')
-            ->set("data.sections.{$secKey}.fields.{$fldKey}.options.choices.{$choiceItemKeys[1]}.label", 'Sama');
+            ->set("data.sections.{$secKey}.fields.{$fldKey}.options.choices.{$choiceItemKeys[1]}.label", 'Sama')
+            ->goToWizardStep(3)
+            ->assertHasNoFormErrors();
 
         $updatedChoices = $component->get("data.sections.{$secKey}.fields.{$fldKey}.options.choices");
         $this->assertSame('sama', $updatedChoices[$choiceItemKeys[0]]['key']);
         $this->assertSame('sama_2', $updatedChoices[$choiceItemKeys[1]]['key']);
 
-        // 2. Auto-deduplikasi sibling keys pada rows.*.label dan columns.*.label untuk matrix_grid
-        $component->set("data.sections.{$secKey}.fields.{$fldKey}.type", 'matrix_grid');
-        $rows = $component->get("data.sections.{$secKey}.fields.{$fldKey}.options.rows");
+        // 2. Auto-deduplikasi sibling keys pada rows.*.label dan columns.*.label untuk matrix_grid saat transisi Step 2 -> Step 3
+        $matrixComponent = Livewire::test(CreateDynamicForm::class);
+        $mSections = $matrixComponent->get('data.sections');
+        $mSecKey = array_key_first($mSections);
+        $mFldKey = array_key_first($mSections[$mSecKey]['fields']);
+
+        $matrixComponent
+            ->set('data.title', 'Form Deduplikasi Matriks')
+            ->set('data.slug', 'form-deduplikasi-matriks')
+            ->goToWizardStep(2)
+            ->set("data.sections.{$mSecKey}.title", 'Bagian Matriks')
+            ->set("data.sections.{$mSecKey}.fields.{$mFldKey}.label", 'Penilaian Matriks')
+            ->set("data.sections.{$mSecKey}.fields.{$mFldKey}.type", 'matrix_grid');
+
+        $rows = $matrixComponent->get("data.sections.{$mSecKey}.fields.{$mFldKey}.options.rows");
         $rowItemKeys = array_keys($rows);
-        $columns = $component->get("data.sections.{$secKey}.fields.{$fldKey}.options.columns");
+        $columns = $matrixComponent->get("data.sections.{$mSecKey}.fields.{$mFldKey}.options.columns");
         $columnItemKeys = array_keys($columns);
 
-        $component
-            ->set("data.sections.{$secKey}.fields.{$fldKey}.options.rows.{$rowItemKeys[0]}.label", 'Baris Sama')
-            ->set("data.sections.{$secKey}.fields.{$fldKey}.options.rows.{$rowItemKeys[1]}.label", 'Baris Sama')
-            ->set("data.sections.{$secKey}.fields.{$fldKey}.options.columns.{$columnItemKeys[0]}.label", 'Kolom Sama')
-            ->set("data.sections.{$secKey}.fields.{$fldKey}.options.columns.{$columnItemKeys[1]}.label", 'Kolom Sama');
+        $matrixComponent
+            ->set("data.sections.{$mSecKey}.fields.{$mFldKey}.options.rows.{$rowItemKeys[0]}.label", 'Baris Sama')
+            ->set("data.sections.{$mSecKey}.fields.{$mFldKey}.options.rows.{$rowItemKeys[1]}.label", 'Baris Sama')
+            ->set("data.sections.{$mSecKey}.fields.{$mFldKey}.options.columns.{$columnItemKeys[0]}.label", 'Kolom Sama')
+            ->set("data.sections.{$mSecKey}.fields.{$mFldKey}.options.columns.{$columnItemKeys[1]}.label", 'Kolom Sama')
+            ->set("data.sections.{$mSecKey}.fields.{$mFldKey}.options.columns.{$columnItemKeys[2]}.label", 'Kolom Ketiga')
+            ->goToWizardStep(3)
+            ->assertHasNoFormErrors();
 
-        $updatedRows = $component->get("data.sections.{$secKey}.fields.{$fldKey}.options.rows");
-        $updatedColumns = $component->get("data.sections.{$secKey}.fields.{$fldKey}.options.columns");
+        $updatedRows = $matrixComponent->get("data.sections.{$mSecKey}.fields.{$mFldKey}.options.rows");
+        $updatedColumns = $matrixComponent->get("data.sections.{$mSecKey}.fields.{$mFldKey}.options.columns");
         $this->assertSame('baris_sama', $updatedRows[$rowItemKeys[0]]['key']);
         $this->assertSame('baris_sama_2', $updatedRows[$rowItemKeys[1]]['key']);
         $this->assertSame('kolom_sama', $updatedColumns[$columnItemKeys[0]]['key']);
@@ -1160,6 +1186,9 @@ class DynamicFormPanelTest extends TestCase
         $jFldKey = array_key_first($jSections[$jSecKey]['fields']);
 
         $jumpFormComponent
+            ->set('data.title', 'Form Jump Unit')
+            ->set('data.slug', 'form-jump-unit')
+            ->goToWizardStep(2)
             ->set("data.sections.{$jSecKey}.title", 'Bagian Awal')
             ->set("data.sections.{$jSecKey}.fields.{$jFldKey}.type", 'radio')
             ->set("data.sections.{$jSecKey}.fields.{$jFldKey}.label", 'Pilih Unit');
@@ -1168,7 +1197,9 @@ class DynamicFormPanelTest extends TestCase
         $jChoiceKeys = array_keys($jChoices);
         $jumpFormComponent
             ->set("data.sections.{$jSecKey}.fields.{$jFldKey}.options.choices.{$jChoiceKeys[0]}.label", 'Sama')
-            ->set("data.sections.{$jSecKey}.fields.{$jFldKey}.options.choices.{$jChoiceKeys[1]}.label", 'Sama');
+            ->set("data.sections.{$jSecKey}.fields.{$jFldKey}.options.choices.{$jChoiceKeys[1]}.label", 'Sama')
+            ->goToWizardStep(3)
+            ->assertHasNoFormErrors();
 
         // Verifikasi opsi choice_jumps di Step 3 menampilkan kedua opsi yang terdeduplikasi secara terpisah
         $jumpFormComponent->set('data.logic_config.choice_jumps', [[
@@ -1710,6 +1741,7 @@ class DynamicFormPanelTest extends TestCase
 
         // 1. Cek dropdown dinamis untuk berbagai tipe sumber & penyaringan pertanyaan sebelum target
         $component = Livewire::test(EditDynamicForm::class, ['record' => $form->getRouteKey()])
+            ->call('activateWizardStep', 3)
             ->fillForm([
                 'title' => 'Form Step3 Dinamis',
                 'slug' => 'form-step3-dinamis',
@@ -1788,7 +1820,8 @@ class DynamicFormPanelTest extends TestCase
         // 2. Simpan lalu buka ulang EditDynamicForm untuk memastikan format multi-select & nilai terhidrasi utuh
         $component->call('save')->assertHasNoFormErrors();
 
-        $reopened = Livewire::test(EditDynamicForm::class, ['record' => $form->getRouteKey()]);
+        $reopened = Livewire::test(EditDynamicForm::class, ['record' => $form->getRouteKey()])
+            ->call('activateWizardStep', 3);
         $hydratedRules = collect($reopened->get('data.logic_config.visibility_rules'))->keyBy('target_field_key');
         $this->assertSame('menyimpan_tidak_patuh', collect($hydratedRules['skala_puas']['rules'])->first()['value']);
         $this->assertSame(['parkir', 'wifi'], collect($hydratedRules['upload_bukti']['rules'])->first()['value']);
@@ -2082,6 +2115,7 @@ class DynamicFormPanelTest extends TestCase
         //    harus menghasilkan wire:key berbeda dan hasDynamicOptions: true agar wire:ignore
         //    tidak membekukan opsi dropdown lama di browser.
         $switchTest = Livewire::test(EditDynamicForm::class, ['record' => $legacyForm->getRouteKey()])
+            ->call('activateWizardStep', 3)
             ->set('data.logic_config.visibility_rules', [
                 'r0' => [
                     'target_field_key' => 'target_akhir',
@@ -2329,8 +2363,9 @@ class DynamicFormPanelTest extends TestCase
             ->set('data.mode', DynamicFormMode::Feedback->value)
             ->assertHasNoErrors();
 
-        // 3. Step 2: field auto-key memakai skipRenderAfterStateUpdated(), type menargetkan partial render field_config,
-        //    dan pergantian type / subtype / allow_other berjalan tanpa error & menjaga kunci tetap sinkron.
+        // 3. Step 2: title, label, dan allow_other tidak lagi live() (0 HTTP roundtrip saat mengetik/toggle),
+        //    options.choices memakai ViewField Alpine inline editor (bukan Repeater tingkat-3),
+        //    dan pergantian type / text_format menargetkan partial render field_config saja.
         $sections = $create->get('data.sections');
         $secKey = array_key_first($sections);
         $fldKey = array_key_first($sections[$secKey]['fields']);
@@ -2340,21 +2375,12 @@ class DynamicFormPanelTest extends TestCase
         $fldConfigKey = "form.sections.{$secKey}.fields.{$fldKey}.field_config";
         $fldConfigComponent = $create->instance()->form->getComponent($fldConfigKey, withHidden: true, isAbsoluteKey: true);
 
-        $this->assertTrue($secTitleComponent->isRenderlessAfterStateUpdated());
-        $this->assertTrue($fldLabelComponent->isRenderlessAfterStateUpdated());
+        $this->assertFalse($secTitleComponent->isLive());
+        $this->assertFalse($fldLabelComponent->isLive());
         $this->assertNotNull($fldConfigComponent);
         $this->assertSame($fldConfigKey, $fldConfigComponent->getKey());
 
-        // Blur title & label: key terisi otomatis namun render HTML penuh dilewati (skipRender -> partials kosong, tanpa full morph)
-        $create
-            ->set("data.sections.{$secKey}.title", 'Data Lokasi Kerja')
-            ->assertSet("data.sections.{$secKey}.section_key", 'data_lokasi_kerja')
-            ->set("data.sections.{$secKey}.fields.{$fldKey}.label", 'Apakah Pengguna Patuh?')
-            ->assertSet("data.sections.{$secKey}.fields.{$fldKey}.field_key", 'apakah_pengguna_patuh');
-        $this->assertSame([], $create->effects['partials'] ?? []);
-        $this->assertArrayNotHasKey('html', $create->effects);
-
-        // Ganti Format Jawaban (text_format), type, dan allow_other: hanya me-render partial Group field_config milik kartu pertanyaan ini
+        // Ganti Format Jawaban (text_format) dan type: hanya me-render partial Group field_config milik kartu pertanyaan ini
         $create->set("data.sections.{$secKey}.fields.{$fldKey}.options.text_format", 'number')
             ->assertSet("data.sections.{$secKey}.fields.{$fldKey}.options.subtype", 'number')
             ->assertSet("data.sections.{$secKey}.fields.{$fldKey}.validation_rules.format_preset", null);
@@ -2365,29 +2391,40 @@ class DynamicFormPanelTest extends TestCase
         $this->assertArrayHasKey("schema-component::{$fldConfigKey}", $create->effects['partials'] ?? []);
         $this->assertArrayNotHasKey('html', $create->effects);
 
-        $create->set("data.sections.{$secKey}.fields.{$fldKey}.options.allow_other", true)
-            ->assertHasNoErrors();
-        $this->assertArrayHasKey("schema-component::{$fldConfigKey}", $create->effects['partials'] ?? []);
-        $this->assertArrayNotHasKey('html', $create->effects);
+        $allowOtherComponent = $create->instance()->form->getComponentByStatePath(
+            "sections.{$secKey}.fields.{$fldKey}.options.allow_other",
+            withHidden: true
+        );
+        $choicesComponent = $create->instance()->form->getComponentByStatePath(
+            "sections.{$secKey}.fields.{$fldKey}.options.choices",
+            withHidden: true
+        );
+        $this->assertFalse($allowOtherComponent->isLive());
+        $this->assertInstanceOf(ViewField::class, $choicesComponent);
+
+        $partialRadioHtml = (string) ($create->effects['partials']["schema-component::{$fldConfigKey}"] ?? '');
+        $this->assertStringContainsString('data-rse-option-list-editor="1"', $partialRadioHtml);
 
         $choices = $create->get("data.sections.{$secKey}.fields.{$fldKey}.options.choices");
         $this->assertCount(2, $choices);
         $choiceKeys = array_keys($choices);
-        $choiceLabelComponent = $create->instance()->form->getComponentByStatePath(
-            "sections.{$secKey}.fields.{$fldKey}.options.choices.{$choiceKeys[0]}.label",
-            withHidden: true
-        );
-        $this->assertTrue($choiceLabelComponent->isRenderlessAfterStateUpdated());
 
+        // Step 2 -> Step 3 auto-deduplikasi key secara deterministik di server ketika user tidak memicu JS blur
         $create
+            ->set("data.sections.{$secKey}.title", 'Data Lokasi Kerja')
+            ->set("data.sections.{$secKey}.fields.{$fldKey}.label", 'Apakah Pengguna Patuh?')
             ->set("data.sections.{$secKey}.fields.{$fldKey}.options.choices.{$choiceKeys[0]}.label", 'Patuh')
             ->set("data.sections.{$secKey}.fields.{$fldKey}.options.choices.{$choiceKeys[1]}.label", 'Tidak Patuh')
+            ->goToWizardStep(2)
+            ->goToWizardStep(3)
+            ->assertHasNoFormErrors()
+            ->assertSet("data.sections.{$secKey}.section_key", 'data_lokasi_kerja')
+            ->assertSet("data.sections.{$secKey}.fields.{$fldKey}.field_key", 'apakah_pengguna_patuh')
             ->assertSet("data.sections.{$secKey}.fields.{$fldKey}.options.choices.{$choiceKeys[0]}.key", 'patuh')
             ->assertSet("data.sections.{$secKey}.fields.{$fldKey}.options.choices.{$choiceKeys[1]}.key", 'tidak_patuh');
-        $this->assertArrayNotHasKey('html', $create->effects);
 
-        // 4. EditDynamicForm: perubahan di Langkah 2 + panggilan partiallyRenderSchemaComponent untuk Step 3 & Step 4
-        //    berjalan mulus dan menyegarkan opsi pertanyaan Langkah 3 serta ringkasan kesiapan Langkah 4.
+        // 4. EditDynamicForm: Step 3 & Step 4 tertunda saat mount awal (lazy), lalu terhidrasi penuh
+        //    via partiallyRenderSchemaComponent dengan opsi pertanyaan Step 2 & ringkasan kesiapan terbaru.
         $form = DynamicForm::factory()->create([
             'title' => 'Form Edit Partial Sync',
             'slug' => 'form-edit-partial-sync',
@@ -2409,7 +2446,9 @@ class DynamicFormPanelTest extends TestCase
         $editHtml = $edit->html();
         $this->assertStringContainsString('partiallyRenderSchemaComponent', $editHtml);
         $this->assertStringContainsString('form.step_conditional_logic_body', $editHtml);
-        $this->assertStringContainsString('form.step_readiness_summary', $editHtml);
+        $this->assertStringContainsString('form.step_schedule_publication_body', $editHtml);
+        $this->assertStringContainsString('data-rse-step3-deferred="1"', $editHtml);
+        $this->assertStringContainsString('data-rse-step4-deferred="1"', $editHtml);
 
         $editSections = $edit->get('data.sections');
         $editSecKey = array_key_first($editSections);
@@ -2424,6 +2463,7 @@ class DynamicFormPanelTest extends TestCase
         $edit->call('partiallyRenderSchemaComponent', 'form.step_conditional_logic_body')
             ->assertHasNoErrors();
         $this->assertArrayHasKey('schema-component::form.step_conditional_logic_body', $edit->effects['partials'] ?? []);
+        $this->assertStringContainsString('data-rse-logic-guide', (string) ($edit->effects['partials']['schema-component::form.step_conditional_logic_body'] ?? ''));
 
         $edit->call('partiallyRenderSchemaComponent', 'form.step_readiness_summary')
             ->assertHasNoErrors();
@@ -2640,15 +2680,18 @@ class DynamicFormPanelTest extends TestCase
     {
         $this->actingAs($this->marketing);
 
-        // 1. Halaman Create merender Kartu Panduan 3-Kolom dan Panel Peta Alur Bagian
+        // 1. Halaman Create awal (Step 1) menunda render Step 3 agar ringan, lalu merender Kartu Panduan & Peta Alur saat Step 3 diaktifkan
         $createPage = $this->get(DynamicFormResource::getUrl('create'))->assertOk();
-        $createPage->assertSee('data-rse-logic-guide', false);
-        $createPage->assertSee('data-rse-logic-flow-map', false);
-        $createPage->assertSee('Level Pertanyaan');
-        $createPage->assertSee('Level Halaman');
+        $createPage->assertSee('data-rse-step3-deferred="1"', false);
+        $createPage->assertDontSee('data-rse-logic-flow-map', false);
 
         // 2. Uji penyaringan dropdown maju saja (Menu 2 & Menu 3), label bersih tanpa kunci internal, serta Peta Alur Bagian
         $component = Livewire::test(CreateDynamicForm::class)
+            ->call('activateWizardStep', 3)
+            ->assertSee('data-rse-logic-guide', false)
+            ->assertSee('data-rse-logic-flow-map', false)
+            ->assertSee('Level Pertanyaan')
+            ->assertSee('Level Halaman')
             ->set('data.title', 'Survei Alur Layanan RS')
             ->set('data.slug', 'survei-alur-layanan-rs')
             ->set('data.mode', DynamicFormMode::Questionnaire->value)
@@ -2763,6 +2806,7 @@ class DynamicFormPanelTest extends TestCase
 
         // 3. Validasi Step 3 menolak 2 pertanyaan sumber lompatan berbeda dalam Bagian yang sama
         $conflict = Livewire::test(CreateDynamicForm::class)
+            ->call('activateWizardStep', 3)
             ->fillForm([
                 'title' => 'Form Konflik Multi Jump',
                 'slug' => 'form-konflik-multi-jump',
@@ -2831,6 +2875,155 @@ class DynamicFormPanelTest extends TestCase
             ->assertHasFormErrors(['logic_config.visibility_rules']);
 
         $this->assertDatabaseMissing('dynamic_forms', ['slug' => 'form-konflik-multi-jump']);
+    }
+
+    public function test_lazy_wizard_preserves_deferred_step_data_and_validates_alpine_option_list_inputs(): void
+    {
+        $this->actingAs($this->marketing);
+
+        // 1. Simpan CreateDynamicForm tanpa pernah mengaktifkan Step 3 / Step 4 harus mempertahankan 100% logic_config & jadwal/publikasi
+        $create = Livewire::test(CreateDynamicForm::class);
+        $this->assertStringContainsString('data-rse-df-submit="1"', $create->html());
+        $this->assertStringContainsString('wire:loading.attr="disabled"', $create->html());
+
+        $create->fillForm([
+            'title' => 'Survei Preservasi Deferred',
+            'slug' => 'survei-preservasi-deferred',
+            'mode' => DynamicFormMode::Questionnaire->value,
+            'locale' => 'id',
+            'sections' => [
+                [
+                    'section_key' => 'sec_awal',
+                    'title' => 'Bagian Awal',
+                    'fields' => [
+                        [
+                            'field_key' => 'unit',
+                            'type' => 'radio',
+                            'label' => 'Unit Layanan',
+                            'is_required' => true,
+                            'options' => [
+                                'choices' => [
+                                    ['key' => 'igd', 'label' => 'IGD'],
+                                    ['key' => 'poli', 'label' => 'Poliklinik'],
+                                ],
+                                'allow_other' => true,
+                                'other_label' => 'Unit Lain',
+                            ],
+                        ],
+                        [
+                            'field_key' => 'alasan_igd',
+                            'type' => 'short_text',
+                            'label' => 'Detail Kunjungan IGD',
+                            'is_required' => false,
+                        ],
+                    ],
+                ],
+            ],
+            'logic_config' => [
+                'visibility_rules' => [
+                    [
+                        'target_field_key' => 'alasan_igd',
+                        'match' => 'all',
+                        'rules' => [
+                            ['source_field_key' => 'unit', 'operator' => 'equals', 'value' => 'igd'],
+                        ],
+                    ],
+                ],
+                'choice_jumps' => [],
+                'section_jumps' => [],
+            ],
+            'starts_at' => '2026-06-01 08:00:00',
+            'ends_at' => '2026-06-30 17:00:00',
+            'max_responses' => 250,
+            'allow_multiple_submissions' => false,
+            'confirmation_message' => 'Terima kasih atas masukan Anda.',
+            'closed_message' => 'Formulir telah ditutup.',
+            'is_public_listed' => true,
+            'publish_now' => true,
+        ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $form = DynamicForm::where('slug', 'survei-preservasi-deferred')->firstOrFail();
+        $this->assertSame(DynamicFormStatus::Published, $form->status);
+        $this->assertTrue($form->is_public_listed);
+        $this->assertFalse($form->allow_multiple_submissions);
+        $this->assertSame(250, $form->max_responses);
+        $this->assertSame('Terima kasih atas masukan Anda.', $form->confirmation_message);
+        $this->assertSame('Formulir telah ditutup.', $form->closed_message);
+        $this->assertNotNull($form->starts_at);
+        $this->assertNotNull($form->ends_at);
+
+        $snapshotFields = collect($form->publishedVersion->schema_snapshot['sections'][0]['fields'])->keyBy('field_key');
+        $this->assertTrue((bool) ($snapshotFields['alasan_igd']['conditional_logic']['visibility']['enabled'] ?? false));
+        $this->assertSame('igd', $snapshotFields['alasan_igd']['conditional_logic']['visibility']['rules'][0]['value']);
+
+        // 2. Edit form dari Step 1 tanpa pernah membuka Step 3/4 tetap menjaga seluruh logic_config & pengaturan publikasi
+        Livewire::test(EditDynamicForm::class, ['record' => $form->getRouteKey()])
+            ->set('data.title', 'Survei Preservasi Deferred (Revisi)')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $form->refresh();
+        $this->assertSame('Survei Preservasi Deferred (Revisi)', $form->title);
+        $this->assertTrue($form->is_public_listed);
+        $this->assertFalse($form->allow_multiple_submissions);
+        $this->assertSame(250, $form->max_responses);
+        $this->assertSame('Terima kasih atas masukan Anda.', $form->confirmation_message);
+
+        $savedSections = app(DynamicFormVersionService::class)->loadEditableSectionsData($form);
+        $this->assertTrue((bool) ($savedSections[0]['fields'][1]['conditional_logic']['visibility']['enabled'] ?? false));
+
+        // 3. Validasi server pada Alpine ViewField menolak label kosong & skor matrix non-numerik
+        Livewire::test(CreateDynamicForm::class)
+            ->fillForm([
+                'title' => 'Form Opsi Kosong',
+                'slug' => 'form-opsi-kosong',
+                'mode' => DynamicFormMode::Questionnaire->value,
+                'locale' => 'id',
+                'sections' => [[
+                    'section_key' => 'sec_1',
+                    'title' => 'Bagian 1',
+                    'fields' => [[
+                        'field_key' => 'q_radio',
+                        'type' => 'radio',
+                        'label' => 'Pertanyaan Radio',
+                        'options' => [
+                            'choices' => [
+                                ['key' => 'opt_1', 'label' => '   '],
+                            ],
+                        ],
+                    ]],
+                ]],
+            ])
+            ->call('create')
+            ->assertHasFormErrors();
+
+        Livewire::test(CreateDynamicForm::class)
+            ->fillForm([
+                'title' => 'Form Skor Invalid',
+                'slug' => 'form-skor-invalid',
+                'mode' => DynamicFormMode::Questionnaire->value,
+                'locale' => 'id',
+                'sections' => [[
+                    'section_key' => 'sec_1',
+                    'title' => 'Bagian 1',
+                    'fields' => [[
+                        'field_key' => 'q_matrix',
+                        'type' => 'matrix_grid',
+                        'label' => 'Matriks Skor',
+                        'options' => [
+                            'rows' => [['key' => 'r1', 'label' => 'Keramahan']],
+                            'columns' => [['key' => 'c1', 'label' => 'Baik', 'score' => 'bukan-angka']],
+                        ],
+                    ]],
+                ]],
+            ])
+            ->call('create')
+            ->assertHasFormErrors();
+
+        $this->assertDatabaseMissing('dynamic_forms', ['slug' => 'form-opsi-kosong']);
+        $this->assertDatabaseMissing('dynamic_forms', ['slug' => 'form-skor-invalid']);
     }
 
     private function switchUser(User $user): void

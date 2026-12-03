@@ -14,6 +14,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ViewField;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Group;
@@ -35,14 +36,13 @@ final class StepSectionsAndFieldsBuilder
         $preventEnter = ['x-on:keydown.enter.prevent' => ''];
         $newSectionFallback = Js::from(__('Bagian Baru'))->toHtml();
         $newFieldFallback = Js::from(__('Pertanyaan Baru'))->toHtml();
-        $syncSectionHeaderJs = "const item = \$el.closest('.fi-fo-repeater-item'); const heading = item?.querySelector(':scope > .fi-fo-repeater-item-header .fi-fo-repeater-item-header-label'); if (heading) { const list = item.parentElement; const idx = list ? Array.from(list.children).filter((c) => c.classList.contains('fi-fo-repeater-item')).indexOf(item) + 1 : 0; const title = (\$el.value || '').trim() || {$newSectionFallback}; heading.textContent = idx > 0 ? title + ' ' + idx : title; }";
-        $syncFieldHeaderJs = "const item = \$el.closest('.fi-fo-repeater-item'); const heading = item?.querySelector(':scope > .fi-fo-repeater-item-header .fi-fo-repeater-item-header-label'); if (heading) { const list = item.parentElement; const idx = list ? Array.from(list.children).filter((c) => c.classList.contains('fi-fo-repeater-item')).indexOf(item) + 1 : 0; const labelInput = item.querySelector('[data-df-field-label]'); const typeSelect = item.querySelector('[data-df-field-type]'); const label = (labelInput?.value || '').trim() || {$newFieldFallback}; const typeText = typeSelect?.selectedOptions?.[0]?.text?.trim() || ''; const base = typeText ? label + ' (' + typeText + ')' : label; heading.textContent = idx > 0 ? base + ' ' + idx : base; }";
 
         return Step::make(__('Section & Pertanyaan'))
             ->description(__('Kelompokkan pertanyaan ke dalam satu atau lebih bagian (section) dengan 12 pilihan tipe input.'))
             ->extraAttributes(['wire:ignore.self' => true])
-            ->afterValidation(function (Get $get): void {
+            ->afterValidation(function (Get $get, Set $set, Component $component): void {
                 $sections = (array) ($get('sections') ?? []);
+                $logicConfig = (array) ($get('logic_config') ?? []);
                 $dupErrors = app(DynamicFormLogicEvaluator::class)->validateUniqueRawKeys($sections);
 
                 if ($dupErrors !== []) {
@@ -56,6 +56,16 @@ final class StepSectionsAndFieldsBuilder
                         'data.sections' => $dupErrors,
                         'sections' => $dupErrors,
                     ]);
+                }
+
+                [$normalizedSections, $keysChanged] = self::normalizeAutoKeysInSections($sections, $logicConfig);
+                if ($keysChanged) {
+                    $set('sections', $normalizedSections);
+                }
+
+                $livewire = $component->getLivewire();
+                if (method_exists($livewire, 'activateWizardStep')) {
+                    $livewire->activateWizardStep(3);
                 }
             })
             ->schema([
@@ -113,7 +123,8 @@ final class StepSectionsAndFieldsBuilder
                         : __('Bagian Baru'))
                     ->schema([
                         Hidden::make('section_key')
-                            ->default(fn (): string => 'sec_auto_'.Str::lower(Str::random(5))),
+                            ->default(fn (): string => 'sec_auto_'.Str::lower(Str::random(5)))
+                            ->extraAttributes(['data-df-section-key' => '1']),
 
                         TextInput::make('title')
                             ->label(__('Judul Bagian'))
@@ -121,19 +132,10 @@ final class StepSectionsAndFieldsBuilder
                             ->required()
                             ->maxLength(255)
                             ->columnSpanFull()
-                            ->live(onBlur: true)
-                            ->skipRenderAfterStateUpdated()
-                            ->extraInputAttributes($preventEnter + ['x-on:input' => $syncSectionHeaderJs])
-                            ->afterStateUpdated(function (Set $set, Get $get, Component $component, ?string $state): void {
-                                $currentKey = (string) ($get('section_key') ?? '');
-                                if (filled($state) && ($currentKey === '' || str_starts_with($currentKey, 'sec_auto_'))) {
-                                    $slug = Str::slug($state, '_');
-                                    if ($slug !== '') {
-                                        $existing = WizardStateOptionsHelper::siblingRepeaterKeys($get, $component, 'section_key');
-                                        $set('section_key', WizardStateOptionsHelper::deduplicateKey(substr($slug, 0, 60), $existing));
-                                    }
-                                }
-                            }),
+                            ->extraInputAttributes($preventEnter + [
+                                'x-on:input' => "window.rseDfSyncSectionHeader(\$el, {$newSectionFallback})",
+                                'x-on:blur' => 'window.rseDfSyncSectionKey($el)',
+                            ]),
 
                         StepBasicInfoBuilder::makeDescriptionRichEditor(
                             'description',
@@ -141,7 +143,7 @@ final class StepSectionsAndFieldsBuilder
                             __('Tambahkan petunjuk pengisian atau informasi pembuka untuk bagian ini.'),
                         ),
 
-                        self::fieldsRepeater($preventEnter, $syncFieldHeaderJs),
+                        self::fieldsRepeater($preventEnter, $newFieldFallback),
                     ]),
             ]);
     }
@@ -149,7 +151,7 @@ final class StepSectionsAndFieldsBuilder
     /**
      * @param  array<string, string>  $preventEnter
      */
-    private static function fieldsRepeater(array $preventEnter, string $syncFieldHeaderJs): Repeater
+    private static function fieldsRepeater(array $preventEnter, string $newFieldFallback): Repeater
     {
         return Repeater::make('fields')
             ->label(__('Daftar Pertanyaan & Blok Informasi'))
@@ -197,7 +199,8 @@ final class StepSectionsAndFieldsBuilder
             })
             ->schema([
                 Hidden::make('field_key')
-                    ->default(fn (): string => 'fld_auto_'.Str::lower(Str::random(5))),
+                    ->default(fn (): string => 'fld_auto_'.Str::lower(Str::random(5)))
+                    ->extraAttributes(['data-df-field-key' => '1']),
 
                 TextInput::make('label')
                     ->label(__('Pertanyaan / Judul Blok'))
@@ -205,22 +208,11 @@ final class StepSectionsAndFieldsBuilder
                     ->required()
                     ->maxLength(255)
                     ->columnSpan(['default' => 1, 'md' => 2])
-                    ->live(onBlur: true)
-                    ->skipRenderAfterStateUpdated()
                     ->extraInputAttributes($preventEnter + [
                         'data-df-field-label' => '1',
-                        'x-on:input' => $syncFieldHeaderJs,
-                    ])
-                    ->afterStateUpdated(function (Set $set, Get $get, Component $component, ?string $state): void {
-                        $currentKey = (string) ($get('field_key') ?? '');
-                        if (filled($state) && ($currentKey === '' || str_starts_with($currentKey, 'fld_auto_'))) {
-                            $slug = Str::slug($state, '_');
-                            if ($slug !== '') {
-                                $existing = WizardStateOptionsHelper::siblingFieldKeys($get, $component);
-                                $set('field_key', WizardStateOptionsHelper::deduplicateKey(substr($slug, 0, 60), $existing));
-                            }
-                        }
-                    }),
+                        'x-on:input' => "window.rseDfSyncFieldHeader(\$el, {$newFieldFallback})",
+                        'x-on:blur' => 'window.rseDfSyncFieldKey($el)',
+                    ]),
 
                 Select::make('type')
                     ->label(__('Tipe Input'))
@@ -229,12 +221,49 @@ final class StepSectionsAndFieldsBuilder
                     ->required()
                     ->columnSpan(['default' => 1, 'md' => 1])
                     ->live()
-                    ->afterStateUpdated(static function (Component $component): void {
-                        $component->getContainer()->getComponent('field_config', withHidden: true)?->partiallyRender();
+                    ->afterStateUpdated(static function (Set $set, Get $get, Component $component, ?string $state): void {
+                        $resolvedType = DynamicFormFieldType::tryFrom((string) ($state ?? ''));
+
+                        if ($resolvedType?->supportsChoices() && empty($get('options.choices'))) {
+                            $set('options.choices', self::makeStarterOptionItems('opt', 2));
+                        }
+
+                        if (in_array($resolvedType, [DynamicFormFieldType::Radio, DynamicFormFieldType::Checkbox], true)) {
+                            if ($get('options.allow_other') === null) {
+                                $set('options.allow_other', false);
+                            }
+                            if (blank($get('options.other_label'))) {
+                                $set('options.other_label', 'Lainnya');
+                            }
+                        }
+
+                        if ($resolvedType === DynamicFormFieldType::MatrixGrid) {
+                            if ($get('options.selection_mode') === null) {
+                                $set('options.selection_mode', 'single');
+                            }
+                            if ($get('options.require_all_rows') === null) {
+                                $set('options.require_all_rows', false);
+                            }
+                            if (empty($get('options.rows'))) {
+                                $set('options.rows', self::makeStarterOptionItems('row', 2));
+                            }
+                            if (empty($get('options.columns'))) {
+                                $set('options.columns', self::makeStarterOptionItems('col', 3, withScore: true));
+                            }
+                        }
+
+                        $configGroup = $component->getContainer()->getComponent('field_config', withHidden: true);
+                        if ($configGroup !== null) {
+                            $configGroup->clearCachedChildSchemas();
+                            foreach ($configGroup->getChildSchemas(withHidden: true) as $childSchema) {
+                                $childSchema->fillStateWithNull();
+                            }
+                            $configGroup->partiallyRender();
+                        }
                     })
                     ->extraInputAttributes([
                         'data-df-field-type' => '1',
-                        'x-on:change' => $syncFieldHeaderJs,
+                        'x-on:change' => "window.rseDfSyncFieldHeader(\$el, {$newFieldFallback})",
                     ]),
 
                 self::fieldConfigGroup($preventEnter),
@@ -247,8 +276,84 @@ final class StepSectionsAndFieldsBuilder
      */
     private static function fieldConfigGroup(array $preventEnter): Group
     {
-        return Group::make([
-            // Konfigurasi Short Text (1 dropdown tunggal Format Jawaban)
+        return Group::make()
+            ->key('field_config', isInheritable: false)
+            ->columnSpanFull()
+            ->columns(['default' => 1, 'md' => 2])
+            ->schema(static fn (Get $get): array => self::configComponentsForType(
+                WizardStateOptionsHelper::fieldType($get) ?? DynamicFormFieldType::ShortText,
+                $get,
+                $preventEnter,
+            ));
+    }
+
+    /**
+     * Bangun hanya komponen konfigurasi milik tipe input aktif agar PHP tidak menginstansiasi ~25 komponen tersembunyi per pertanyaan.
+     *
+     * @param  array<string, string>  $preventEnter
+     * @return list<Component>
+     */
+    private static function configComponentsForType(DynamicFormFieldType $type, Get $get, array $preventEnter): array
+    {
+        $components = match ($type) {
+            DynamicFormFieldType::ShortText => self::shortTextComponents($get, $preventEnter),
+            DynamicFormFieldType::LongText => self::lengthRuleComponents(5000, $preventEnter),
+            DynamicFormFieldType::Radio => self::choiceComponents(allowOther: true, withSelectionBounds: false, preventEnter: $preventEnter),
+            DynamicFormFieldType::Checkbox => self::choiceComponents(allowOther: true, withSelectionBounds: true, preventEnter: $preventEnter),
+            DynamicFormFieldType::Dropdown => self::choiceComponents(allowOther: false, withSelectionBounds: false, preventEnter: $preventEnter),
+            DynamicFormFieldType::LinearScale => self::linearScaleComponents($preventEnter),
+            DynamicFormFieldType::Rating => self::ratingComponents(),
+            DynamicFormFieldType::MatrixGrid => self::matrixGridComponents(),
+            DynamicFormFieldType::Date => self::dateComponents($preventEnter),
+            DynamicFormFieldType::Time => self::timeComponents($preventEnter),
+            DynamicFormFieldType::FileUpload => self::fileUploadComponents($preventEnter),
+            DynamicFormFieldType::InfoBlock => self::infoBlockComponents($preventEnter),
+        };
+
+        if ($type === DynamicFormFieldType::InfoBlock) {
+            return $components;
+        }
+
+        $supportsPlaceholder = in_array($type, [
+            DynamicFormFieldType::ShortText,
+            DynamicFormFieldType::LongText,
+            DynamicFormFieldType::Dropdown,
+            DynamicFormFieldType::Date,
+            DynamicFormFieldType::Time,
+        ], true);
+
+        if ($supportsPlaceholder) {
+            $components[] = TextInput::make('placeholder')
+                ->label(__('Placeholder Input (Opsional)'))
+                ->placeholder(__('Contoh teks samar di dalam kotak input'))
+                ->maxLength(255)
+                ->extraInputAttributes($preventEnter);
+        }
+
+        $components[] = TextInput::make('help_text')
+            ->label(__('Teks Bantuan (Opsional)'))
+            ->placeholder(__('Petunjuk singkat di bawah pertanyaan'))
+            ->maxLength(500)
+            ->extraInputAttributes($preventEnter)
+            ->columnSpan($supportsPlaceholder ? ['default' => 1, 'md' => 1] : ['default' => 1, 'md' => 2]);
+
+        $components[] = Toggle::make('is_required')
+            ->label(__('Wajib Diisi'))
+            ->default(false)
+            ->columnSpanFull();
+
+        return $components;
+    }
+
+    /**
+     * @param  array<string, string>  $preventEnter
+     * @return list<Component>
+     */
+    private static function shortTextComponents(Get $get, array $preventEnter): array
+    {
+        $format = WizardStateOptionsHelper::shortTextFormat($get);
+
+        $components = [
             Hidden::make('options.subtype')
                 ->default('text'),
 
@@ -271,45 +376,25 @@ final class StepSectionsAndFieldsBuilder
                     $split = DynamicFormTextFormatPreset::splitUnifiedFormat($state);
                     $set('options.subtype', $split['subtype']);
                     $set('validation_rules.format_preset', $split['format_preset']);
-                    $component->getContainer()->getParentComponent()?->partiallyRender();
-                })
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::ShortText),
 
-            TextInput::make('validation_rules.min_length')
-                ->label(__('Panjang Karakter Minimum'))
-                ->numeric()
-                ->minValue(0)
-                ->extraInputAttributes($preventEnter)
-                ->visible(fn (Get $get): bool => (
-                    WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::ShortText
-                    && ! in_array(WizardStateOptionsHelper::shortTextFormat($get), ['number', 'phone'], true)
-                ) || WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::LongText),
-
-            TextInput::make('validation_rules.max_length')
-                ->label(__('Panjang Karakter Maksimum'))
-                ->numeric()
-                ->minValue(1)
-                ->extraInputAttributes($preventEnter)
-                ->maxValue(fn (Get $get): int => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::LongText ? 5000 : 500)
-                ->rule(fn (Get $get): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
-                    $min = $get('validation_rules.min_length');
-                    if (is_numeric($value) && is_numeric($min) && (int) $value < (int) $min) {
-                        $fail(__('Panjang maksimum tidak boleh lebih kecil dari panjang minimum.'));
+                    $group = $component->getContainer()->getParentComponent();
+                    if ($group !== null) {
+                        $group->clearCachedChildSchemas();
+                        foreach ($group->getChildSchemas(withHidden: true) as $childSchema) {
+                            $childSchema->fillStateWithNull();
+                        }
+                        $group->partiallyRender();
                     }
-                })
-                ->visible(fn (Get $get): bool => (
-                    WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::ShortText
-                    && ! in_array(WizardStateOptionsHelper::shortTextFormat($get), ['number', 'phone'], true)
-                ) || WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::LongText),
+                }),
+        ];
 
-            TextInput::make('validation_rules.min_value')
+        if ($format === 'number') {
+            $components[] = TextInput::make('validation_rules.min_value')
                 ->label(__('Nilai Angka Minimum'))
                 ->numeric()
-                ->extraInputAttributes($preventEnter)
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::ShortText
-                    && WizardStateOptionsHelper::shortTextFormat($get) === 'number'),
+                ->extraInputAttributes($preventEnter);
 
-            TextInput::make('validation_rules.max_value')
+            $components[] = TextInput::make('validation_rules.max_value')
                 ->label(__('Nilai Angka Maksimum'))
                 ->numeric()
                 ->extraInputAttributes($preventEnter)
@@ -318,74 +403,89 @@ final class StepSectionsAndFieldsBuilder
                     if (is_numeric($value) && is_numeric($min) && (float) $value < (float) $min) {
                         $fail(__('Nilai maksimum tidak boleh lebih kecil dari nilai minimum.'));
                     }
-                })
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::ShortText
-                    && WizardStateOptionsHelper::shortTextFormat($get) === 'number'),
+                });
+        } elseif ($format !== 'phone') {
+            $components = [...$components, ...self::lengthRuleComponents(500, $preventEnter)];
+        }
 
-            // Konfigurasi Pilihan (Radio, Checkbox, Dropdown)
-            Repeater::make('options.choices')
-                ->label(__('Daftar Opsi Pilihan'))
-                ->addActionLabel(__('Tambah Opsi Pilihan'))
-                ->columns(1)
-                ->defaultItems(2)
-                ->minItems(1)
-                ->reorderable()
-                ->columnSpanFull()
-                ->extraAttributes(['style' => 'overflow-anchor: none;'])
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get)?->supportsChoices() ?? false)
-                ->schema([
-                    Hidden::make('key')
-                        ->default(fn (): string => 'opt_auto_'.Str::lower(Str::random(5))),
-                    TextInput::make('label')
-                        ->label(__('Label Pilihan'))
-                        ->placeholder(__('Tuliskan teks pilihan jawaban'))
-                        ->required()
-                        ->maxLength(255)
-                        ->live(onBlur: true)
-                        ->skipRenderAfterStateUpdated()
-                        ->extraInputAttributes($preventEnter)
-                        ->afterStateUpdated(function (Set $set, Get $get, Component $component, ?string $state): void {
-                            $currentKey = (string) ($get('key') ?? '');
-                            if (filled($state) && ($currentKey === '' || str_starts_with($currentKey, 'opt_auto_'))) {
-                                $slug = Str::slug($state, '_');
-                                if ($slug !== '') {
-                                    $existing = WizardStateOptionsHelper::siblingRepeaterKeys($get, $component, 'key');
-                                    $set('key', WizardStateOptionsHelper::deduplicateKey(substr($slug, 0, 60), $existing));
-                                }
-                            }
-                        }),
-                ]),
+        return $components;
+    }
 
-            Toggle::make('options.allow_other')
+    /**
+     * @param  array<string, string>  $preventEnter
+     * @return list<Component>
+     */
+    private static function lengthRuleComponents(int $maxAllowed, array $preventEnter): array
+    {
+        return [
+            TextInput::make('validation_rules.min_length')
+                ->label(__('Panjang Karakter Minimum'))
+                ->numeric()
+                ->minValue(0)
+                ->extraInputAttributes($preventEnter),
+
+            TextInput::make('validation_rules.max_length')
+                ->label(__('Panjang Karakter Maksimum'))
+                ->numeric()
+                ->minValue(1)
+                ->maxValue($maxAllowed)
+                ->extraInputAttributes($preventEnter)
+                ->rule(fn (Get $get): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
+                    $min = $get('validation_rules.min_length');
+                    if (is_numeric($value) && is_numeric($min) && (int) $value < (int) $min) {
+                        $fail(__('Panjang maksimum tidak boleh lebih kecil dari panjang minimum.'));
+                    }
+                }),
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $preventEnter
+     * @return list<Component>
+     */
+    private static function choiceComponents(bool $allowOther, bool $withSelectionBounds, array $preventEnter): array
+    {
+        $components = [
+            self::optionListViewField(
+                name: 'options.choices',
+                label: __('Daftar Opsi Pilihan'),
+                addLabel: __('Tambah Opsi Pilihan'),
+                itemLabel: __('Label Pilihan'),
+                itemPlaceholder: __('Tuliskan teks pilihan jawaban'),
+                keyPrefix: 'opt',
+                defaultItems: 2,
+                withScore: false,
+            ),
+        ];
+
+        if ($allowOther) {
+            $components[] = Toggle::make('options.allow_other')
                 ->label(__('Sediakan Opsi "Lainnya"'))
-                ->default(false)
-                ->live()
-                ->afterStateUpdated(static function (Component $component): void {
-                    $component->getContainer()->getParentComponent()?->partiallyRender();
-                })
-                ->visible(fn (Get $get): bool => in_array(WizardStateOptionsHelper::fieldType($get), [
-                    DynamicFormFieldType::Radio,
-                    DynamicFormFieldType::Checkbox,
-                ], true)),
+                ->default(false);
 
-            TextInput::make('options.other_label')
+            $components[] = TextInput::make('options.other_label')
                 ->label(__('Label Opsi Lainnya'))
                 ->default('Lainnya')
                 ->maxLength(100)
                 ->extraInputAttributes($preventEnter)
-                ->visible(fn (Get $get): bool => in_array(WizardStateOptionsHelper::fieldType($get), [
-                    DynamicFormFieldType::Radio,
-                    DynamicFormFieldType::Checkbox,
-                ], true) && (bool) $get('options.allow_other')),
+                ->extraFieldWrapperAttributes(static function (Component $component): array {
+                    $allowOtherPath = str_replace('.other_label', '.allow_other', (string) $component->getStatePath());
 
-            TextInput::make('validation_rules.min_selected')
+                    return [
+                        'x-show' => 'Boolean($wire.get('.Js::from($allowOtherPath).'))',
+                        'x-cloak' => true,
+                    ];
+                });
+        }
+
+        if ($withSelectionBounds) {
+            $components[] = TextInput::make('validation_rules.min_selected')
                 ->label(__('Minimal Pilihan Dicentang'))
                 ->numeric()
                 ->minValue(0)
-                ->extraInputAttributes($preventEnter)
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::Checkbox),
+                ->extraInputAttributes($preventEnter);
 
-            TextInput::make('validation_rules.max_selected')
+            $components[] = TextInput::make('validation_rules.max_selected')
                 ->label(__('Maksimal Pilihan Dicentang'))
                 ->numeric()
                 ->minValue(1)
@@ -395,40 +495,51 @@ final class StepSectionsAndFieldsBuilder
                     if (is_numeric($value) && is_numeric($min) && (int) $value < (int) $min) {
                         $fail(__('Maksimal pilihan tidak boleh lebih kecil dari minimal pilihan.'));
                     }
-                })
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::Checkbox),
+                });
+        }
 
-            // Konfigurasi Linear Scale
+        return $components;
+    }
+
+    /**
+     * @param  array<string, string>  $preventEnter
+     * @return list<Component>
+     */
+    private static function linearScaleComponents(array $preventEnter): array
+    {
+        return [
             Select::make('options.min_value')
                 ->label(__('Nilai Awal Skala'))
                 ->options([0 => '0', 1 => '1'])
-                ->default(1)
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::LinearScale),
+                ->default(1),
 
             Select::make('options.max_value')
                 ->label(__('Nilai Maksimum Skala'))
                 ->options(array_combine(range(2, 10), array_map('strval', range(2, 10))))
-                ->default(5)
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::LinearScale),
+                ->default(5),
 
             TextInput::make('options.min_label')
                 ->label(__('Label Nilai Terendah (Opsional)'))
                 ->placeholder(__('Contoh: Sangat Tidak Puas'))
-                ->extraInputAttributes($preventEnter)
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::LinearScale),
+                ->extraInputAttributes($preventEnter),
 
             TextInput::make('options.max_label')
                 ->label(__('Label Nilai Tertinggi (Opsional)'))
                 ->placeholder(__('Contoh: Sangat Puas'))
-                ->extraInputAttributes($preventEnter)
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::LinearScale),
+                ->extraInputAttributes($preventEnter),
+        ];
+    }
 
-            // Konfigurasi Rating
+    /**
+     * @return list<Component>
+     */
+    private static function ratingComponents(): array
+    {
+        return [
             Select::make('options.max_stars')
                 ->label(__('Jumlah Maksimal Ikon Penilaian'))
                 ->options(array_combine(range(3, 10), array_map('strval', range(3, 10))))
-                ->default(5)
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::Rating),
+                ->default(5),
 
             Select::make('options.icon')
                 ->label(__('Bentuk Ikon Penilaian'))
@@ -437,93 +548,59 @@ final class StepSectionsAndFieldsBuilder
                     'heart' => __('Hati'),
                     'thumb' => __('Jempol'),
                 ])
-                ->default('star')
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::Rating),
+                ->default('star'),
+        ];
+    }
 
-            // Konfigurasi Matrix Grid
+    /**
+     * @return list<Component>
+     */
+    private static function matrixGridComponents(): array
+    {
+        return [
             Select::make('options.selection_mode')
                 ->label(__('Mode Pilihan Matrix'))
                 ->options([
                     'single' => __('Satu pilihan per baris'),
                     'multiple' => __('Banyak pilihan per baris (checkbox grid)'),
                 ])
-                ->default('single')
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::MatrixGrid),
+                ->default('single'),
 
             Toggle::make('options.require_all_rows')
                 ->label(__('Wajib Isi Setiap Baris'))
-                ->default(false)
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::MatrixGrid),
+                ->default(false),
 
-            Repeater::make('options.rows')
-                ->label(__('Daftar Baris Matrix (Butir Pertanyaan)'))
-                ->addActionLabel(__('Tambah Baris Matrix'))
-                ->columns(1)
-                ->defaultItems(2)
-                ->minItems(1)
-                ->columnSpanFull()
-                ->extraAttributes(['style' => 'overflow-anchor: none;'])
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::MatrixGrid)
-                ->schema([
-                    Hidden::make('key')
-                        ->default(fn (): string => 'row_auto_'.Str::lower(Str::random(5))),
-                    TextInput::make('label')
-                        ->label(__('Label Baris'))
-                        ->placeholder(__('Contoh: Keramahan Petugas'))
-                        ->required()
-                        ->maxLength(255)
-                        ->live(onBlur: true)
-                        ->skipRenderAfterStateUpdated()
-                        ->extraInputAttributes($preventEnter)
-                        ->afterStateUpdated(function (Set $set, Get $get, Component $component, ?string $state): void {
-                            $currentKey = (string) ($get('key') ?? '');
-                            if (filled($state) && ($currentKey === '' || str_starts_with($currentKey, 'row_auto_'))) {
-                                $slug = Str::slug($state, '_');
-                                if ($slug !== '') {
-                                    $existing = WizardStateOptionsHelper::siblingRepeaterKeys($get, $component, 'key');
-                                    $set('key', WizardStateOptionsHelper::deduplicateKey(substr($slug, 0, 60), $existing));
-                                }
-                            }
-                        }),
-                ]),
+            self::optionListViewField(
+                name: 'options.rows',
+                label: __('Daftar Baris Matrix (Butir Pertanyaan)'),
+                addLabel: __('Tambah Baris Matrix'),
+                itemLabel: __('Label Baris'),
+                itemPlaceholder: __('Contoh: Keramahan Petugas'),
+                keyPrefix: 'row',
+                defaultItems: 2,
+                withScore: false,
+            ),
 
-            Repeater::make('options.columns')
-                ->label(__('Daftar Kolom Matrix (Skala / Pilihan)'))
-                ->addActionLabel(__('Tambah Kolom Matrix'))
-                ->columns(['default' => 1, 'sm' => 2])
-                ->defaultItems(3)
-                ->minItems(1)
-                ->columnSpanFull()
-                ->extraAttributes(['style' => 'overflow-anchor: none;'])
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::MatrixGrid)
-                ->schema([
-                    Hidden::make('key')
-                        ->default(fn (): string => 'col_auto_'.Str::lower(Str::random(5))),
-                    TextInput::make('label')
-                        ->label(__('Label Kolom'))
-                        ->placeholder(__('Contoh: Sangat Puas'))
-                        ->required()
-                        ->maxLength(255)
-                        ->live(onBlur: true)
-                        ->skipRenderAfterStateUpdated()
-                        ->extraInputAttributes($preventEnter)
-                        ->afterStateUpdated(function (Set $set, Get $get, Component $component, ?string $state): void {
-                            $currentKey = (string) ($get('key') ?? '');
-                            if (filled($state) && ($currentKey === '' || str_starts_with($currentKey, 'col_auto_'))) {
-                                $slug = Str::slug($state, '_');
-                                if ($slug !== '') {
-                                    $existing = WizardStateOptionsHelper::siblingRepeaterKeys($get, $component, 'key');
-                                    $set('key', WizardStateOptionsHelper::deduplicateKey(substr($slug, 0, 60), $existing));
-                                }
-                            }
-                        }),
-                    TextInput::make('score')
-                        ->label(__('Skor Numerik (Opsional)'))
-                        ->numeric()
-                        ->extraInputAttributes($preventEnter),
-                ]),
+            self::optionListViewField(
+                name: 'options.columns',
+                label: __('Daftar Kolom Matrix (Skala / Pilihan)'),
+                addLabel: __('Tambah Kolom Matrix'),
+                itemLabel: __('Label Kolom'),
+                itemPlaceholder: __('Contoh: Sangat Puas'),
+                keyPrefix: 'col',
+                defaultItems: 3,
+                withScore: true,
+            ),
+        ];
+    }
 
-            // Konfigurasi Tanggal & Jam
+    /**
+     * @param  array<string, string>  $preventEnter
+     * @return list<Component>
+     */
+    private static function dateComponents(array $preventEnter): array
+    {
+        return [
             TextInput::make('validation_rules.min_date')
                 ->label(__('Batas Tanggal Awal (YYYY-MM-DD atau today)'))
                 ->placeholder(__('Contoh: 2026-01-01 atau today'))
@@ -532,8 +609,7 @@ final class StepSectionsAndFieldsBuilder
                     if (! WizardStateOptionsHelper::isValidDateBound($value)) {
                         $fail(__('Format batas tanggal harus YYYY-MM-DD atau kata kunci today.'));
                     }
-                })
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::Date),
+                }),
 
             TextInput::make('validation_rules.max_date')
                 ->label(__('Batas Tanggal Akhir (YYYY-MM-DD atau today)'))
@@ -550,15 +626,22 @@ final class StepSectionsAndFieldsBuilder
                     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $min) === 1 && preg_match('/^\d{4}-\d{2}-\d{2}$/', $max) === 1 && $max < $min) {
                         $fail(__('Batas tanggal akhir tidak boleh sebelum tanggal awal.'));
                     }
-                })
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::Date),
+                }),
+        ];
+    }
 
+    /**
+     * @param  array<string, string>  $preventEnter
+     * @return list<Component>
+     */
+    private static function timeComponents(array $preventEnter): array
+    {
+        return [
             TextInput::make('validation_rules.min_time')
                 ->label(__('Batas Jam Awal (HH:MM)'))
                 ->placeholder('07:00')
                 ->regex('/^([01]\d|2[0-3]):[0-5]\d$/')
-                ->extraInputAttributes($preventEnter)
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::Time),
+                ->extraInputAttributes($preventEnter),
 
             TextInput::make('validation_rules.max_time')
                 ->label(__('Batas Jam Akhir (HH:MM)'))
@@ -571,10 +654,17 @@ final class StepSectionsAndFieldsBuilder
                     if ($min !== '' && $max !== '' && $max < $min) {
                         $fail(__('Batas jam akhir tidak boleh sebelum jam awal.'));
                     }
-                })
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::Time),
+                }),
+        ];
+    }
 
-            // Konfigurasi File Upload
+    /**
+     * @param  array<string, string>  $preventEnter
+     * @return list<Component>
+     */
+    private static function fileUploadComponents(array $preventEnter): array
+    {
+        return [
             Select::make('options.allowed_extensions')
                 ->label(__('Ekstensi Berkas yang Diizinkan'))
                 ->multiple()
@@ -591,8 +681,7 @@ final class StepSectionsAndFieldsBuilder
                     'xlsx' => 'Excel (.xlsx)',
                     'txt' => __('Teks (.txt)'),
                 ])
-                ->default(['pdf', 'jpg', 'jpeg', 'png'])
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::FileUpload),
+                ->default(['pdf', 'jpg', 'jpeg', 'png']),
 
             TextInput::make('options.max_file_size_mb')
                 ->label(__('Ukuran Maksimal per Berkas (MB)'))
@@ -600,8 +689,7 @@ final class StepSectionsAndFieldsBuilder
                 ->minValue(1)
                 ->maxValue(10)
                 ->default(5)
-                ->extraInputAttributes($preventEnter)
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::FileUpload),
+                ->extraInputAttributes($preventEnter),
 
             TextInput::make('options.max_files')
                 ->label(__('Jumlah Maksimal Berkas'))
@@ -609,59 +697,319 @@ final class StepSectionsAndFieldsBuilder
                 ->minValue(1)
                 ->maxValue(5)
                 ->default(1)
-                ->extraInputAttributes($preventEnter)
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::FileUpload),
+                ->extraInputAttributes($preventEnter),
+        ];
+    }
 
-            // Konfigurasi Info Block
+    /**
+     * @param  array<string, string>  $preventEnter
+     * @return list<Component>
+     */
+    private static function infoBlockComponents(array $preventEnter): array
+    {
+        return [
             Textarea::make('options.content')
                 ->label(__('Isi Konten Informasi'))
                 ->rows(4)
-                ->columnSpanFull()
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::InfoBlock),
+                ->columnSpanFull(),
 
             TextInput::make('options.media_url')
                 ->label(__('Tautan Media / Banner Opsional'))
                 ->url()
                 ->columnSpanFull()
-                ->extraInputAttributes($preventEnter)
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) === DynamicFormFieldType::InfoBlock),
+                ->extraInputAttributes($preventEnter),
+        ];
+    }
 
-            // Pengaturan Bantuan & Status Wajib di bagian bawah kartu
-            TextInput::make('placeholder')
-                ->label(__('Placeholder Input (Opsional)'))
-                ->placeholder(__('Contoh teks samar di dalam kotak input'))
-                ->maxLength(255)
-                ->extraInputAttributes($preventEnter)
-                ->visible(fn (Get $get): bool => in_array(WizardStateOptionsHelper::fieldType($get), [
-                    DynamicFormFieldType::ShortText,
-                    DynamicFormFieldType::LongText,
-                    DynamicFormFieldType::Dropdown,
-                    DynamicFormFieldType::Date,
-                    DynamicFormFieldType::Time,
-                ], true)),
-
-            TextInput::make('help_text')
-                ->label(__('Teks Bantuan (Opsional)'))
-                ->placeholder(__('Petunjuk singkat di bawah pertanyaan'))
-                ->maxLength(500)
-                ->extraInputAttributes($preventEnter)
-                ->columnSpan(fn (Get $get): array => in_array(WizardStateOptionsHelper::fieldType($get), [
-                    DynamicFormFieldType::ShortText,
-                    DynamicFormFieldType::LongText,
-                    DynamicFormFieldType::Dropdown,
-                    DynamicFormFieldType::Date,
-                    DynamicFormFieldType::Time,
-                ], true) ? ['default' => 1, 'md' => 1] : ['default' => 1, 'md' => 2])
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) !== DynamicFormFieldType::InfoBlock),
-
-            Toggle::make('is_required')
-                ->label(__('Wajib Diisi'))
-                ->default(false)
-                ->columnSpanFull()
-                ->visible(fn (Get $get): bool => WizardStateOptionsHelper::fieldType($get) !== DynamicFormFieldType::InfoBlock),
-        ])
-            ->key('field_config', isInheritable: false)
+    private static function optionListViewField(
+        string $name,
+        string $label,
+        string $addLabel,
+        string $itemLabel,
+        string $itemPlaceholder,
+        string $keyPrefix,
+        int $defaultItems,
+        bool $withScore,
+    ): ViewField {
+        return ViewField::make($name)
+            ->label($label)
+            ->view('filament.resources.dynamic-forms.components.alpine-option-list-editor')
+            ->viewData([
+                'keyPrefix' => $keyPrefix,
+                'addLabel' => $addLabel,
+                'itemLabel' => $itemLabel,
+                'itemPlaceholder' => $itemPlaceholder,
+                'scoreLabel' => __('Skor Numerik (Opsional)'),
+                'scorePlaceholder' => __('Contoh: 5'),
+                'withScore' => $withScore,
+                'reorderable' => true,
+                'minItems' => 1,
+                'defaultItems' => $defaultItems,
+            ])
+            ->default(static fn (): array => self::makeStarterOptionItems($keyPrefix, $defaultItems, $withScore))
+            ->required()
             ->columnSpanFull()
-            ->columns(['default' => 1, 'md' => 2]);
+            ->rule(static fn (): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($withScore): void {
+                if (! is_array($value) || $value === []) {
+                    $fail(__('Minimal harus memiliki 1 item pilihan yang terisi.'));
+
+                    return;
+                }
+
+                $validCount = 0;
+                foreach (array_values($value) as $index => $item) {
+                    if (! is_array($item)) {
+                        $fail(__('Format item daftar pilihan tidak valid.'));
+
+                        return;
+                    }
+
+                    $itemText = trim((string) ($item['label'] ?? ''));
+                    if ($itemText === '') {
+                        $fail(__('Label pada baris ke-:number tidak boleh kosong.', ['number' => $index + 1]));
+
+                        return;
+                    }
+
+                    if (mb_strlen($itemText) > 255) {
+                        $fail(__('Label pada baris ke-:number maksimal 255 karakter.', ['number' => $index + 1]));
+
+                        return;
+                    }
+
+                    if ($withScore && isset($item['score']) && $item['score'] !== '' && ! is_numeric($item['score'])) {
+                        $fail(__('Skor numerik pada kolom ke-:number harus berupa angka.', ['number' => $index + 1]));
+
+                        return;
+                    }
+
+                    $validCount++;
+                }
+
+                if ($validCount === 0) {
+                    $fail(__('Minimal harus memiliki 1 item pilihan yang terisi.'));
+                }
+            });
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function makeStarterOptionItems(string $prefix, int $count, bool $withScore = false): array
+    {
+        $items = [];
+        for ($i = 0; $i < $count; $i++) {
+            $row = [
+                'key' => $prefix.'_auto_'.Str::lower(Str::random(5)),
+                'label' => '',
+            ];
+            if ($withScore) {
+                $row['score'] = null;
+            }
+            $items[] = $row;
+        }
+
+        return $items;
+    }
+
+    /**
+     * Rapikan kunci auto-generated (sec_auto_*, fld_auto_*, opt_auto_*, row_auto_*, col_auto_*)
+     * saat transisi Langkah 2 -> Langkah 3 tanpa mengubah kunci yang sudah direferensikan oleh logic_config.
+     *
+     * @param  array<int|string, mixed>  $sections
+     * @param  array<string, mixed>  $logicConfig
+     * @return array{0: array<int|string, mixed>, 1: bool}
+     */
+    private static function normalizeAutoKeysInSections(array $sections, array $logicConfig): array
+    {
+        $referencedKeys = self::collectReferencedLogicKeys($logicConfig);
+        $usedSectionKeys = [];
+        $usedFieldKeys = [];
+
+        foreach ($sections as $section) {
+            if (! is_array($section)) {
+                continue;
+            }
+            $sKey = strtolower(trim((string) ($section['section_key'] ?? '')));
+            if ($sKey !== '' && ! str_starts_with($sKey, 'sec_auto_')) {
+                $usedSectionKeys[] = $sKey;
+            }
+            foreach ((array) ($section['fields'] ?? []) as $field) {
+                if (! is_array($field)) {
+                    continue;
+                }
+                $fKey = strtolower(trim((string) ($field['field_key'] ?? '')));
+                if ($fKey !== '' && ! str_starts_with($fKey, 'fld_auto_')) {
+                    $usedFieldKeys[] = $fKey;
+                }
+            }
+        }
+
+        $changed = false;
+
+        foreach ($sections as $secId => $section) {
+            if (! is_array($section)) {
+                continue;
+            }
+
+            $currentSectionKey = trim((string) ($section['section_key'] ?? ''));
+            if (
+                ($currentSectionKey === '' || str_starts_with($currentSectionKey, 'sec_auto_'))
+                && ! isset($referencedKeys[$currentSectionKey])
+            ) {
+                $slug = Str::slug((string) ($section['title'] ?? ''), '_');
+                if ($slug !== '') {
+                    $newKey = WizardStateOptionsHelper::deduplicateKey(substr($slug, 0, 60), $usedSectionKeys);
+                    $sections[$secId]['section_key'] = $newKey;
+                    $usedSectionKeys[] = $newKey;
+                    $changed = true;
+                }
+            } elseif ($currentSectionKey !== '') {
+                $usedSectionKeys[] = strtolower($currentSectionKey);
+            }
+
+            if (! is_array($section['fields'] ?? null)) {
+                continue;
+            }
+
+            foreach ($section['fields'] as $fldId => $field) {
+                if (! is_array($field)) {
+                    continue;
+                }
+
+                $currentFieldKey = trim((string) ($field['field_key'] ?? ''));
+                if (
+                    ($currentFieldKey === '' || str_starts_with($currentFieldKey, 'fld_auto_'))
+                    && ! isset($referencedKeys[$currentFieldKey])
+                ) {
+                    $slug = Str::slug((string) ($field['label'] ?? ''), '_');
+                    if ($slug !== '') {
+                        $newKey = WizardStateOptionsHelper::deduplicateKey(substr($slug, 0, 60), $usedFieldKeys);
+                        $sections[$secId]['fields'][$fldId]['field_key'] = $newKey;
+                        $usedFieldKeys[] = $newKey;
+                        $changed = true;
+                    }
+                } elseif ($currentFieldKey !== '') {
+                    $usedFieldKeys[] = strtolower($currentFieldKey);
+                }
+
+                foreach (['choices' => 'opt', 'rows' => 'row', 'columns' => 'col'] as $optKey => $prefix) {
+                    if (! is_array($field['options'][$optKey] ?? null)) {
+                        continue;
+                    }
+
+                    [$updatedList, $listChanged] = self::normalizeAutoOptionKeys(
+                        $field['options'][$optKey],
+                        $prefix,
+                        $referencedKeys,
+                    );
+
+                    if ($listChanged) {
+                        $sections[$secId]['fields'][$fldId]['options'][$optKey] = $updatedList;
+                        $changed = true;
+                    }
+                }
+            }
+        }
+
+        return [$sections, $changed];
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $items
+     * @param  array<string, bool>  $referencedKeys
+     * @return array{0: array<int|string, mixed>, 1: bool}
+     */
+    private static function normalizeAutoOptionKeys(array $items, string $prefix, array $referencedKeys): array
+    {
+        $used = [];
+        $autoPrefix = $prefix.'_auto_';
+        foreach ($items as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $k = strtolower(trim((string) ($item['key'] ?? '')));
+            if ($k !== '' && ! str_starts_with($k, $autoPrefix)) {
+                $used[] = $k;
+            }
+        }
+
+        $changed = false;
+        foreach ($items as $idx => $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $currentKey = trim((string) ($item['key'] ?? ''));
+            if (
+                ($currentKey === '' || str_starts_with($currentKey, $autoPrefix))
+                && ! isset($referencedKeys[$currentKey])
+            ) {
+                $slug = Str::slug((string) ($item['label'] ?? ''), '_');
+                if ($slug !== '') {
+                    $newKey = WizardStateOptionsHelper::deduplicateKey(substr($slug, 0, 60), $used);
+                    $items[$idx]['key'] = $newKey;
+                    $used[] = $newKey;
+                    $changed = true;
+                }
+            } elseif ($currentKey !== '') {
+                $used[] = strtolower($currentKey);
+            }
+        }
+
+        return [$items, $changed];
+    }
+
+    /**
+     * @param  array<string, mixed>  $logicConfig
+     * @return array<string, bool>
+     */
+    private static function collectReferencedLogicKeys(array $logicConfig): array
+    {
+        $refs = [];
+
+        foreach ((array) ($logicConfig['section_jumps'] ?? []) as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            foreach (['section_key', 'target_section_key'] as $k) {
+                $v = trim((string) ($item[$k] ?? ''));
+                if ($v !== '') {
+                    $refs[$v] = true;
+                }
+            }
+        }
+
+        foreach ((array) ($logicConfig['choice_jumps'] ?? []) as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            foreach (['source_field_key', 'choice_key', 'go_to_section_key'] as $k) {
+                $v = trim((string) ($item[$k] ?? ''));
+                if ($v !== '') {
+                    $refs[$v] = true;
+                }
+            }
+        }
+
+        foreach ((array) ($logicConfig['visibility_rules'] ?? []) as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $target = trim((string) ($item['target_field_key'] ?? ''));
+            if ($target !== '') {
+                $refs[$target] = true;
+            }
+            foreach ((array) ($item['rules'] ?? []) as $rule) {
+                if (! is_array($rule)) {
+                    continue;
+                }
+                $src = trim((string) ($rule['source_field_key'] ?? ''));
+                if ($src !== '') {
+                    $refs[$src] = true;
+                }
+            }
+        }
+
+        return $refs;
     }
 }

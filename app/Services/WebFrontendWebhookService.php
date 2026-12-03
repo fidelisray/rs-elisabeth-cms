@@ -16,8 +16,13 @@ class WebFrontendWebhookService
      *
      * @throws \Throwable
      */
-    public function dispatch(string $module, string $event = 'content.updated', ?string $slug = null): bool
-    {
+    public function dispatch(
+        string $module,
+        string $event = 'content.updated',
+        ?string $slug = null,
+        ?int $timeoutSeconds = null,
+        ?int $connectTimeoutSeconds = null,
+    ): bool {
         $url = config('web_frontend.webhook_url');
         $consId = config('web_frontend.cons_id');
         $secretKey = config('web_frontend.secret_key');
@@ -51,13 +56,20 @@ class WebFrontendWebhookService
             $rawBody = json_encode($payload, JSON_THROW_ON_ERROR);
             $signature = $this->generateSignature($timestamp, $consId, $rawBody, $secretKey);
 
-            $response = Http::withHeaders([
+            $effectiveTimeout = max(1, $timeoutSeconds ?? (int) config('web_frontend.timeout', 5));
+            $pendingRequest = Http::withHeaders([
                 'X-Cons-ID' => $consId,
                 'X-Timestamp' => $timestamp,
                 'X-Signature' => $signature,
                 'Content-Type' => 'application/json',
                 'Accept' => 'application/json',
-            ])->timeout(config('web_frontend.timeout', 5))
+            ])->timeout($effectiveTimeout);
+
+            if ($connectTimeoutSeconds !== null) {
+                $pendingRequest = $pendingRequest->connectTimeout(max(1, $connectTimeoutSeconds));
+            }
+
+            $response = $pendingRequest
                 ->withBody($rawBody, 'application/json')
                 ->post($url);
 

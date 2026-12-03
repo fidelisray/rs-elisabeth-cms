@@ -24,6 +24,15 @@ return [
 
     'timeout' => (int) env('WEB_FRONTEND_WEBHOOK_TIMEOUT', 5),
 
+    // Batas waktu pendek ketika QUEUE_CONNECTION=sync agar kegagalan atau kelambatan Web Frontend
+    // tidak pernah menahan worker PHP-CGI/FPM mendekati gateway timeout.
+    'sync_timeout' => max(1, (int) env('WEB_FRONTEND_WEBHOOK_SYNC_TIMEOUT', 2)),
+
+    'sync_connect_timeout' => max(1, (int) env('WEB_FRONTEND_WEBHOOK_SYNC_CONNECT_TIMEOUT', 1)),
+
+    // Tunda eksekusi webhook sync hingga setelah respons HTTP terkirim (efektif pada PHP-FPM).
+    'dispatch_after_response_on_sync' => filter_var(env('WEB_FRONTEND_WEBHOOK_AFTER_RESPONSE_ON_SYNC', true), FILTER_VALIDATE_BOOLEAN),
+
     // Saat QUEUE_CONNECTION=sync (lingkungan lokal), kegagalan HTTP webhook tidak
     // menjatuhkan request simpan konten di Filament (tetap dicatat di log & telemetri).
     'fail_silently_on_sync' => filter_var(env('WEB_FRONTEND_WEBHOOK_FAIL_SILENTLY_ON_SYNC', true), FILTER_VALIDATE_BOOLEAN),

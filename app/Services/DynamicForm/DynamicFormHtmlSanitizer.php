@@ -9,7 +9,7 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
 class DynamicFormHtmlSanitizer
 {
-    private ?HtmlSanitizer $sanitizer = null;
+    private static ?HtmlSanitizer $sharedSanitizer = null;
 
     /**
      * Sanitasi HTML atau dokumen array TipTap dari RichEditor untuk deskripsi formulir dan bagian,
@@ -93,6 +93,10 @@ class DynamicFormHtmlSanitizer
             return null;
         }
 
+        if ($this->isEmptyTipTapDocument($input)) {
+            return null;
+        }
+
         try {
             return RichContentRenderer::make($input)->toUnsafeHtml();
         } catch (\Throwable) {
@@ -100,10 +104,43 @@ class DynamicFormHtmlSanitizer
         }
     }
 
+    /**
+     * Short-circuit dokumen TipTap kosong (mis. paragraf kosong default RichEditor)
+     * agar tidak memicu boot RichContentRenderer saat menyimpan banyak bagian.
+     *
+     * @param  array<string, mixed>  $doc
+     */
+    private function isEmptyTipTapDocument(array $doc): bool
+    {
+        if (($doc['type'] ?? null) !== 'doc') {
+            return false;
+        }
+
+        $content = $doc['content'] ?? null;
+        if (! is_array($content) || $content === []) {
+            return true;
+        }
+
+        foreach ($content as $node) {
+            if (! is_array($node)) {
+                return false;
+            }
+            if (($node['type'] ?? null) !== 'paragraph') {
+                return false;
+            }
+            $children = $node['content'] ?? [];
+            if (is_array($children) && $children !== []) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private function sanitizer(): HtmlSanitizer
     {
-        if ($this->sanitizer !== null) {
-            return $this->sanitizer;
+        if (self::$sharedSanitizer !== null) {
+            return self::$sharedSanitizer;
         }
 
         $config = (new HtmlSanitizerConfig)
@@ -133,8 +170,8 @@ class DynamicFormHtmlSanitizer
             ->dropElement('img')
             ->dropElement('svg');
 
-        $this->sanitizer = new HtmlSanitizer($config);
+        self::$sharedSanitizer = new HtmlSanitizer($config);
 
-        return $this->sanitizer;
+        return self::$sharedSanitizer;
     }
 }

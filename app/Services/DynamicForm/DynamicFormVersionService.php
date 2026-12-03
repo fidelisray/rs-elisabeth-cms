@@ -10,6 +10,7 @@ use App\Models\DynamicForm;
 use App\Models\DynamicFormField;
 use App\Models\DynamicFormSection;
 use App\Models\DynamicFormVersion;
+use App\Observers\WebFrontendWebhookObserver;
 use App\Support\ApiCacheInvalidator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -390,8 +391,9 @@ class DynamicFormVersionService
         array $rawSections,
         bool $createNextDraftOnlyIfChanged = true,
         bool $updatePublishedInPlaceIfEmpty = false,
+        bool $alreadyNormalized = false,
     ): DynamicFormVersion {
-        $normalized = $this->normalizeSectionsInput($rawSections);
+        $normalized = $alreadyNormalized ? array_values($rawSections) : $this->normalizeSectionsInput($rawSections);
 
         return DB::transaction(function () use ($form, $normalized, $createNextDraftOnlyIfChanged, $updatePublishedInPlaceIfEmpty): DynamicFormVersion {
             $draft = $form->latestDraftVersion();
@@ -424,9 +426,12 @@ class DynamicFormVersionService
                 $target = $draft;
             }
 
-            // Hapus dan tulis ulang sections & fields pada target version.
+            // Hapus dan tulis ulang sections & fields pada target version dengan bulk insert fields.
             $target->fields()->delete();
             $target->sections()->delete();
+
+            $now = now();
+            $fieldRows = [];
 
             foreach ($normalized as $sectionData) {
                 $section = DynamicFormSection::create([
@@ -439,7 +444,7 @@ class DynamicFormVersionService
                 ]);
 
                 foreach ($sectionData['fields'] as $fieldData) {
-                    DynamicFormField::create([
+                    $fieldRows[] = [
                         'dynamic_form_version_id' => $target->id,
                         'dynamic_form_section_id' => $section->id,
                         'field_key' => $fieldData['field_key'],
@@ -447,12 +452,20 @@ class DynamicFormVersionService
                         'label' => $fieldData['label'],
                         'help_text' => $fieldData['help_text'],
                         'placeholder' => $fieldData['placeholder'],
-                        'is_required' => $fieldData['is_required'],
-                        'sort_order' => $fieldData['sort_order'],
-                        'options' => $fieldData['options'],
-                        'validation_rules' => $fieldData['validation_rules'],
-                        'conditional_logic' => $fieldData['conditional_logic'],
-                    ]);
+                        'is_required' => (bool) $fieldData['is_required'],
+                        'sort_order' => (int) $fieldData['sort_order'],
+                        'options' => json_encode($fieldData['options'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                        'validation_rules' => json_encode($fieldData['validation_rules'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                        'conditional_logic' => json_encode($fieldData['conditional_logic'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+            }
+
+            if ($fieldRows !== []) {
+                foreach (array_chunk($fieldRows, 200) as $chunk) {
+                    DynamicFormField::insert($chunk);
                 }
             }
 
@@ -657,23 +670,25 @@ class DynamicFormVersionService
 
             $locale = in_array($newLocale, ['id', 'en'], true) ? $newLocale : $source->locale;
 
-            $copy = DynamicForm::create([
-                'title' => $title,
-                'slug' => $slug,
-                'description' => $source->description,
-                'mode' => $source->mode,
-                'locale' => $locale,
-                'status' => DynamicFormStatus::Draft,
-                'published_version_id' => null,
-                'starts_at' => $source->starts_at,
-                'ends_at' => $source->ends_at,
-                'max_responses' => $source->max_responses,
-                'allow_multiple_submissions' => $source->allow_multiple_submissions,
-                'is_public_listed' => (bool) $source->is_public_listed,
-                'ticket_prefix' => $source->ticket_prefix,
-                'confirmation_message' => $source->confirmation_message,
-                'closed_message' => $source->closed_message,
-            ]);
+            $copy = WebFrontendWebhookObserver::withoutDispatching(
+                static fn (): DynamicForm => DynamicForm::create([
+                    'title' => $title,
+                    'slug' => $slug,
+                    'description' => $source->description,
+                    'mode' => $source->mode,
+                    'locale' => $locale,
+                    'status' => DynamicFormStatus::Draft,
+                    'published_version_id' => null,
+                    'starts_at' => $source->starts_at,
+                    'ends_at' => $source->ends_at,
+                    'max_responses' => $source->max_responses,
+                    'allow_multiple_submissions' => $source->allow_multiple_submissions,
+                    'is_public_listed' => (bool) $source->is_public_listed,
+                    'ticket_prefix' => $source->ticket_prefix,
+                    'confirmation_message' => $source->confirmation_message,
+                    'closed_message' => $source->closed_message,
+                ])
+            );
 
             if ($sectionsData !== []) {
                 $this->syncDraftStructure($copy, $sectionsData, false);

@@ -2,26 +2,35 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DynamicFormMode;
+use App\Filament\Resources\DynamicForms\Pages\CreateDynamicForm;
+use App\Filament\Resources\DynamicForms\Pages\EditDynamicForm;
 use App\Jobs\SendCacheInvalidationWebhookJob;
 use App\Models\Article;
 use App\Models\BannerPromotion;
 use App\Models\Doctor;
+use App\Models\DynamicForm;
 use App\Models\FacilityService;
 use App\Models\News;
 use App\Models\Promotion;
 use App\Models\RoomFacility;
+use App\Models\User;
 use App\Services\DoctorApiService;
 use App\Services\DoctorSyncService;
+use App\Services\DynamicForm\DynamicFormVersionService;
 use App\Services\WebFrontendWebhookService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
+use Tests\Concerns\SeedsTestRolesAndUsers;
 use Tests\TestCase;
 
 class WebFrontendWebhookTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsTestRolesAndUsers;
 
     protected function setUp(): void
     {
@@ -360,5 +369,98 @@ class WebFrontendWebhookTest extends TestCase
                 && $body['event'] === 'content.updated'
                 && $body['slug'] === 'survei-igd';
         });
+    }
+
+    public function test_dynamic_form_draft_saves_send_zero_webhooks_and_publish_sends_single_webhook(): void
+    {
+        $this->seedDefaultTestUsersAndRoles();
+        $marketing = User::where('email', 'marketing@rs-elisabeth.com')->firstOrFail();
+        $marketing->update(['must_change_password' => false]);
+        $this->actingAs($marketing);
+
+        // 1. Membuat Dynamic Form berstatus Draft tidak mengirim webhook ke Web Frontend (0 HTTP call)
+        Http::fake(['*' => Http::response(['success' => true], 200)]);
+
+        Livewire::test(CreateDynamicForm::class)
+            ->fillForm([
+                'title' => 'Form Draft Tanpa Webhook',
+                'slug' => 'form-draft-tanpa-webhook',
+                'mode' => DynamicFormMode::Questionnaire->value,
+                'locale' => 'id',
+                'sections' => [[
+                    'section_key' => 'sec_1',
+                    'title' => 'Bagian 1',
+                    'fields' => [[
+                        'field_key' => 'nama',
+                        'type' => 'short_text',
+                        'label' => 'Nama',
+                    ]],
+                ]],
+                'publish_now' => false,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        Http::assertNothingSent();
+
+        // 2. Mengedit & menduplikasi Draft yang tetap Draft tetap mengirim 0 webhook
+        $draftForm = DynamicForm::where('slug', 'form-draft-tanpa-webhook')->firstOrFail();
+        Livewire::test(EditDynamicForm::class, ['record' => $draftForm->getRouteKey()])
+            ->set('data.title', 'Form Draft Revisi')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        app(DynamicFormVersionService::class)->duplicateForm($draftForm, 'Salinan Draft');
+        Http::assertNothingSent();
+
+        // 3. Membuat sekaligus mempublikasikan Dynamic Form mengirim tepat 1 webhook (bukan 2 duplikat)
+        Http::fake(['*' => Http::response(['success' => true], 200)]);
+
+        Livewire::test(CreateDynamicForm::class)
+            ->fillForm([
+                'title' => 'Form Publish Tunggal',
+                'slug' => 'form-publish-tunggal',
+                'mode' => DynamicFormMode::Questionnaire->value,
+                'locale' => 'id',
+                'sections' => [[
+                    'section_key' => 'sec_1',
+                    'title' => 'Bagian 1',
+                    'fields' => [[
+                        'field_key' => 'skor',
+                        'type' => 'rating',
+                        'label' => 'Skor',
+                    ]],
+                ]],
+                'publish_now' => true,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        Http::assertSentCount(1);
+        Http::assertSent(static function (Request $request): bool {
+            $body = json_decode($request->body(), true);
+
+            return $body['module'] === 'dynamic_forms'
+                && $body['event'] === 'content.created'
+                && $body['slug'] === 'form-publish-tunggal';
+        });
+
+        // 4. Mengedit Dynamic Form terpublikasi & menekan tombol header Publikasikan Versi masing-masing mengirim tepat 1 webhook
+        $publishedForm = DynamicForm::where('slug', 'form-publish-tunggal')->firstOrFail();
+
+        Http::fake(['*' => Http::response(['success' => true], 200)]);
+        Livewire::test(EditDynamicForm::class, ['record' => $publishedForm->getRouteKey()])
+            ->set('data.title', 'Form Publish Tunggal Revisi')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        Http::assertSentCount(1);
+
+        Http::fake(['*' => Http::response(['success' => true], 200)]);
+        Livewire::test(EditDynamicForm::class, ['record' => $publishedForm->getRouteKey()])
+            ->callAction('publish')
+            ->assertHasNoErrors();
+
+        Http::assertSentCount(1);
     }
 }

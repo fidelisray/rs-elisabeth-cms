@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Enums\DynamicFormStatus;
 use App\Jobs\SendCacheInvalidationWebhookJob;
 use App\Models\Article;
 use App\Models\AuditLog;
@@ -17,6 +18,11 @@ use Illuminate\Database\Eloquent\Model;
 class WebFrontendWebhookObserver
 {
     private static int $suppressedDepth = 0;
+
+    public static function isSuppressed(): bool
+    {
+        return self::$suppressedDepth > 0;
+    }
 
     /**
      * Tahan sementara dispatch webhook per-baris untuk operasi sinkronisasi massal
@@ -64,11 +70,15 @@ class WebFrontendWebhookObserver
             return;
         }
 
+        if ($model instanceof DynamicForm && ! $this->dynamicFormAffectsPublicState($model)) {
+            return;
+        }
+
         $module = $this->getModule($model);
         if ($module) {
             $event = $model->wasRecentlyCreated ? 'content.created' : 'content.updated';
             $slug = $model->slug ?? null;
-            SendCacheInvalidationWebhookJob::dispatch($module, $event, $slug)->afterCommit();
+            SendCacheInvalidationWebhookJob::dispatchForApplication($module, $event, $slug);
         }
     }
 
@@ -81,11 +91,33 @@ class WebFrontendWebhookObserver
             return;
         }
 
+        if (
+            $model instanceof DynamicForm
+            && $model->status === DynamicFormStatus::Draft
+            && $model->published_version_id === null
+        ) {
+            return;
+        }
+
         $module = $this->getModule($model);
         if ($module) {
             $slug = $model->slug ?? null;
-            SendCacheInvalidationWebhookJob::dispatch($module, 'content.deleted', $slug)->afterCommit();
+            SendCacheInvalidationWebhookJob::dispatchForApplication($module, 'content.deleted', $slug);
         }
+    }
+
+    private function dynamicFormAffectsPublicState(DynamicForm $form): bool
+    {
+        if ($form->status !== DynamicFormStatus::Draft || $form->published_version_id !== null) {
+            return true;
+        }
+
+        $originalStatus = $form->getOriginal('status');
+        if ($originalStatus instanceof DynamicFormStatus) {
+            return $originalStatus !== DynamicFormStatus::Draft;
+        }
+
+        return is_string($originalStatus) && $originalStatus !== '' && $originalStatus !== DynamicFormStatus::Draft->value;
     }
 
     /**

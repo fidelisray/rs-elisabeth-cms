@@ -9,6 +9,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class SendCacheInvalidationWebhookJob implements ShouldQueue
@@ -50,6 +51,27 @@ class SendCacheInvalidationWebhookJob implements ShouldQueue
         $this->dispatchedAt = $dispatchedAt ?? microtime(true);
     }
 
+    public static function dispatchForApplication(
+        string $module,
+        string $event = 'content.updated',
+        ?string $slug = null,
+    ): void {
+        $useAfterResponse = config('queue.default') === 'sync'
+            && ! app()->runningInConsole()
+            && ! app()->runningUnitTests()
+            && (bool) config('web_frontend.dispatch_after_response_on_sync', true);
+
+        if ($useAfterResponse) {
+            DB::afterCommit(static function () use ($module, $event, $slug): void {
+                self::dispatchAfterResponse($module, $event, $slug);
+            });
+
+            return;
+        }
+
+        self::dispatch($module, $event, $slug)->afterCommit();
+    }
+
     /**
      * Execute the job.
      */
@@ -65,9 +87,16 @@ class SendCacheInvalidationWebhookJob implements ShouldQueue
         }
 
         $startedAt = microtime(true);
+        $isSyncExecution = $this->isRunningSynchronously();
 
         try {
-            $delivered = $service->dispatch($this->module, $this->event, $this->slug);
+            $delivered = $service->dispatch(
+                module: $this->module,
+                event: $this->event,
+                slug: $this->slug,
+                timeoutSeconds: $isSyncExecution ? (int) config('web_frontend.sync_timeout', 2) : null,
+                connectTimeoutSeconds: $isSyncExecution ? (int) config('web_frontend.sync_connect_timeout', 1) : null,
+            );
         } catch (\Throwable $e) {
             if ($this->shouldFailSilentlyOnSync()) {
                 return;
@@ -108,12 +137,17 @@ class SendCacheInvalidationWebhookJob implements ShouldQueue
         return false;
     }
 
+    private function isRunningSynchronously(): bool
+    {
+        return $this->job === null || $this->job->getConnectionName() === 'sync';
+    }
+
     private function shouldFailSilentlyOnSync(): bool
     {
         if (! (bool) config('web_frontend.fail_silently_on_sync', true)) {
             return false;
         }
 
-        return $this->job === null || $this->job->getConnectionName() === 'sync';
+        return $this->isRunningSynchronously();
     }
 }
