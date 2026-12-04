@@ -7,7 +7,7 @@ services:
       context: .
       target: fpm_app
     # image: fidelisray/rs-elisabeth-cms:latest
-    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:latest
+    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
     container_name: rses_cms_app
     restart: unless-stopped
     env_file:
@@ -46,7 +46,7 @@ services:
   # ---------------------------------------------------------
   cms_worker:
     # image: fidelisray/rs-elisabeth-cms:latest
-    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:latest
+    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
     container_name: rses_cms_worker
     restart: unless-stopped
     env_file:
@@ -81,7 +81,7 @@ services:
   # ---------------------------------------------------------
   cms_scheduler:
     # image: fidelisray/rs-elisabeth-cms:latest
-    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:latest
+    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
     container_name: rses_cms_scheduler
     restart: unless-stopped
     init: true
@@ -127,7 +127,14 @@ services:
       - public_assets:/var/www/html/public:ro
     healthcheck:
       test:
-        ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/up"]
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://localhost/up",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3

@@ -457,7 +457,7 @@ class SiteTheme extends Model
 
                 if ($conflict !== null) {
                     throw ValidationException::withMessages([
-                        'is_active' => __('Jadwal aktif bentrok dengan kampanye ":name" (:schedule). Sesuaikan jadwal atau nonaktifkan salah satu kampanye.', [
+                        'is_active' => __('Jadwal aktif bentrok dengan Tema ":name" (:schedule). Sesuaikan jadwal atau nonaktifkan salah satu Tema.', [
                             'name' => $conflict->name,
                             'schedule' => $conflict->scheduleSummary(),
                         ]),

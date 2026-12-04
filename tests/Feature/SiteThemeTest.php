@@ -15,6 +15,9 @@ use App\Models\SiteTheme;
 use App\Models\User;
 use App\Services\ContentPreviewService;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Field;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
@@ -375,5 +378,100 @@ class SiteThemeTest extends TestCase
         $this->assertTrue($deleted);
         $this->assertDatabaseMissing('site_themes', ['id' => $theme->id]);
         Storage::disk('media-test')->assertMissing('site-themes/natal-art.webp');
+    }
+
+    public function test_site_theme_form_uses_side_by_side_bilingual_fields_hover_hints_and_upload_helper_text(): void
+    {
+        $this->actingAs($this->marketing);
+
+        $component = Livewire::test(CreateSiteTheme::class);
+        $html = $component->html();
+        $schema = $component->instance()->form;
+
+        // 1. Tidak ada deskripsi Section, tab bahasa terpisah, placeholder Penghapusan, maupun jargon lama
+        $this->assertStringNotContainsString('Hanya Super Admin yang dapat memulihkannya.', $html);
+        $this->assertStringNotContainsString('greeting-locale-id', $html);
+        $this->assertStringNotContainsString('Bawaan preset', $html);
+        $this->assertStringNotContainsString('reduced motion', $html);
+        $this->assertNull($schema->getComponentByStatePath('trash_notice', withHidden: true));
+
+        $collectComponents = static function (array $items) use (&$collectComponents): array {
+            $flat = [];
+            foreach ($items as $item) {
+                $flat[] = $item;
+                foreach ($item->getChildSchemas(withHidden: true) as $childSchema) {
+                    $flat = [...$flat, ...$collectComponents($childSchema->getComponents(withActions: false, withHidden: true))];
+                }
+            }
+
+            return $flat;
+        };
+
+        $allComponents = $collectComponents($schema->getComponents(withActions: false, withHidden: true));
+        foreach ($allComponents as $item) {
+            $this->assertNotInstanceOf(Tabs::class, $item, 'SiteThemeForm should keep bilingual ID/EN fields side-by-side instead of tabs.');
+
+            if ($item instanceof Section) {
+                $this->assertNull($item->getDescription(), "Section [{$item->getHeading()}] should not render a verbose description.");
+            }
+
+            if ($item instanceof Field) {
+                $belowContent = $item->getChildSchema(Field::BELOW_CONTENT_SCHEMA_KEY)?->getComponents(withActions: false, withHidden: true) ?? [];
+
+                if ($item->getName() === 'greeting_artwork_path') {
+                    $this->assertNotEmpty($belowContent, 'Artwork FileUpload must keep WebP helperText below the field.');
+                    $this->assertNull($item->getHint(), 'Artwork FileUpload must not render a FieldInfoHint icon.');
+                } else {
+                    $this->assertEmpty($belowContent, "Field [{$item->getName()}] should not render permanent helper text.");
+                }
+            }
+        }
+
+        // 2. is_active, starts_at, ends_at tetap non-live(); theme_key & greeting_modal_enabled tetap live()
+        $this->assertFalse($schema->getComponentByStatePath('is_active', withHidden: true)->isLive());
+        $this->assertFalse($schema->getComponentByStatePath('starts_at', withHidden: true)->isLive());
+        $this->assertFalse($schema->getComponentByStatePath('ends_at', withHidden: true)->isLive());
+        $this->assertTrue($schema->getComponentByStatePath('theme_key', withHidden: true)->isLive());
+        $this->assertTrue($schema->getComponentByStatePath('greeting_modal_enabled', withHidden: true)->isLive());
+
+        // 3. 10 ikon info hover (delay 3000 ms, tanpa atribut title ganda), placeholder awam, & helper text upload WebP terender
+        $this->assertSame(10, substr_count($html, 'data-rse-field-hint="1"'));
+        $this->assertStringContainsString('data-rse-hide-delay="3000"', $html);
+        $this->assertStringNotContainsString('title="Info:', $html);
+        $this->assertStringContainsString('aria-expanded', $html);
+        $this->assertStringContainsString('role="note"', $html);
+        $this->assertStringContainsString('Contoh: Tema Natal 2026', $html);
+        $this->assertStringContainsString('Contoh: Selamat Hari Natal 2026', $html);
+        $this->assertStringContainsString('Langsung tayang jika kosong', $html);
+        $this->assertStringContainsString('resolusi ideal 960x540', $html);
+        $this->assertStringContainsString('Label Atas (Indonesia)', $html);
+        $this->assertStringContainsString('Label Atas (English)', $html);
+
+        // 4. Mengisi 5 pasangan field side-by-side ID dan EN menyimpan pasangan dwibahasa secara utuh
+        $component
+            ->fillForm([
+                'name' => 'Natal Side By Side',
+                'theme_key' => SiteThemePreset::Christmas->value,
+                'campaign_version' => 'christmas-side-v1',
+                'is_active' => false,
+                'greeting_modal_enabled' => true,
+                'greeting_badge' => ['id' => 'Ucapan Natal RS', 'en' => 'RS Christmas Greeting'],
+                'greeting_title' => ['id' => 'Selamat Natal', 'en' => 'Merry Christmas'],
+                'greeting_message' => ['id' => 'Damai sejahtera bagi Anda.', 'en' => 'Peace and joy to you.'],
+                'greeting_cta_label' => ['id' => 'Lihat Promo', 'en' => 'View Promos'],
+                'greeting_artwork_alt' => ['id' => 'Ilustrasi Natal', 'en' => 'Christmas artwork'],
+                'greeting_cta_url' => '/promotions',
+                'greeting_frequency_hours' => 48,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $saved = SiteTheme::query()->where('name', 'Natal Side By Side')->firstOrFail();
+        $this->assertSame(['id' => 'Ucapan Natal RS', 'en' => 'RS Christmas Greeting'], $saved->localizedPair('greeting_badge'));
+        $this->assertSame(['id' => 'Selamat Natal', 'en' => 'Merry Christmas'], $saved->localizedPair('greeting_title'));
+        $this->assertSame(['id' => 'Damai sejahtera bagi Anda.', 'en' => 'Peace and joy to you.'], $saved->localizedPair('greeting_message'));
+        $this->assertSame(['id' => 'Lihat Promo', 'en' => 'View Promos'], $saved->localizedPair('greeting_cta_label'));
+        $this->assertSame(['id' => 'Ilustrasi Natal', 'en' => 'Christmas artwork'], $saved->localizedPair('greeting_artwork_alt'));
+        $this->assertSame(48, $saved->greeting_frequency_hours);
     }
 }

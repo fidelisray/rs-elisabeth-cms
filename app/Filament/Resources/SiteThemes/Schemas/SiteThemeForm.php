@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Filament\Resources\SiteThemes\Schemas;
 
 use App\Enums\SiteThemePreset;
+use App\Filament\Support\FieldInfoHint;
 use App\Filament\Support\WebpUploadFieldHelper;
 use App\Models\SiteTheme;
 use Closure;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -30,14 +30,13 @@ class SiteThemeForm
 
         return $schema
             ->components([
-                Section::make(__('Identitas & Preset Tema'))
-                    ->description(__('Pilih preset tema musiman yang tersedia dan beri nama kampanye untuk memudahkan penjadwalan.'))
+                Section::make(__('Identitas Tema'))
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
                         TextInput::make('name')
-                            ->label(__('Nama Kampanye'))
-                            ->placeholder(__('Contoh: Natal 2026 - Classic Festive'))
+                            ->label(__('Nama Tema'))
+                            ->placeholder(__('Contoh: Tema Natal 2026'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(120)
@@ -64,37 +63,39 @@ class SiteThemeForm
                             ->validationMessages([
                                 'in' => __('Preset tema yang dipilih belum tersedia untuk diaktifkan.'),
                             ])
-                            ->helperText(__('Preset berlabel "Segera Hadir" akan terbuka otomatis setelah aset desainnya dirilis pada website publik.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Pilih desain tema yang tersedia. Pilihan bertanda Segera Hadir akan aktif setelah aset desainnya siap.'),
+                                fn (): string => __('Preset Tema'),
+                            )),
 
                         TextInput::make('campaign_version')
-                            ->label(__('Versi Kampanye'))
-                            ->placeholder('christmas-2026-v1')
+                            ->label(__('Versi Tema'))
+                            ->placeholder(__('Contoh: christmas-2026-v1'))
                             ->default(fn (): string => SiteThemePreset::Christmas->defaultCampaignVersion())
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(80)
                             ->regex('/^[a-zA-Z0-9._-]+$/')
                             ->validationMessages([
-                                'regex' => __('Versi kampanye hanya boleh berisi huruf, angka, titik (.), garis bawah (_), dan tanda hubung (-).'),
+                                'regex' => __('Versi Tema hanya boleh berisi huruf, angka, titik (.), garis bawah (_), dan tanda hubung (-).'),
                             ])
-                            ->helperText(__('Gunakan tombol "Tampilkan Ulang Modal" jika ingin menampilkan ulang modal ucapan ke pengunjung yang sudah menutupnya.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Kode penanda edisi tema (misal v1 ke v2). Ubah kode ini agar popup ucapan muncul lagi ke pengunjung yang sebelumnya sudah menutupnya.'),
+                                fn (): string => __('Versi Tema'),
+                            )),
                     ]),
 
-                Section::make(__('Jadwal Tayang & Status Aktif (WIB)'))
-                    ->description(__('Atur kapan tema musiman aktif secara otomatis. Sistem mencegah jadwal aktif saling tumpang tindih.'))
+                Section::make(__('Jadwal (WIB)'))
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
-                        Placeholder::make('trash_notice')
-                            ->label(__('Penghapusan'))
-                            ->content(__('Konten yang dihapus tidak tampil di website. Hanya Super Admin yang dapat memulihkannya.'))
-                            ->columnSpanFull(),
-
                         Toggle::make('is_active')
-                            ->label(__('Aktifkan Kampanye Tema'))
+                            ->label(__('Aktifkan Tema'))
                             ->default(false)
-                            ->live()
-                            ->helperText(__('Nonaktifkan untuk menyimpan sebagai Draf tanpa mengubah tampilan website publik. Gunakan tombol "Pratinjau di Web" untuk meninjau Draf terlebih dahulu.'))
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Jika mati, tema tersimpan sebagai draf dan belum tampil di website. Nyalakan agar tema tayang sesuai jadwal.'),
+                                fn (): string => __('Aktifkan Tema'),
+                            ))
                             ->rules([
                                 fn (Get $get, ?Model $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $record, $timezone): void {
                                     if (! (bool) $value) {
@@ -115,7 +116,7 @@ class SiteThemeForm
                                     );
 
                                     if ($conflict !== null) {
-                                        $fail(__('Jadwal aktif bentrok dengan kampanye ":name" (:schedule). Sesuaikan jadwal atau nonaktifkan salah satu kampanye.', [
+                                        $fail(__('Jadwal aktif bentrok dengan Tema ":name" (:schedule). Sesuaikan jadwal atau nonaktifkan salah satu Tema.', [
                                             'name' => $conflict->name,
                                             'schedule' => $conflict->scheduleSummary(),
                                         ]));
@@ -125,65 +126,78 @@ class SiteThemeForm
                             ->columnSpanFull(),
 
                         DateTimePicker::make('starts_at')
-                            ->label(__('Waktu Mulai (WIB, Opsional)'))
+                            ->label(__('Waktu Mulai'))
+                            ->placeholder(__('Langsung tayang jika kosong'))
                             ->timezone($timezone)
                             ->seconds(false)
                             ->native(false)
                             ->nullable()
-                            ->live()
-                            ->helperText(__('Kosongkan agar langsung tayang segera setelah toggle Aktif dinyalakan.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Kosongkan jika ingin tema langsung tayang begitu status Aktif dinyalakan.'),
+                                fn (): string => __('Waktu Mulai'),
+                            )),
 
                         DateTimePicker::make('ends_at')
-                            ->label(__('Waktu Berakhir (WIB, Opsional)'))
+                            ->label(__('Waktu Berakhir'))
+                            ->placeholder(__('Tayang terus sampai dimatikan'))
                             ->timezone($timezone)
                             ->seconds(false)
                             ->native(false)
                             ->nullable()
                             ->after('starts_at')
-                            ->live()
                             ->validationMessages([
                                 'after' => __('Waktu berakhir harus lebih lambat dari waktu mulai.'),
                             ])
-                            ->helperText(__('Kosongkan agar tema tetap tayang hingga dinonaktifkan secara manual. Website otomatis kembali ke tema standar setelah melewati waktu berakhir.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Kosongkan agar tema terus tayang sampai dimatikan manual. Jika diisi, website otomatis kembali normal setelah waktu ini.'),
+                                fn (): string => __('Waktu Berakhir'),
+                            )),
                     ]),
 
-                Section::make(__('Kontrol Efek Visual & Modal Ucapan'))
-                    ->description(__('Kendalikan elemen dekoratif secara terpisah. Area klinis kritis (IGD, Darurat, WhatsApp, dan logo resmi RS) selalu dilindungi otomatis.'))
+                Section::make(__('Efek Visual'))
                     ->columnSpanFull()
                     ->columns(3)
                     ->schema([
                         Toggle::make('snow_enabled')
-                            ->label(__('Efek Salju / Partikel Ringan'))
+                            ->label(__('Efek Salju'))
                             ->default(true)
-                            ->helperText(__('Otomatis nonaktif untuk pengunjung dengan preferensi reduced motion.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Menampilkan efek salju halus di website. Efek ini otomatis berhenti pada perangkat pengunjung yang menonaktifkan animasi.'),
+                                fn (): string => __('Efek Salju'),
+                            )),
 
                         Toggle::make('ornaments_enabled')
-                            ->label(__('Ornamen Dekoratif Tema'))
+                            ->label(__('Ornamen Tema'))
                             ->default(true)
-                            ->helperText(__('Menampilkan aksen dekoratif pada header, hero, pembatas judul, dan footer.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Menambahkan hiasan tema di bagian atas, banner utama, dan bagian bawah halaman. Tombol IGD, WhatsApp, dan logo rumah sakit tetap tampil normal.'),
+                                fn (): string => __('Ornamen Tema'),
+                            )),
 
                         Toggle::make('greeting_modal_enabled')
-                            ->label(__('Modal Ucapan Musiman'))
+                            ->label(__('Popup Ucapan'))
                             ->default(true)
                             ->live()
-                            ->helperText(__('Menampilkan kartu ucapan musiman pada kunjungan pertama sesuai jeda jam.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Menampilkan kartu ucapan otomatis saat pengunjung membuka website. Anda dapat menyesuaikan isinya pada bagian Popup Ucapan di bawah.'),
+                                fn (): string => __('Popup Ucapan'),
+                            )),
                     ]),
 
-                Section::make(__('Kustomisasi Modal Ucapan (Opsional, ID & EN)'))
-                    ->description(__('Biarkan kosong jika ingin memakai teks ucapan bawaan preset. Isi untuk menyesuaikan pesan promosi atau ucapan khusus rumah sakit.'))
+                Section::make(__('Popup Ucapan'))
                     ->columnSpanFull()
                     ->columns(2)
                     ->collapsible()
                     ->visible(fn (Get $get): bool => (bool) $get('greeting_modal_enabled'))
                     ->schema([
                         TextInput::make('greeting_badge.id')
-                            ->label(__('Label Lencana (Indonesia)'))
+                            ->label(__('Label Atas (Indonesia)'))
                             ->placeholder(__('Contoh: Ucapan Natal RS Elisabeth'))
                             ->maxLength(80)
                             ->clearErrorOnInput(),
 
                         TextInput::make('greeting_badge.en')
-                            ->label(__('Label Lencana (English)'))
+                            ->label(__('Label Atas (English)'))
                             ->placeholder(__('Contoh: RS Elisabeth Christmas Greeting'))
                             ->maxLength(80)
                             ->clearErrorOnInput(),
@@ -202,33 +216,33 @@ class SiteThemeForm
 
                         Textarea::make('greeting_message.id')
                             ->label(__('Pesan Ucapan (Indonesia)'))
-                            ->placeholder(__('Pesan hangat untuk pasien dan keluarga dalam Bahasa Indonesia...'))
+                            ->placeholder(__('Tulis pesan ucapan untuk pasien dan keluarga'))
                             ->rows(3)
                             ->maxLength(500)
                             ->clearErrorOnInput(),
 
                         Textarea::make('greeting_message.en')
                             ->label(__('Pesan Ucapan (English)'))
-                            ->placeholder(__('Warm seasonal message for patients and families in English...'))
+                            ->placeholder(__('Tulis pesan ucapan dalam Bahasa Inggris'))
                             ->rows(3)
                             ->maxLength(500)
                             ->clearErrorOnInput(),
 
                         TextInput::make('greeting_cta_label.id')
-                            ->label(__('Teks Tombol CTA (Indonesia)'))
+                            ->label(__('Teks Tombol (Indonesia)'))
                             ->placeholder(__('Contoh: Lihat Promo Natal'))
                             ->maxLength(80)
                             ->clearErrorOnInput(),
 
                         TextInput::make('greeting_cta_label.en')
-                            ->label(__('Teks Tombol CTA (English)'))
-                            ->placeholder(__('Contoh: Explore Christmas Promos'))
+                            ->label(__('Teks Tombol (English)'))
+                            ->placeholder(__('Contoh: View Christmas Promos'))
                             ->maxLength(80)
                             ->clearErrorOnInput(),
 
                         TextInput::make('greeting_cta_url')
-                            ->label(__('Tautan Tombol CTA (Opsional)'))
-                            ->placeholder('/promotions')
+                            ->label(__('Tautan Tombol'))
+                            ->placeholder(__('Contoh: /promotions atau https://...'))
                             ->maxLength(255)
                             ->clearErrorOnInput()
                             ->rules([
@@ -238,10 +252,14 @@ class SiteThemeForm
                                     }
                                 },
                             ])
-                            ->helperText(__('Gunakan path internal seperti /promotions atau URL lengkap https://...')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Halaman tujuan saat tombol diklik. Isi alamat halaman website (contoh: /promotions) atau tautan lengkap (https://...), atau kosongkan jika tanpa tombol.'),
+                                fn (): string => __('Tautan Tombol'),
+                            )),
 
                         TextInput::make('greeting_frequency_hours')
-                            ->label(__('Jeda Tampil Ulang Modal (Jam)'))
+                            ->label(__('Jeda Tampil'))
+                            ->placeholder('24')
                             ->numeric()
                             ->integer()
                             ->minValue(1)
@@ -250,10 +268,13 @@ class SiteThemeForm
                             ->required()
                             ->suffix(__('jam'))
                             ->clearErrorOnInput()
-                            ->helperText(__('Batas waktu tunggu (1 sampai 720 jam) sebelum modal muncul lagi pada pengunjung yang sama.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Lama waktu tunggu sebelum popup ucapan muncul lagi pada pengunjung yang sama (1 sampai 720 jam).'),
+                                fn (): string => __('Jeda Tampil'),
+                            )),
 
                         FileUpload::make('greeting_artwork_path')
-                            ->label(__('Artwork / Ilustrasi Modal (Opsional)'))
+                            ->label(__('Gambar Ucapan (Opsional)'))
                             ->nullable()
                             ->clearErrorOnChange()
                             ->disk(config('filesystems.media_disk'))
@@ -272,14 +293,14 @@ class SiteThemeForm
                         WebpUploadFieldHelper::statusPlaceholder('greeting_artwork_path'),
 
                         TextInput::make('greeting_artwork_alt.id')
-                            ->label(__('Teks Alt Gambar (Indonesia)'))
-                            ->placeholder(__('Deskripsi singkat ilustrasi untuk aksesibilitas...'))
+                            ->label(__('Deskripsi Gambar (Indonesia)'))
+                            ->placeholder(__('Contoh: Ilustrasi ucapan Natal RS St. Elisabeth'))
                             ->maxLength(160)
                             ->clearErrorOnInput(),
 
                         TextInput::make('greeting_artwork_alt.en')
-                            ->label(__('Teks Alt Gambar (English)'))
-                            ->placeholder(__('Brief illustration description for accessibility...'))
+                            ->label(__('Deskripsi Gambar (English)'))
+                            ->placeholder(__('Contoh: RS St. Elisabeth Christmas greeting illustration'))
                             ->maxLength(160)
                             ->clearErrorOnInput(),
                     ]),
