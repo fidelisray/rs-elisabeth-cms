@@ -11,6 +11,7 @@ use App\Filament\Resources\CrmLeads\Pages\ListCrmLeads;
 use App\Filament\Resources\CrmLeads\Pages\ViewCrmLead;
 use App\Models\AuditLog;
 use App\Models\CrmLead;
+use App\Models\CrmLeadTopic;
 use App\Models\Promotion;
 use App\Models\User;
 use App\Services\Export\CrmLeadExportService;
@@ -289,5 +290,88 @@ class CrmLeadModuleTest extends TestCase
         $this->marketing->givePermissionTo(['ViewAny:CrmLead', 'View:CrmLead']);
         $this->actingAs($this->marketing);
         Livewire::test(ListCrmLeads::class)->assertActionHidden('exportData');
+    }
+
+    public function test_lead_topics_api_returns_active_ordered_bilingual_topics_and_general_lead_accepts_topic(): void
+    {
+        $topicB = CrmLeadTopic::factory()->create([
+            'name' => ['id' => 'BPJS & Asuransi', 'en' => 'BPJS & Insurance'],
+            'slug' => 'bpjs-asuransi',
+            'sort_order' => 2,
+            'is_active' => true,
+        ]);
+        $topicA = CrmLeadTopic::factory()->create([
+            'name' => ['id' => 'Jadwal Dokter', 'en' => 'Doctor Schedule'],
+            'slug' => 'jadwal-dokter',
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+        $inactiveTopic = CrmLeadTopic::factory()->inactive()->create([
+            'name' => ['id' => 'Topik Nonaktif', 'en' => 'Inactive Topic'],
+            'slug' => 'topik-nonaktif',
+            'sort_order' => 0,
+        ]);
+
+        // GET /api/v1/cms/lead-topics (ID)
+        $this->withHmac()
+            ->withHeader('Accept-Language', 'id')
+            ->getJson('/api/v1/cms/lead-topics')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $topicA->id)
+            ->assertJsonPath('data.0.name', 'Jadwal Dokter')
+            ->assertJsonPath('data.1.id', $topicB->id)
+            ->assertJsonPath('data.1.name', 'BPJS & Asuransi');
+
+        // GET /api/v1/cms/lead-topics (EN)
+        $this->withHmac()
+            ->withHeader('Accept-Language', 'en')
+            ->getJson('/api/v1/cms/lead-topics')
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Doctor Schedule')
+            ->assertJsonPath('data.1.name', 'BPJS & Insurance');
+
+        // POST /api/v1/cms/leads dengan source_type=general & lead_topic_id valid
+        $payloadValid = json_encode([
+            'full_name' => 'Budi Santoso',
+            'phone_number' => '081234567890',
+            'message' => 'Mohon informasi syarat rujukan BPJS.',
+            'source_type' => 'general',
+            'lead_topic_id' => $topicB->id,
+        ], JSON_THROW_ON_ERROR);
+        $this->signedRawPost('/api/v1/cms/leads', $payloadValid)
+            ->assertCreated()
+            ->assertJsonPath('success', true);
+
+        $lead = CrmLead::query()->latest('id')->firstOrFail();
+        $this->assertSame($topicB->id, $lead->lead_topic_id);
+        $this->assertSame('BPJS & Asuransi', $lead->source_title_snapshot);
+        $this->assertStringContainsString(rawurlencode('BPJS & Asuransi'), (string) $lead->whatsappUrl());
+
+        // POST /api/v1/cms/leads dengan lead_topic_id nonaktif ditolak 422
+        $payloadInactive = json_encode([
+            'full_name' => 'Budi Santoso',
+            'phone_number' => '081234567890',
+            'message' => 'Mohon informasi topik nonaktif.',
+            'source_type' => 'general',
+            'lead_topic_id' => $inactiveTopic->id,
+        ], JSON_THROW_ON_ERROR);
+        $this->signedRawPost('/api/v1/cms/leads', $payloadInactive)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['lead_topic_id']);
+
+        // POST /api/v1/cms/leads dengan source_type=general tanpa lead_topic_id tetap backwards-compatible
+        $payloadGeneral = json_encode([
+            'full_name' => 'Siti Aminah',
+            'phone_number' => '081234567891',
+            'message' => 'Mohon informasi jam besuk umum.',
+            'source_type' => 'general',
+        ], JSON_THROW_ON_ERROR);
+        $this->signedRawPost('/api/v1/cms/leads', $payloadGeneral)
+            ->assertCreated();
+
+        $generalLead = CrmLead::query()->latest('id')->firstOrFail();
+        $this->assertNull($generalLead->lead_topic_id);
+        $this->assertNull($generalLead->source_title_snapshot);
     }
 }

@@ -27,6 +27,7 @@ class StoreCrmLeadApiRequest extends FormRequest
         $rawEmail = $this->input('email');
         $rawMessage = $this->input('message');
         $rawSourceType = $this->input('source_type', CrmLeadSourceType::General->value);
+        $rawLeadTopicId = $this->input('lead_topic_id');
         $rawUtmSource = $this->input('utm_source');
         $rawUtmCampaign = $this->input('utm_campaign');
 
@@ -48,6 +49,7 @@ class StoreCrmLeadApiRequest extends FormRequest
                 ? PublicFormInputGuard::normalizeMessage((string) $rawMessage)
                 : $rawMessage,
             'source_type' => ($sourceType === '' || $sourceType === null) ? CrmLeadSourceType::General->value : $sourceType,
+            'lead_topic_id' => ($rawLeadTopicId !== null && $rawLeadTopicId !== '') ? $rawLeadTopicId : null,
             'utm_source' => $rawUtmSource === null
                 ? null
                 : ($this->isScalarText($rawUtmSource) ? PublicFormInputGuard::normalizeUtm((string) $rawUtmSource) : $rawUtmSource),
@@ -107,6 +109,7 @@ class StoreCrmLeadApiRequest extends FormRequest
             ],
             'source_type' => ['required', 'string', Rule::in(CrmLeadSourceType::values())],
             'source_id' => ['nullable', 'integer', 'min:1'],
+            'lead_topic_id' => ['nullable', 'integer', 'min:1'],
             'utm_source' => [
                 'nullable',
                 'string',

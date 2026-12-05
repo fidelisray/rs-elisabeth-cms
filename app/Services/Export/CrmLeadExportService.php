@@ -48,7 +48,7 @@ class CrmLeadExportService
         $timezone = (string) config('app.timezone', 'Asia/Jakarta');
 
         $orderedQuery = (clone $filteredQuery)
-            ->with('assignedUser:id,name,email')
+            ->with(['assignedUser:id,name,email', 'leadTopic:id,name,slug'])
             ->reorder()
             ->orderByDesc('submitted_at')
             ->orderByDesc('id');
@@ -103,6 +103,7 @@ class CrmLeadExportService
 
         $headers[] = 'Sumber Konten';
         $headers[] = 'Judul Sumber';
+        $headers[] = 'Topik Prospek';
         $headers[] = 'UTM Source';
         $headers[] = 'UTM Campaign';
         $headers[] = 'Kanal';
@@ -137,6 +138,7 @@ class CrmLeadExportService
 
         $row[] = $lead->sourceTypeEnum()->bakuLabel();
         $row[] = (string) ($lead->source_title_snapshot ?? '');
+        $row[] = (string) ($lead->leadTopic?->displayLabel('id') ?? '');
         $row[] = (string) ($lead->utm_source ?? '');
         $row[] = (string) ($lead->utm_campaign ?? '');
         $row[] = (string) ($lead->source_channel ?? '');

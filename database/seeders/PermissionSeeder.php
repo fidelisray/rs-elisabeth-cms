@@ -44,6 +44,7 @@ class PermissionSeeder extends Seeder
         'OnlineLibrary',
         'DynamicForm',
         'SiteTheme',
+        'CrmLeadTopic',
     ];
 
     /**

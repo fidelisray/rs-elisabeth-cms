@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\Cms\ArticleApiController;
 use App\Http\Controllers\Api\Cms\BannerPromotionApiController;
 use App\Http\Controllers\Api\Cms\ContentPreviewApiController;
 use App\Http\Controllers\Api\Cms\CrmLeadApiController;
+use App\Http\Controllers\Api\Cms\CrmLeadTopicApiController;
 use App\Http\Controllers\Api\Cms\DoctorApiController;
 use App\Http\Controllers\Api\Cms\DynamicFormApiController;
 use App\Http\Controllers\Api\Cms\DynamicFormSubmissionApiController;
@@ -73,6 +74,7 @@ Route::prefix('v1/cms')
             ->whereNumber('id');
 
         // Prospek & permintaan informasi pasien dari website publik (FR-14 CRM Leads).
+        Route::get('/lead-topics', [CrmLeadTopicApiController::class, 'index']);
         Route::post('/leads', [CrmLeadApiController::class, 'store']);
 
         // Konfigurasi tema musiman aktif untuk website publik (Dynamic Thematic UI).

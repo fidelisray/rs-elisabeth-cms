@@ -7,6 +7,7 @@ use App\Jobs\SendCacheInvalidationWebhookJob;
 use App\Models\Article;
 use App\Models\AuditLog;
 use App\Models\BannerPromotion;
+use App\Models\CrmLeadTopic;
 use App\Models\DynamicForm;
 use App\Models\FacilityService;
 use App\Models\News;
@@ -57,6 +58,7 @@ class WebFrontendWebhookObserver
             $model instanceof BannerPromotion => 'banner_promotions',
             $model instanceof DynamicForm => 'dynamic_forms',
             $model instanceof SiteTheme => 'site_themes',
+            $model instanceof CrmLeadTopic => 'lead_topics',
             default => null,
         };
     }

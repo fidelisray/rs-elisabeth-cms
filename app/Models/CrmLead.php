@@ -38,6 +38,7 @@ class CrmLead extends Model
         'message',
         'source_type',
         'source_id',
+        'lead_topic_id',
         'source_title_snapshot',
         'utm_source',
         'utm_campaign',
@@ -59,6 +60,7 @@ class CrmLead extends Model
     {
         return [
             'source_id' => 'integer',
+            'lead_topic_id' => 'integer',
             'assigned_to_user_id' => 'integer',
             'submitted_at' => 'datetime',
             'contacted_at' => 'datetime',
@@ -93,6 +95,14 @@ class CrmLead extends Model
     public function assignedUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to_user_id');
+    }
+
+    /**
+     * @return BelongsTo<CrmLeadTopic, $this>
+     */
+    public function leadTopic(): BelongsTo
+    {
+        return $this->belongsTo(CrmLeadTopic::class, 'lead_topic_id');
     }
 
     public function statusEnum(): CrmLeadStatus

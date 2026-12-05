@@ -105,6 +105,7 @@ class ListCrmLeads extends ListRecords
         return array_filter([
             'status' => filled($filters['status']['value'] ?? null) ? (string) $filters['status']['value'] : null,
             'source_type' => filled($filters['source_type']['value'] ?? null) ? (string) $filters['source_type']['value'] : null,
+            'lead_topic_id' => filled($filters['lead_topic_id']['value'] ?? null) ? (int) $filters['lead_topic_id']['value'] : null,
             'assigned_to_user_id' => filled($filters['assigned_to_user_id']['value'] ?? null) ? (int) $filters['assigned_to_user_id']['value'] : null,
             'date_from' => filled($filters['submitted_at']['from'] ?? null) ? (string) $filters['submitted_at']['from'] : null,
             'date_to' => filled($filters['submitted_at']['until'] ?? null) ? (string) $filters['submitted_at']['until'] : null,

@@ -12,6 +12,7 @@ use App\Filament\Resources\CrmLeads\Pages\ListCrmLeads;
 use App\Filament\Resources\CrmLeads\Pages\ViewCrmLead;
 use App\Filament\Support\ContentTrashActions;
 use App\Models\CrmLead;
+use App\Models\CrmLeadTopic;
 use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -83,7 +84,7 @@ class CrmLeadResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with('assignedUser:id,name,email');
+        return parent::getEloquentQuery()->with(['assignedUser:id,name,email', 'leadTopic:id,name,slug']);
     }
 
     public static function table(Table $table): Table
@@ -135,6 +136,15 @@ class CrmLeadResource extends Resource
                 SelectFilter::make('source_type')
                     ->label(__('Sumber Konten'))
                     ->options(fn (): array => CrmLeadSourceType::options()),
+
+                SelectFilter::make('lead_topic_id')
+                    ->label(__('Topik Prospek'))
+                    ->options(fn (): array => CrmLeadTopic::query()
+                        ->orderBy('sort_order')
+                        ->orderBy('id')
+                        ->get()
+                        ->mapWithKeys(fn (CrmLeadTopic $topic): array => [$topic->id => $topic->displayLabel('id')])
+                        ->all()),
 
                 SelectFilter::make('assigned_to_user_id')
                     ->label(__('PIC Marketing'))
@@ -196,6 +206,10 @@ class CrmLeadResource extends Resource
                             ->formatStateUsing(fn (?string $state): string => CrmLeadSourceType::tryFrom((string) $state)?->label() ?? '-')
                             ->color(fn (?string $state): string => CrmLeadSourceType::tryFrom((string) $state)?->color() ?? 'gray'),
                         TextEntry::make('source_title_snapshot')->label(__('Judul Konten Sumber'))->placeholder('-'),
+                        TextEntry::make('leadTopic.name')
+                            ->label(__('Topik Prospek'))
+                            ->formatStateUsing(fn (mixed $state, CrmLead $record): string => $record->leadTopic?->displayLabel() ?? '-')
+                            ->placeholder('-'),
                         TextEntry::make('utm_source')->label('UTM Source')->placeholder('-'),
                         TextEntry::make('utm_campaign')->label('UTM Campaign')->placeholder('-'),
                         TextEntry::make('message')->label(__('Pesan Permintaan'))->columnSpanFull(),

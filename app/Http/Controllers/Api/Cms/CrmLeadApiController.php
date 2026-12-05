@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Cms\StoreCrmLeadApiRequest;
 use App\Models\AuditLog;
 use App\Models\CrmLead;
+use App\Models\CrmLeadTopic;
 use App\Models\FacilityService;
 use App\Models\Promotion;
 use App\Models\RoomFacility;
@@ -42,6 +43,7 @@ class CrmLeadApiController extends Controller
                 new OA\Property(property: 'message', type: 'string', maxLength: 2000),
                 new OA\Property(property: 'source_type', type: 'string', enum: ['promotion', 'facility_service', 'room_facility', 'general']),
                 new OA\Property(property: 'source_id', type: 'integer', nullable: true),
+                new OA\Property(property: 'lead_topic_id', type: 'integer', nullable: true),
                 new OA\Property(property: 'utm_source', type: 'string', nullable: true),
                 new OA\Property(property: 'utm_campaign', type: 'string', nullable: true),
                 new OA\Property(property: 'locale', type: 'string', enum: ['id', 'en'], nullable: true),
@@ -58,23 +60,48 @@ class CrmLeadApiController extends Controller
         $validated = $request->validated();
         $sourceType = CrmLeadSourceType::from((string) $validated['source_type']);
         $sourceId = isset($validated['source_id']) ? (int) $validated['source_id'] : null;
+        $leadTopicId = isset($validated['lead_topic_id']) ? (int) $validated['lead_topic_id'] : null;
         $sourceSnapshot = null;
 
         if ($sourceType === CrmLeadSourceType::General) {
             $sourceId = null;
-        } elseif ($sourceId !== null) {
-            $resolved = $this->resolveSourceSnapshot($sourceType, $sourceId);
-            if ($resolved === null) {
-                return response()->json([
-                    'success' => false,
-                    'status_code' => 422,
-                    'message' => 'Data tidak valid.',
-                    'errors' => [
-                        'source_id' => ['Konten sumber yang dirujuk tidak ditemukan.'],
-                    ],
-                ], 422);
+
+            if ($leadTopicId !== null) {
+                $topic = CrmLeadTopic::query()
+                    ->whereKey($leadTopicId)
+                    ->where('is_active', true)
+                    ->first();
+
+                if ($topic === null) {
+                    return response()->json([
+                        'success' => false,
+                        'status_code' => 422,
+                        'message' => 'Data tidak valid.',
+                        'errors' => [
+                            'lead_topic_id' => ['Topik pertanyaan yang dipilih tidak ditemukan atau sedang nonaktif.'],
+                        ],
+                    ], 422);
+                }
+
+                $sourceSnapshot = Str::limit($topic->displayLabel('id'), 250, '...');
             }
-            $sourceSnapshot = $resolved;
+        } else {
+            $leadTopicId = null;
+
+            if ($sourceId !== null) {
+                $resolved = $this->resolveSourceSnapshot($sourceType, $sourceId);
+                if ($resolved === null) {
+                    return response()->json([
+                        'success' => false,
+                        'status_code' => 422,
+                        'message' => 'Data tidak valid.',
+                        'errors' => [
+                            'source_id' => ['Konten sumber yang dirujuk tidak ditemukan.'],
+                        ],
+                    ], 422);
+                }
+                $sourceSnapshot = $resolved;
+            }
         }
 
         $timezone = (string) config('app.timezone', 'Asia/Jakarta');
@@ -89,6 +116,7 @@ class CrmLeadApiController extends Controller
             'message' => trim((string) $validated['message']),
             'source_type' => $sourceType->value,
             'source_id' => $sourceId,
+            'lead_topic_id' => $leadTopicId,
             'source_title_snapshot' => $sourceSnapshot,
             'utm_source' => filled($validated['utm_source'] ?? null) ? trim((string) $validated['utm_source']) : null,
             'utm_campaign' => filled($validated['utm_campaign'] ?? null) ? trim((string) $validated['utm_campaign']) : null,
@@ -104,6 +132,7 @@ class CrmLeadApiController extends Controller
             'lead_code' => $lead->lead_code,
             'source_type' => $lead->source_type,
             'source_id' => $lead->source_id,
+            'lead_topic_id' => $lead->lead_topic_id,
             'source_channel' => $lead->source_channel,
             'utm_source' => $lead->utm_source,
         ]);
