@@ -327,6 +327,7 @@
         }
 
         .rse-ws-status--baru,
+        .rse-ws-status--new,
         .rse-ws-status--draft,
         .rse-ws-status--high,
         .rse-ws-status--approaching {
@@ -335,6 +336,7 @@
         }
 
         .dark .rse-ws-status--baru,
+        .dark .rse-ws-status--new,
         .dark .rse-ws-status--draft,
         .dark .rse-ws-status--high,
         .dark .rse-ws-status--approaching {
@@ -357,6 +359,8 @@
         }
 
         .rse-ws-status--diproses,
+        .rse-ws-status--contacted,
+        .rse-ws-status--qualified,
         .rse-ws-status--medium,
         .rse-ws-status--on_track {
             background-color: #e0f2fe;
@@ -364,6 +368,8 @@
         }
 
         .dark .rse-ws-status--diproses,
+        .dark .rse-ws-status--contacted,
+        .dark .rse-ws-status--qualified,
         .dark .rse-ws-status--medium,
         .dark .rse-ws-status--on_track {
             background-color: #082f49;
@@ -371,18 +377,21 @@
         }
 
         .rse-ws-status--low,
+        .rse-ws-status--closed,
         .rse-ws-status--unscheduled {
             background-color: #e2e8f0;
             color: #334155;
         }
 
         .dark .rse-ws-status--low,
+        .dark .rse-ws-status--closed,
         .dark .rse-ws-status--unscheduled {
             background-color: #1e293b;
             color: #cbd5e1;
         }
 
         .rse-ws-status--selesai,
+        .rse-ws-status--converted,
         .rse-ws-status--published,
         .rse-ws-status--resolved_on_time {
             background-color: #d1fae5;
@@ -390,6 +399,7 @@
         }
 
         .dark .rse-ws-status--selesai,
+        .dark .rse-ws-status--converted,
         .dark .rse-ws-status--published,
         .dark .rse-ws-status--resolved_on_time {
             background-color: #064e3b;
@@ -1069,6 +1079,81 @@
                         </div>
                     @endif
                 </div>
+            </div>
+        @endif
+
+        @if ($crmLeadsData !== null)
+            <div
+                id="rse-ws-panel-crm_leads"
+                @if (! $singleMode)
+                    role="tabpanel"
+                    aria-labelledby="rse-ws-tab-crm_leads"
+                    x-show="tab === 'crm_leads'"
+                    x-cloak
+                @endif
+                data-rse-pv-panel="crm_leads"
+            >
+                <div class="rse-ws-bar">
+                    <div class="rse-ws-metrics">
+                        <div class="rse-ws-metric">
+                            <span class="rse-ws-metric-label">{{ __('Baru') }}</span>
+                            <span class="rse-ws-metric-val">{{ $crmLeadsData['summary']['new'] }}</span>
+                        </div>
+                        <div class="rse-ws-metric">
+                            <span class="rse-ws-metric-label">{{ __('Sedang Ditindaklanjuti') }}</span>
+                            <span class="rse-ws-metric-val">{{ $crmLeadsData['summary']['in_follow_up'] }}</span>
+                        </div>
+                        <div class="rse-ws-metric">
+                            <span class="rse-ws-metric-label">{{ __('Terkonversi') }}</span>
+                            <span class="rse-ws-metric-val">{{ $crmLeadsData['summary']['converted'] }}</span>
+                        </div>
+                        <div class="rse-ws-metric">
+                            <span class="rse-ws-metric-label">{{ __('Total') }}</span>
+                            <span class="rse-ws-metric-val">{{ $crmLeadsData['summary']['total'] }}</span>
+                        </div>
+                    </div>
+                    <div class="rse-ws-actions">
+                        @if ($crmLeadsData['new_filter_url'])
+                            <a href="{{ $crmLeadsData['new_filter_url'] }}" class="rse-ws-btn">
+                                {{ __('Lihat :count Baru', ['count' => $crmLeadsData['summary']['new']]) }}
+                            </a>
+                        @endif
+                        <a href="{{ $crmLeadsData['index_url'] }}" class="rse-ws-btn-secondary">
+                            {{ __('Buka Prospek Pasien') }}
+                        </a>
+                    </div>
+                </div>
+
+                <h3 class="rse-ws-col-title">{{ __('Prospek Pasien Terbaru') }}</h3>
+                @if ($crmLeadsData['latest'] === [])
+                    <div class="rse-ws-empty">
+                        <div>
+                            <p class="rse-ws-empty-title">{{ __('Belum ada prospek pasien masuk.') }}</p>
+                            <p class="rse-ws-empty-body">
+                                {{ __('Permintaan informasi dari halaman promo, fasilitas, dan ruang perawatan akan tampil di sini.') }}
+                            </p>
+                        </div>
+                    </div>
+                @else
+                    <div class="rse-ws-list">
+                        @foreach ($crmLeadsData['latest'] as $leadItem)
+                            <div class="rse-ws-row">
+                                <div class="rse-ws-row-main">
+                                    <p class="rse-ws-row-title">{{ $leadItem['lead_code'] }} · {{ $leadItem['topic'] }}</p>
+                                    <p class="rse-ws-row-meta">{{ $leadItem['source_label'] }} · {{ $leadItem['submitted_at'] }}</p>
+                                </div>
+                                <div class="rse-ws-row-actions">
+                                    <span class="rse-ws-status rse-ws-status--{{ $leadItem['status'] }}">
+                                        {{ $leadItem['status_label'] }}
+                                    </span>
+                                    <a href="{{ $leadItem['view_url'] }}" class="rse-ws-link">
+                                        {{ __('Lihat') }}
+                                    </a>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
             </div>
         @endif
     </section>

@@ -10,6 +10,7 @@ use App\Filament\Widgets\DashboardKpiOverviewWidget;
 use App\Filament\Widgets\PatientVoiceWorkspaceWidget;
 use App\Http\Middleware\SetAdminPanelLocale;
 use App\Models\Article;
+use App\Models\CrmLead;
 use App\Models\Doctor;
 use App\Models\DynamicForm;
 use App\Models\DynamicFormSubmission;
@@ -205,6 +206,8 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
         $response->assertDontSee('Antrean Gagal');
         $response->assertDontSee('Kritik &amp; Saran', false);
         $response->assertDontSee('Kuesioner Kepuasan');
+        $response->assertDontSee('data-rse-pv-tab="crm_leads"', false);
+        $response->assertDontSee('Prospek Pasien');
 
         // Empty state jujur: tidak ada badge positif palsu pada data 0 maupun istilah teknis (tanpa PII).
         $response->assertDontSee('Semua Tayang');
@@ -282,6 +285,19 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
             'submitted_at' => now(),
         ]);
 
+        CrmLead::create([
+            'lead_code' => 'LD-20261205-DASH01',
+            'full_name' => 'Prospek Rahasia KPI',
+            'phone_number' => '081299990001',
+            'email' => 'prospek.rahasia@example.test',
+            'message' => 'Pesan Prospek Rahasia KPI untuk paket jantung.',
+            'source_type' => 'promotion',
+            'source_title_snapshot' => 'Paket MCU Jantung Dashboard',
+            'status' => 'new',
+            'follow_up_note' => 'Catatan Prospek Rahasia KPI',
+            'submitted_at' => now(),
+        ]);
+
         $this->actingAs($this->superAdmin);
 
         $response = $this->get('/admin')->assertOk();
@@ -291,8 +307,11 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
         $response->assertSee('data-rse-pv-tab="feedback"', false);
         $response->assertSee('data-rse-pv-tab="questionnaires"', false);
         $response->assertSee('data-rse-pv-tab="dynamic_forms"', false);
+        $response->assertSee('data-rse-pv-tab="crm_leads"', false);
         $response->assertSee('FB-20261128-SECRET01');
         $response->assertSee('Survei Unit Rawat Jalan');
+        $response->assertSee('LD-20261205-DASH01');
+        $response->assertSee('Paket MCU Jantung Dashboard');
         $response->assertDontSee('fi-wi-account', false);
         $response->assertDontSee('(tanpa PII)');
 
@@ -301,6 +320,11 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
         $response->assertDontSee('Pasien Rahasia KPI');
         $response->assertDontSee('081234567890');
         $response->assertDontSee('Catatan Internal Rahasia KPI');
+        $response->assertDontSee('Prospek Rahasia KPI');
+        $response->assertDontSee('081299990001');
+        $response->assertDontSee('prospek.rahasia@example.test');
+        $response->assertDontSee('Pesan Prospek Rahasia KPI');
+        $response->assertDontSee('Catatan Prospek Rahasia KPI');
 
         // Verifikasi dual-locale EN pada Dashboard.
         app()->forgetScopedInstances();
@@ -311,6 +335,7 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
         $enResponse->assertSee('Work Overview');
         $enResponse->assertSee('Content &amp; Drafts', false);
         $enResponse->assertSee('Custom Forms');
+        $enResponse->assertSee('Patient Inquiries');
 
         Livewire::test(DashboardKpiOverviewWidget::class)->assertOk();
         Livewire::test(PatientVoiceWorkspaceWidget::class)

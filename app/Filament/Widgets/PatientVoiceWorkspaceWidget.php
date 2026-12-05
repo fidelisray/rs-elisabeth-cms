@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Filament\Widgets;
 
+use App\Enums\CrmLeadStatus;
 use App\Enums\DynamicFormStatus;
+use App\Filament\Resources\CrmLeads\CrmLeadResource;
 use App\Filament\Resources\DynamicForms\DynamicFormResource;
 use App\Filament\Resources\DynamicFormSubmissions\DynamicFormSubmissionResource;
 use App\Filament\Resources\Feedbacks\FeedbackResource;
 use App\Filament\Resources\Questionnaires\QuestionnaireResource;
+use App\Models\CrmLead;
 use App\Models\DynamicForm;
 use App\Models\DynamicFormSubmission;
 use App\Models\Feedback;
@@ -45,7 +48,8 @@ class PatientVoiceWorkspaceWidget extends Widget
             || Gate::allows('viewAny', Feedback::class)
             || Gate::allows('viewAny', QuestionnaireResponse::class)
             || Gate::allows('viewAny', DynamicForm::class)
-            || Gate::allows('viewAny', DynamicFormSubmission::class);
+            || Gate::allows('viewAny', DynamicFormSubmission::class)
+            || Gate::allows('viewAny', CrmLead::class);
     }
 
     /**
@@ -63,11 +67,13 @@ class PatientVoiceWorkspaceWidget extends Widget
         $canViewDynamicForms = Gate::allows('viewAny', DynamicForm::class);
         $canViewDynamicSubmissions = Gate::allows('viewAny', DynamicFormSubmission::class);
         $canViewDynamicTab = $canViewDynamicForms || $canViewDynamicSubmissions;
+        $canViewCrmLeads = Gate::allows('viewAny', CrmLead::class);
 
         $tabs = [];
         $feedbackData = null;
         $questionnaireData = null;
         $dynamicData = null;
+        $crmLeadsData = null;
 
         if ($contentData !== null) {
             $draftCount = (int) $contentData['total_draft'];
@@ -246,6 +252,64 @@ class PatientVoiceWorkspaceWidget extends Widget
             ];
         }
 
+        if ($canViewCrmLeads) {
+            $statusCounts = CrmLead::query()
+                ->selectRaw('status, COUNT(*) as aggregate')
+                ->groupBy('status')
+                ->pluck('aggregate', 'status');
+
+            $newCount = (int) ($statusCounts[CrmLeadStatus::New->value] ?? 0);
+            $followUpCount = (int) ($statusCounts[CrmLeadStatus::Contacted->value] ?? 0)
+                + (int) ($statusCounts[CrmLeadStatus::Qualified->value] ?? 0);
+            $convertedCount = (int) ($statusCounts[CrmLeadStatus::Converted->value] ?? 0);
+            $totalLeads = (int) $statusCounts->sum();
+
+            // Select only non-PII columns so Dashboard never hydrates visitor contact fields.
+            $latestLeads = CrmLead::query()
+                ->select(['id', 'lead_code', 'source_type', 'source_title_snapshot', 'status', 'submitted_at'])
+                ->orderByDesc('submitted_at')
+                ->limit(5)
+                ->get()
+                ->map(static function (CrmLead $lead): array {
+                    $sourceType = $lead->sourceTypeEnum();
+                    $status = $lead->statusEnum();
+
+                    return [
+                        'lead_code' => $lead->lead_code,
+                        'source_label' => $sourceType->label(),
+                        'topic' => filled($lead->source_title_snapshot)
+                            ? Str::limit(trim((string) $lead->source_title_snapshot), 90, '...')
+                            : $sourceType->label(),
+                        'status' => $status->value,
+                        'status_label' => $status->label(),
+                        'submitted_at' => optional($lead->submitted_at)->format('d M Y, H:i') ?? '-',
+                        'view_url' => CrmLeadResource::getUrl('view', ['record' => $lead]),
+                    ];
+                })->all();
+
+            $tabs[] = [
+                'key' => 'crm_leads',
+                'label' => __('Prospek Pasien'),
+                'count_text' => $newCount > 0
+                    ? __(':count baru', ['count' => $newCount])
+                    : (string) $totalLeads,
+            ];
+
+            $crmLeadsData = [
+                'summary' => [
+                    'new' => $newCount,
+                    'in_follow_up' => $followUpCount,
+                    'converted' => $convertedCount,
+                    'total' => $totalLeads,
+                ],
+                'latest' => $latestLeads,
+                'index_url' => CrmLeadResource::getUrl('index'),
+                'new_filter_url' => $newCount > 0
+                    ? CrmLeadResource::getUrl('index', ['filters' => ['status' => ['value' => CrmLeadStatus::New->value]]])
+                    : null,
+            ];
+        }
+
         $singleMode = count($tabs) === 1;
         [$workspaceTitle, $workspaceSubtitle] = $this->resolveHeaderCopy($tabs);
 
@@ -259,6 +323,7 @@ class PatientVoiceWorkspaceWidget extends Widget
             'feedbackData' => $feedbackData,
             'questionnaireData' => $questionnaireData,
             'dynamicData' => $dynamicData,
+            'crmLeadsData' => $crmLeadsData,
         ];
     }
 
@@ -285,6 +350,10 @@ class PatientVoiceWorkspaceWidget extends Widget
                 'dynamic_forms' => [
                     __('Formulir Kustom'),
                     __('Status formulir terpublikasi dan respons terbaru yang masuk.'),
+                ],
+                'crm_leads' => [
+                    __('Prospek Pasien'),
+                    __('Ringkasan permintaan informasi pengunjung website yang perlu ditindaklanjuti.'),
                 ],
                 default => [__('Ringkasan Kerja'), ''],
             };

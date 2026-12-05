@@ -92,7 +92,13 @@ class CrmLeadModuleTest extends TestCase
         $this->assertSame('081234567890', $lead->phone_number);
         $this->assertSame('lead.secret@example.test', $lead->email);
         $this->assertSame('Promo MCU Jantung 2026', $lead->source_title_snapshot);
-        $this->assertSame('https://wa.me/6281234567890', $lead->whatsappUrl());
+        $whatsappUrl = $lead->whatsappUrl();
+        $this->assertNotNull($whatsappUrl);
+        $this->assertStringStartsWith('https://wa.me/6281234567890?text=', $whatsappUrl);
+        $decodedGreeting = rawurldecode((string) parse_url($whatsappUrl, PHP_URL_QUERY));
+        $this->assertStringContainsString('RS St. Elisabeth Semarang', $decodedGreeting);
+        $this->assertStringContainsString('Promo MCU Jantung 2026', $decodedGreeting);
+        $this->assertStringContainsString($lead->lead_code, $decodedGreeting);
 
         // AuditLog tidak boleh memuat PII kontak atau pesan di kolom mana pun (termasuk subject_email)
         $audit = AuditLog::query()->where('action', 'crm_lead.received')->latest('id')->first();

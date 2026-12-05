@@ -81,7 +81,7 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
             expect(href ?? '').toContain('/admin/');
         }
 
-        for (const tabKey of ['content', 'feedback', 'questionnaires', 'dynamic_forms']) {
+        for (const tabKey of ['content', 'feedback', 'questionnaires', 'dynamic_forms', 'crm_leads']) {
             const tab = page.locator(`[data-rse-pv-tab="${tabKey}"]`);
             if ((await tab.count()) > 0) {
                 await tab.click();
@@ -98,7 +98,8 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
             await page.keyboard.press('ArrowRight');
             await expect(page.locator('[data-rse-pv-tab="feedback"]')).toHaveAttribute('aria-selected', 'true');
             await page.keyboard.press('End');
-            await expect(page.locator('[data-rse-pv-tab="dynamic_forms"]')).toHaveAttribute('aria-selected', 'true');
+            const lastTab = page.locator('[data-rse-pv-tab]').last();
+            await expect(lastTab).toHaveAttribute('aria-selected', 'true');
             await page.keyboard.press('Home');
             await expect(contentTab).toHaveAttribute('aria-selected', 'true');
         }

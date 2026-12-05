@@ -57,8 +57,15 @@ test.describe('Phase 2C: Scheduled Publish, Live Preview, Dynamic Form Templates
 
             const errors = attachErrorTracker(page);
 
-            // 1. Dashboard tetap ramping (0 kartu/tab Prospek baru) & tidak menampilkan PII Lead
+            // 1. Dashboard menampilkan tab Prospek Pasien non-PII untuk Super Admin & tidak pernah membocorkan PII Lead
             await page.goto('/admin', { waitUntil: 'networkidle' });
+            const leadsTab = page.locator('[data-rse-pv-tab="crm_leads"]');
+            await expect(leadsTab).toBeVisible();
+            await leadsTab.click();
+            const leadsPanel = page.locator('[data-rse-pv-panel="crm_leads"]');
+            await expect(leadsPanel).toBeVisible();
+            await expect(leadsPanel).toContainText('LD-20261201-E2E001');
+            await expect(leadsPanel).toContainText('Promo MCU Sampel E2E');
             const dashboardText = await page.locator('main').innerText();
             expect(dashboardText).not.toContain('E2E-LEAD-PROSPECT-SECRET');
             expect(dashboardText).not.toContain('081277778888');
@@ -103,7 +110,7 @@ test.describe('Phase 2C: Scheduled Publish, Live Preview, Dynamic Form Templates
             await page.goto('/admin/crm-leads/1', { waitUntil: 'networkidle' });
             await expect(page.locator('main')).toContainText('LD-20261201-E2E001');
             await expect(page.getByRole('button', { name: /Perbarui Pipeline|Update Pipeline/i }).first()).toBeVisible();
-            await expect(page.locator('a[href*="wa.me/6281277778888"]').first()).toBeVisible();
+            await expect(page.locator('a[href*="wa.me/6281277778888?text="]').first()).toBeVisible();
 
             errors.assertZeroErrors();
         });
@@ -114,6 +121,9 @@ test.describe('Phase 2C: Scheduled Publish, Live Preview, Dynamic Form Templates
 
         test('blocks CRM Leads route by default without explicit Shield opt-in', async ({ page }) => {
             test.skip(config.isExternalTarget, 'Phase 2C RBAC assertions run in isolated E2E mode.');
+
+            await page.goto('/admin', { waitUntil: 'networkidle' });
+            await expect(page.locator('[data-rse-pv-tab="crm_leads"]')).toHaveCount(0);
 
             const response = await page.goto('/admin/crm-leads', { waitUntil: 'networkidle' });
             expect(response?.status()).toBe(403);

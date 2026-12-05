@@ -127,6 +127,18 @@ class CrmLead extends Model
             $digits = '62'.substr($digits, 1);
         }
 
-        return 'https://wa.me/'.$digits;
+        $topic = filled($this->source_title_snapshot)
+            ? trim((string) $this->source_title_snapshot)
+            : $this->sourceTypeEnum()->bakuLabel();
+
+        $code = filled($this->lead_code) ? trim((string) $this->lead_code) : '-';
+
+        $message = sprintf(
+            'Halo, kami dari Tim Layanan Pelanggan RS St. Elisabeth Semarang menindaklanjuti permintaan informasi Anda terkait %s (Kode Referensi: %s). Ada yang dapat kami bantu?',
+            $topic,
+            $code,
+        );
+
+        return 'https://wa.me/'.$digits.'?text='.rawurlencode($message);
     }
 }
