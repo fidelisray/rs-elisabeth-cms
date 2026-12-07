@@ -53,9 +53,12 @@ switch-env.ps1
 /database/e2e.sqlite-journal
 /database/e2e.sqlite-shm
 /database/e2e.sqlite-wal
+/database/e2e-integration-*.sqlite*
 /playwright-report
+/playwright-report-integration
 /test-results
 /tests/e2e/.auth
+/tests/e2e-integration/.runtime
 /storage/framework/e2e-*.php
 AGENTS.md
 boost.json

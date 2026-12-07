@@ -21,7 +21,7 @@ class FacilityServiceFactory extends Factory
             'highlights' => ['Layanan 24 Jam', 'Peralatan Modern', 'Tenaga Medis Profesional'],
             'wa_link_text' => ['id' => 'Hubungi Kami', 'en' => 'Contact Us'],
             'wa_prefilled_message' => ['id' => 'Halo, saya ingin informasi layanan.', 'en' => 'Hello, I would like service information.'],
-            'wa_number' => '6281234567890',
+            'wa_number' => null,
             'has_appointment_cta' => true,
             'sort_order' => $this->faker->numberBetween(1, 10),
             'is_active' => $this->faker->boolean(90),

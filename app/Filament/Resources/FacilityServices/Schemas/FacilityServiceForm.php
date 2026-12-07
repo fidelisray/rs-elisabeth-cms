@@ -69,11 +69,13 @@ class FacilityServiceForm
                         TextInput::make('wa_link_text.id')
                             ->label(__('Label Tombol WhatsApp (Indonesia - Opsional)'))
                             ->placeholder(__('misal: Konsultasi Gizi'))
+                            ->helperText(__('Isi kedua bahasa (Indonesia & English) jika label tombol digunakan, atau kosongkan keduanya.'))
                             ->maxLength(255),
 
                         TextInput::make('wa_prefilled_message.id')
                             ->label(__('Pesan Otomatis WhatsApp (Indonesia - Opsional)'))
                             ->placeholder(__('misal: Halo, saya ingin mendaftar Konsultasi Gizi'))
+                            ->helperText(__('Isi kedua bahasa (Indonesia & English) jika pesan otomatis digunakan, atau kosongkan keduanya.'))
                             ->maxLength(255),
                     ]),
 
@@ -122,11 +124,13 @@ class FacilityServiceForm
                         TextInput::make('wa_link_text.en')
                             ->label(__('Label Tombol WhatsApp (English - Opsional)'))
                             ->placeholder(__('Contoh: Nutrition Consultation'))
+                            ->helperText(__('Isi kedua bahasa (Indonesia & English) jika label tombol digunakan, atau kosongkan keduanya.'))
                             ->maxLength(255),
 
                         TextInput::make('wa_prefilled_message.en')
                             ->label(__('Pesan Otomatis WhatsApp (English - Opsional)'))
                             ->placeholder(__('Contoh: Hello, I would like to book a Nutrition Consultation'))
+                            ->helperText(__('Isi kedua bahasa (Indonesia & English) jika pesan otomatis digunakan, atau kosongkan keduanya.'))
                             ->maxLength(255),
                     ]),
 
@@ -148,21 +152,16 @@ class FacilityServiceForm
                             ->required()
                             ->clearErrorOnChange(),
 
-                        TextInput::make('wa_number')
-                            ->label(__('Nomor WhatsApp'))
-                            ->prefix('https://wa.me/')
-                            ->placeholder(__('misal: 6285600600870'))
-                            ->maxLength(15)
-                            ->live(onBlur: true)
-                            ->afterStateUpdated(function (Set $set, ?string $state) {
-                                if (filled($state)) {
-                                    $cleanNumber = preg_replace('/[^0-9]/', '', $state);
-                                    if (str_starts_with($cleanNumber, '0')) {
-                                        $cleanNumber = '62'.substr($cleanNumber, 1);
-                                    }
-                                    $set('wa_number', $cleanNumber);
-                                }
-                            }),
+                        // Field wa_number disembunyikan dan diset null; seluruh tombol WhatsApp di website
+                        // memakai nomor resmi Customer Service (HOSPITAL_WHATSAPP_NUMBER) dari .env project WEB.
+                        Hidden::make('wa_number')
+                            ->default(null)
+                            ->dehydrateStateUsing(fn () => null),
+
+                        Placeholder::make('whatsapp_cta_notice')
+                            ->label(__('Tombol WhatsApp'))
+                            ->content(__('Tombol WhatsApp pada halaman Fasilitas & Layanan otomatis menggunakan nomor resmi Customer Service rumah sakit (dikonfigurasi pada website). Isi Label Tombol WhatsApp atau Pesan Otomatis WhatsApp (ID & EN) untuk menampilkannya, atau kosongkan keduanya untuk menyembunyikannya.'))
+                            ->columnSpanFull(),
 
                         TagsInput::make('highlights')
                             ->columnSpanFull()

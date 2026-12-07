@@ -8,7 +8,9 @@
         "test:e2e": "playwright test",
         "test:e2e:ui": "playwright test --ui",
         "test:e2e:headed": "playwright test --headed",
-        "test:e2e:report": "playwright show-report"
+        "test:e2e:report": "playwright show-report",
+        "test:e2e:integration": "playwright test -c playwright.integration.config.ts",
+        "test:e2e:integration:headed": "playwright test -c playwright.integration.config.ts --headed"
     },
     "devDependencies": {
         "@axe-core/playwright": "^4.14.1",

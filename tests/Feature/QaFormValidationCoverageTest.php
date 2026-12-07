@@ -10,6 +10,7 @@ use App\Filament\Resources\CrmLeadTopics\Pages\EditCrmLeadTopic;
 use App\Filament\Resources\CrmLeadTopics\Pages\ListCrmLeadTopics;
 use App\Filament\Resources\FacilityServices\Pages\CreateFacilityService;
 use App\Filament\Resources\News\Pages\CreateNews;
+use App\Http\Resources\Api\Cms\FacilityServiceResource;
 use App\Models\BannerPromotion;
 use App\Models\CrmLeadTopic;
 use App\Models\FacilityService;
@@ -211,11 +212,11 @@ class QaFormValidationCoverageTest extends TestCase
             ->assertHasFormErrors(['slug.en' => 'unique']);
     }
 
-    public function test_facility_service_form_validates_bilingual_fields_category_whitelist_and_wa_number(): void
+    public function test_facility_service_form_validates_bilingual_fields_category_whitelist_and_strips_wa_number(): void
     {
         $this->actingAs($this->marketing);
 
-        // 1. Kategori di luar whitelist, EN kosong, dan wa_number > 15 karakter ditolak
+        // 1. Kategori di luar whitelist dan terjemahan EN kosong ditolak
         Livewire::test(CreateFacilityService::class)
             ->fillForm([
                 'name.id' => 'Instalasi Gizi',
@@ -223,23 +224,26 @@ class QaFormValidationCoverageTest extends TestCase
                 'short_description.id' => 'Layanan konsultasi gizi klinik.',
                 'description.id' => '<p>Detail layanan gizi klinik.</p>',
                 'category' => 'Kategori Tidak Terdaftar',
-                'wa_number' => '628123456789012345',
                 'image_path' => UploadedFile::fake()->image('facility.png', 1920, 1080),
             ])
             ->call('create')
-            ->assertHasFormErrors(['name.en', 'slug.en', 'short_description.en', 'description.en', 'category', 'wa_number']);
+            ->assertHasFormErrors(['name.en', 'slug.en', 'short_description.en', 'description.en', 'category']);
 
-        // 2. Input lengkap dengan kategori valid & wa_number valid berhasil disimpan
+        // 2. Input lengkap valid berhasil disimpan dan kolom wa_number selalu dipaksa null (tidak menerima nomor kustom)
         Livewire::test(CreateFacilityService::class)
             ->fillForm([
                 'name.id' => 'Instalasi Gizi',
                 'slug.id' => 'instalasi-gizi',
                 'short_description.id' => 'Layanan konsultasi gizi klinik.',
                 'description.id' => '<p>Detail layanan gizi klinik.</p>',
+                'wa_link_text.id' => 'Konsultasi Gizi',
+                'wa_prefilled_message.id' => 'Halo, saya ingin konsultasi gizi',
                 'name.en' => 'Nutrition Department',
                 'slug.en' => 'nutrition-department',
                 'short_description.en' => 'Clinical nutrition consultation service.',
                 'description.en' => '<p>Detailed clinical nutrition service.</p>',
+                'wa_link_text.en' => 'Nutrition Consultation',
+                'wa_prefilled_message.en' => 'Hello, I would like a nutrition consultation',
                 'category' => 'Layanan Penunjang',
                 'wa_number' => '6285600600870',
                 'image_path' => UploadedFile::fake()->image('facility-ok.png', 1920, 1080),
@@ -248,6 +252,17 @@ class QaFormValidationCoverageTest extends TestCase
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $this->assertSame(1, FacilityService::count());
+        $created = FacilityService::firstOrFail();
+        $this->assertNull($created->wa_number);
+
+        // 3. Meskipun baris DB legacy masih berisi wa_number, API v1 Resource selalu mengembalikan null (backward-compatible tanpa bocor)
+        $created->forceFill(['wa_number' => '6281111111111'])->save();
+        $payload = FacilityServiceResource::make($created->fresh())->resolve();
+        $this->assertArrayHasKey('wa_number', $payload);
+        $this->assertArrayHasKey('wa_action_url', $payload);
+        $this->assertNull($payload['wa_number']);
+        $this->assertNull($payload['wa_action_url']);
+        $this->assertSame('Konsultasi Gizi', $payload['wa_link_text']);
+        $this->assertSame('Halo, saya ingin konsultasi gizi', $payload['wa_prefilled_message']);
     }
 }
