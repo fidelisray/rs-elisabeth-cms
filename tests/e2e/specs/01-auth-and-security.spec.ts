@@ -86,4 +86,41 @@ test.describe('Authentication & Security Guards', () => {
 
         errors.assertZeroErrors();
     });
+
+    test('rejects invalid credentials or throttles excessive login attempts cleanly on /admin/login', async ({ page }) => {
+        test.skip(
+            config.isExternalTarget,
+            'Negative login assertions run in isolated E2E mode.',
+        );
+
+        const errors = attachErrorTracker(page);
+
+        await page.goto('/admin/login', { waitUntil: 'networkidle' });
+        await page.locator('input[type="email"], input[id*="email"]').first().fill(config.credentials.marketing.email);
+        await page.locator('input[type="password"], input[id*="password"]').first().fill('WrongPassword!999');
+        await page.locator('button[type="submit"]').first().click();
+
+        await expect(page).toHaveURL(/\/admin\/login$/);
+        await expect(page.locator('body')).toContainText(/These credentials do not match our records|Too many login attempts/i);
+
+        errors.assertZeroErrors();
+    });
+});
+
+test.describe('CustomProfile Security Guards (Marketing)', () => {
+    test.use({ storageState: config.storageStatePaths.marketing });
+
+    test('locks email field on CustomProfile, links to ForcePasswordChange, and hides CLI Break-Glass notice for staff', async ({ page }) => {
+        const errors = attachErrorTracker(page);
+
+        await page.goto('/admin/profile', { waitUntil: 'networkidle' });
+
+        const emailInput = page.locator('input[type="email"], input[id*="email"]').first();
+        await expect(emailInput).toBeVisible();
+        await expect(emailInput).toBeDisabled();
+        await expect(page.locator('a[href*="/admin/force-password-change"]').first()).toBeVisible();
+        await expect(page.locator('main')).not.toContainText('app:super-admin:reset-password');
+
+        errors.assertZeroErrors();
+    });
 });

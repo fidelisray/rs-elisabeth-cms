@@ -45,12 +45,13 @@ class CrmLeadTopicPolicy
 
     public function restore(User $user, CrmLeadTopic $topic): bool
     {
-        return $user->can('Restore:CrmLeadTopic');
+        return $user->isSuperAdmin() && $user->can('Restore:CrmLeadTopic');
     }
 
     public function restoreAny(User $user): bool
     {
-        return $user->can('RestoreAny:CrmLeadTopic') || $user->can('Restore:CrmLeadTopic');
+        return $user->isSuperAdmin()
+            && ($user->can('RestoreAny:CrmLeadTopic') || $user->can('Restore:CrmLeadTopic'));
     }
 
     public function forceDelete(User $user, CrmLeadTopic $topic): bool

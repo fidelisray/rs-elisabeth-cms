@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
@@ -41,9 +42,17 @@ class UserPolicy
         return $this->isSuperAdmin($authUser);
     }
 
-    public function delete(AuthUser $authUser): bool
+    public function delete(AuthUser $authUser, ?User $user = null): bool
     {
-        return $this->isSuperAdmin($authUser);
+        if (! $this->isSuperAdmin($authUser)) {
+            return false;
+        }
+
+        if ($user !== null && ($user->isSuperAdmin() || $user->getKey() === $authUser->getKey())) {
+            return false;
+        }
+
+        return true;
     }
 
     public function deleteAny(AuthUser $authUser): bool
@@ -56,9 +65,17 @@ class UserPolicy
         return $this->isSuperAdmin($authUser);
     }
 
-    public function forceDelete(AuthUser $authUser): bool
+    public function forceDelete(AuthUser $authUser, ?User $user = null): bool
     {
-        return $this->isSuperAdmin($authUser);
+        if (! $this->isSuperAdmin($authUser)) {
+            return false;
+        }
+
+        if ($user !== null && ($user->isSuperAdmin() || $user->getKey() === $authUser->getKey())) {
+            return false;
+        }
+
+        return true;
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool

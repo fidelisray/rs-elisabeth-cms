@@ -36,6 +36,15 @@ trait ValidatesTranslatableLocales
      */
     protected function beforeValidate(): void
     {
+        $resource = static::getResource();
+        $translatableAttributes = method_exists($resource, 'getTranslatableAttributes')
+            ? $resource::getTranslatableAttributes()
+            : [];
+
+        if (! in_array('slug', $translatableAttributes, true)) {
+            return;
+        }
+
         foreach ($this->getSupportedLocales() as $locale) {
             $slug = data_get($this, "data.slug.{$locale}");
             $titleOrName = data_get($this, "data.title.{$locale}") ?? data_get($this, "data.name.{$locale}");

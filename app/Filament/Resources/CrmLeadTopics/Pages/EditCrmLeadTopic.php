@@ -22,8 +22,18 @@ class EditCrmLeadTopic extends EditRecord
         ];
     }
 
-    protected function getRedirectUrl(): ?string
+    protected function getRedirectUrl(): string
     {
         return $this->getResource()::getUrl('index');
+    }
+
+    /**
+     * CrmLeadTopic hanya mewajibkan name.id; name.en bersifat opsional dengan fallback ID.
+     *
+     * @return array<int, string>
+     */
+    protected function getRequiredTranslatableAttributes(): array
+    {
+        return [];
     }
 }

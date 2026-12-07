@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use LogicException;
 
 /**
  * Audit log append-only untuk kejadian keamanan penting.
@@ -32,6 +33,17 @@ class AuditLog extends Model
             'metadata' => 'array',
             'created_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(static function (): never {
+            throw new LogicException('AuditLog bersifat append-only dan tidak dapat diubah.');
+        });
+
+        static::deleting(static function (): never {
+            throw new LogicException('AuditLog bersifat append-only dan tidak dapat dihapus.');
+        });
     }
 
     /**

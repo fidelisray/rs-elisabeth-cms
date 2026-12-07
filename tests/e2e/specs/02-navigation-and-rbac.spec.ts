@@ -109,6 +109,52 @@ test.describe('Navigation & RBAC — Super Admin', () => {
 
         errors.assertZeroErrors();
     });
+
+    test('enforces super_admin view-only row in Roles, creates custom web-guard role, and validates User creation form', async ({ page }) => {
+        test.skip(
+            config.isExternalTarget,
+            'Role and User management QA assertions run in isolated E2E mode.',
+        );
+
+        const errors = attachErrorTracker(page);
+
+        // 1. Halaman Peran: baris super_admin tidak memiliki aksi Edit/Hapus
+        await page.goto('/admin/shield/roles', { waitUntil: 'networkidle' });
+        const superAdminRow = page.locator('tbody tr', { hasText: /Super Admin|super_admin/i }).first();
+        await expect(superAdminRow).toBeVisible();
+        await expect(superAdminRow.getByRole('link', { name: /Ubah|Edit/i })).toHaveCount(0);
+        await expect(superAdminRow.getByRole('button', { name: /Hapus|Delete/i })).toHaveCount(0);
+
+        // 2. Buat role kustom baru pada guard web melalui form Shield
+        await page.goto('/admin/shield/roles/create', { waitUntil: 'networkidle' });
+        const roleNameInput = page.locator('input[id*="name"]').first();
+        await expect(roleNameInput).toBeVisible();
+        await roleNameInput.fill('qa_e2e_auditor');
+        await page.getByRole('button', { name: /^Buat$|^Create$/i }).first().click();
+
+        await page.waitForURL((url) => !url.pathname.endsWith('/create'), { timeout: 15_000 });
+        await page.goto('/admin/shield/roles', { waitUntil: 'networkidle' });
+        const customRow = page.locator('tbody tr', { hasText: /Qa E2e Auditor|qa_e2e_auditor/i }).first();
+        await expect(customRow).toBeVisible();
+        await expect(customRow).toContainText('web');
+
+        // 3. Halaman Tambah Pengguna: super_admin tidak ada di opsi role & duplikat email beda huruf kapital ditolak server
+        await page.goto('/admin/users/create', { waitUntil: 'networkidle' });
+        const roleSelect = page.getByLabel(/Peran \/ Jabatan|Role/i).first();
+        await expect(roleSelect).toBeVisible();
+        await expect(roleSelect).not.toContainText(/Super Admin/i);
+        await expect(roleSelect).toContainText(/Qa E2E Auditor/i);
+
+        await page.locator('input[id*="name"]').first().fill('QA Duplicate Check');
+        await page.locator('input[type="email"], input[id*="email"]').first().fill(config.credentials.superAdmin.email.toUpperCase());
+        await roleSelect.selectOption({ label: 'Marketing' });
+        await page.getByRole('button', { name: /^Buat$|^Create$/i }).first().click();
+
+        await expect(page).toHaveURL(/\/admin\/users\/create$/);
+        await expect(page.locator('.fi-fo-field-wrp-error-message, [data-validation-error]').first()).toBeVisible();
+
+        errors.assertZeroErrors();
+    });
 });
 
 test.describe('Navigation & RBAC — Marketing', () => {

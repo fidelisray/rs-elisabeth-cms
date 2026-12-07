@@ -34,7 +34,11 @@ class VerifyCmsHmacSignature
 
         $secretKey = $clients[$consId];
 
-        // 3. Validasi Timestamp Drift (Mencegah Replay Attack)
+        // 3. Validasi format & Timestamp Drift (Mencegah Replay Attack)
+        if (! is_string($timestamp) || ! ctype_digit($timestamp)) {
+            return $this->unauthorizedResponse('Invalid X-Timestamp format.');
+        }
+
         $toleranceMinutes = config('cms_api.tolerance_minutes', 5);
         $serverTime = time();
         $clientTime = (int) $timestamp;
