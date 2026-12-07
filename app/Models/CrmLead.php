@@ -9,9 +9,11 @@ use App\Enums\CrmLeadStatus;
 use App\Models\Concerns\GuardsHardDelete;
 use App\Models\Concerns\TracksAuditUsers;
 use App\Services\DashboardKpiService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
@@ -50,6 +52,7 @@ class CrmLead extends Model
         'follow_up_note',
         'submitted_at',
         'contacted_at',
+        'qualified_at',
         'converted_at',
         'closed_at',
         'created_by',
@@ -65,6 +68,7 @@ class CrmLead extends Model
             'assigned_to_user_id' => 'integer',
             'submitted_at' => 'datetime',
             'contacted_at' => 'datetime',
+            'qualified_at' => 'datetime',
             'converted_at' => 'datetime',
             'closed_at' => 'datetime',
         ];
@@ -89,6 +93,20 @@ class CrmLead extends Model
             }
         });
 
+        static::created(function (self $model): void {
+            $receivedAt = $model->submitted_at ?? $model->created_at ?? now((string) config('app.timezone', 'Asia/Jakarta'));
+
+            $model->activities()->create([
+                'type' => LeadActivity::TYPE_RECEIVED,
+                'from_status' => null,
+                'to_status' => CrmLeadStatus::New->value,
+                'note' => null,
+                'user_id' => null,
+                'created_at' => $receivedAt,
+                'updated_at' => $receivedAt,
+            ]);
+        });
+
         static::saved(static fn () => DashboardKpiService::invalidateCache());
         static::deleted(static fn () => DashboardKpiService::invalidateCache());
     }
@@ -107,6 +125,52 @@ class CrmLead extends Model
     public function leadTopic(): BelongsTo
     {
         return $this->belongsTo(CrmLeadTopic::class, 'lead_topic_id');
+    }
+
+    /**
+     * @return HasMany<LeadActivity, $this>
+     */
+    public function activities(): HasMany
+    {
+        return $this->hasMany(LeadActivity::class, 'lead_id')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Query user aktif yang berwenang mengelola prospek pasien (Update:CrmLead atau super_admin).
+     * Opsional mempertahankan PIC lama apabila data historis sudah terpasang sebelum pencabutan izin.
+     *
+     * @return Builder<User>
+     */
+    public static function eligiblePicUsersQuery(?int $includeCurrentUserId = null): Builder
+    {
+        return User::query()
+            ->where(function (Builder $outer) use ($includeCurrentUserId): void {
+                $outer->where(function (Builder $eligible): void {
+                    $eligible->where('is_active', true)
+                        ->where(function (Builder $authorized): void {
+                            $authorized->whereHas('roles', static function (Builder $roleQuery): void {
+                                $roleQuery->where('guard_name', Role::DEFAULT_GUARD)
+                                    ->where(static function (Builder $roleAuth): void {
+                                        $roleAuth->where('name', Role::SUPER_ADMIN)
+                                            ->orWhereHas('permissions', static function (Builder $permQuery): void {
+                                                $permQuery->where('name', 'Update:CrmLead')
+                                                    ->where('guard_name', Role::DEFAULT_GUARD);
+                                            });
+                                    });
+                            })->orWhereHas('permissions', static function (Builder $permQuery): void {
+                                $permQuery->where('name', 'Update:CrmLead')
+                                    ->where('guard_name', Role::DEFAULT_GUARD);
+                            });
+                        });
+                });
+
+                if ($includeCurrentUserId !== null) {
+                    $outer->orWhere($outer->getModel()->getQualifiedKeyName(), $includeCurrentUserId);
+                }
+            })
+            ->orderBy('name');
     }
 
     public function statusEnum(): CrmLeadStatus

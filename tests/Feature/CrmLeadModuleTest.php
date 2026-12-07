@@ -12,6 +12,7 @@ use App\Filament\Resources\CrmLeads\Pages\ViewCrmLead;
 use App\Models\AuditLog;
 use App\Models\CrmLead;
 use App\Models\CrmLeadTopic;
+use App\Models\LeadActivity;
 use App\Models\Promotion;
 use App\Models\User;
 use App\Services\Export\CrmLeadExportService;
@@ -373,5 +374,161 @@ class CrmLeadModuleTest extends TestCase
         $generalLead = CrmLead::query()->latest('id')->firstOrFail();
         $this->assertNull($generalLead->lead_topic_id);
         $this->assertNull($generalLead->source_title_snapshot);
+    }
+
+    public function test_crm_lead_pipeline_records_activities_qualified_timestamp_and_enforces_pic_authorization_and_note_limit(): void
+    {
+        $staffIt = User::where('email', 'it@rs-elisabeth.com')->firstOrFail();
+        $staffIt->update(['must_change_password' => false]);
+
+        $lead = CrmLead::factory()->create([
+            'full_name' => 'Reza Editore',
+            'phone_number' => '0812234354443',
+            'email' => 'reza@editor.com',
+            'message' => 'Saya membutuhkan informasi terkait ruang perawatan eksekutif',
+        ]);
+
+        // Pembuatan prospek otomatis mencatat 1 aktivitas received
+        $initialActivities = $lead->activities()->get();
+        $this->assertCount(1, $initialActivities);
+        $this->assertSame(LeadActivity::TYPE_RECEIVED, $initialActivities->first()->type);
+        $this->assertNull($initialActivities->first()->user_id);
+
+        $action = app(UpdateCrmLeadPipeline::class);
+        $this->actingAs($this->superAdmin);
+
+        // Staff IT tanpa izin Update:CrmLead tidak boleh ditunjuk sebagai PIC Marketing
+        try {
+            $action->execute($lead, $this->superAdmin, CrmLeadStatus::Contacted->value, $staffIt->id, null);
+            $this->fail('Expected ValidationException when assigning unauthorized Staff IT as PIC.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('assigned_to_user_id', $e->errors());
+        }
+
+        // User nonaktif tidak boleh ditunjuk sebagai PIC Marketing
+        $this->marketing->givePermissionTo(['ViewAny:CrmLead', 'View:CrmLead', 'Update:CrmLead']);
+        $this->marketing->update(['is_active' => false]);
+
+        try {
+            $action->execute($lead, $this->superAdmin, CrmLeadStatus::Contacted->value, $this->marketing->id, null);
+            $this->fail('Expected ValidationException when assigning inactive user as PIC.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('assigned_to_user_id', $e->errors());
+        }
+
+        $this->marketing->update(['is_active' => true]);
+
+        // Catatan melebihi 1000 karakter ditolak
+        try {
+            $action->execute($lead, $this->superAdmin, CrmLeadStatus::Contacted->value, $this->superAdmin->id, str_repeat('a', 1001));
+            $this->fail('Expected ValidationException when follow_up_note exceeds 1000 chars.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('follow_up_note', $e->errors());
+        }
+
+        // Transisi bertahap ke Qualified lalu Converted mempertahankan timestamp lama
+        $qualified = $action->execute(
+            lead: $lead,
+            actor: $this->superAdmin,
+            status: CrmLeadStatus::Qualified->value,
+            assignedToUserId: $this->superAdmin->id,
+            followUpNote: 'Sudah dikualifikasi kebutuhan kamar VIP.',
+        );
+        $this->assertNotNull($qualified->contacted_at);
+        $this->assertNotNull($qualified->qualified_at);
+        $this->assertNull($qualified->converted_at);
+        $firstContactedAt = $qualified->contacted_at->copy();
+
+        // Update catatan saja mencatat TYPE_NOTE_UPDATED
+        $noted = $action->execute(
+            lead: $qualified,
+            actor: $this->marketing,
+            status: CrmLeadStatus::Qualified->value,
+            assignedToUserId: $this->superAdmin->id,
+            followUpNote: 'CATATAN_TIMELINE_RAHASIA_777',
+        );
+        $this->assertSame(LeadActivity::TYPE_NOTE_UPDATED, $noted->activities()->first()->type);
+        $this->assertSame($this->marketing->id, $noted->activities()->first()->user_id);
+
+        // Update PIC saja mencatat TYPE_PIC_ASSIGNED
+        $reassigned = $action->execute(
+            lead: $noted,
+            actor: $this->superAdmin,
+            status: CrmLeadStatus::Qualified->value,
+            assignedToUserId: $this->marketing->id,
+            followUpNote: 'CATATAN_TIMELINE_RAHASIA_777',
+        );
+        $this->assertSame(LeadActivity::TYPE_PIC_ASSIGNED, $reassigned->activities()->first()->type);
+
+        // Transisi ke Converted tidak menimpa contacted_at lama
+        $converted = $action->execute(
+            lead: $reassigned,
+            actor: $this->superAdmin,
+            status: CrmLeadStatus::Converted->value,
+            assignedToUserId: $this->marketing->id,
+            followUpNote: 'Sudah terkonversi',
+        );
+        $this->assertSame($firstContactedAt->toDateTimeString(), $converted->contacted_at?->toDateTimeString());
+        $this->assertNotNull($converted->converted_at);
+        $this->assertCount(5, $converted->activities()->get());
+
+        // AuditLog tetap nol PII meskipun note tersimpan pada lead_activities
+        $auditsJson = json_encode(AuditLog::query()->where('action', 'crm_lead.updated')->get()->toArray(), JSON_THROW_ON_ERROR);
+        $this->assertStringNotContainsString('CATATAN_TIMELINE_RAHASIA_777', $auditsJson);
+        $this->assertStringNotContainsString('reza@editor.com', $auditsJson);
+    }
+
+    public function test_view_crm_lead_page_renders_redesigned_header_stepper_timeline_attribution_and_respects_update_policy(): void
+    {
+        $lead = CrmLead::factory()->create([
+            'full_name' => 'Reza Editore',
+            'phone_number' => '0812234354443',
+            'email' => 'reza@editor.com',
+            'message' => 'Saya membutuhkan informasi terkait ruang perawatan eksekutif',
+            'source_type' => CrmLeadSourceType::General->value,
+            'source_title_snapshot' => null,
+            'lead_topic_id' => null,
+            'utm_source' => null,
+            'utm_campaign' => null,
+        ]);
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test(ViewCrmLead::class, ['record' => $lead->getRouteKey()])
+            ->assertSee('Reza Editore')
+            ->assertSee($lead->lead_code)
+            ->assertSee('Progres Pipeline')
+            ->assertSee('Kualifikasi')
+            ->assertSee('Saya membutuhkan informasi terkait ruang perawatan eksekutif')
+            ->assertSee('Prospek masuk dari situs web')
+            ->assertSee('Tidak ada data topik, judul konten, atau UTM.')
+            ->assertSee('Tampilkan 4 kolom kosong')
+            ->assertActionVisible('whatsapp')
+            ->assertActionVisible('updatePipeline')
+            ->callAction('updatePipeline', [
+                'status' => CrmLeadStatus::Converted->value,
+                'assigned_to_user_id' => $this->superAdmin->id,
+                'follow_up_note' => 'Sudah terkonversi',
+            ])
+            ->assertSee('Dikonversi')
+            ->assertSee('Sudah terkonversi');
+
+        // Lead tanpa nomor telepon valid menyembunyikan tombol WhatsApp
+        $noPhoneLead = CrmLead::factory()->create([
+            'full_name' => 'Tanpa Nomor',
+            'phone_number' => '-',
+        ]);
+
+        Livewire::test(ViewCrmLead::class, ['record' => $noPhoneLead->getRouteKey()])
+            ->assertActionHidden('whatsapp');
+
+        // Viewer tanpa izin Update:CrmLead tidak melihat tombol Perbarui Pipeline maupun tautan Ubah
+        $this->marketing->givePermissionTo(['ViewAny:CrmLead', 'View:CrmLead']);
+        $this->actingAs($this->marketing);
+
+        Livewire::test(ViewCrmLead::class, ['record' => $lead->getRouteKey()])
+            ->assertSee('Reza Editore')
+            ->assertActionHidden('updatePipeline')
+            ->assertDontSee('data-rse-lead-edit-trigger', false);
     }
 }

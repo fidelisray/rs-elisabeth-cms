@@ -8,11 +8,56 @@ use App\Filament\Resources\CrmLeads\CrmLeadResource;
 use App\Models\CrmLead;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\ViewRecord;
-use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Model;
 
 class ViewCrmLead extends ViewRecord
 {
     protected static string $resource = CrmLeadResource::class;
+
+    protected function resolveRecord(int|string $key): Model
+    {
+        $record = parent::resolveRecord($key);
+        $record->load([
+            'assignedUser:id,name,email',
+            'leadTopic:id,name,slug',
+            'activities.user:id,name',
+        ]);
+
+        return $record;
+    }
+
+    public function getTitle(): string
+    {
+        /** @var CrmLead $record */
+        $record = $this->getRecord();
+
+        return trim((string) $record->full_name) !== '' ? (string) $record->full_name : (string) $record->lead_code;
+    }
+
+    /**
+     * @return array<int|string, string>
+     */
+    public function getBreadcrumbs(): array
+    {
+        /** @var CrmLead $record */
+        $record = $this->getRecord();
+
+        return [
+            CrmLeadResource::getUrl('index') => CrmLeadResource::getPluralModelLabel(),
+            (string) $record->lead_code,
+            __('Lihat'),
+        ];
+    }
+
+    public function getHeader(): ?View
+    {
+        return view('filament.resources.crm-leads.components.view-header', [
+            'record' => $this->getRecord(),
+            'breadcrumbs' => $this->getBreadcrumbs(),
+            'actions' => $this->getCachedHeaderActions(),
+        ]);
+    }
 
     /**
      * @return array<Action>
@@ -20,15 +65,23 @@ class ViewCrmLead extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            CrmLeadResource::makePipelineAction(),
             Action::make('whatsapp')
                 ->label(__('Hubungi via WhatsApp'))
-                ->icon(Heroicon::OutlinedPhone)
-                ->color('success')
+                ->color('primary')
                 ->outlined()
+                ->extraAttributes([
+                    'class' => 'rse-lead-wa-btn',
+                    'rel' => 'noopener noreferrer',
+                ])
                 ->url(fn (CrmLead $record): ?string => $record->whatsappUrl())
                 ->openUrlInNewTab()
                 ->visible(fn (CrmLead $record): bool => $record->whatsappUrl() !== null),
+
+            CrmLeadResource::makePipelineAction()
+                ->icon(null)
+                ->extraAttributes([
+                    'class' => 'rse-lead-pipeline-btn',
+                ]),
         ];
     }
 }

@@ -10,6 +10,7 @@ use App\Enums\CrmLeadSourceType;
 use App\Enums\CrmLeadStatus;
 use App\Filament\Resources\CrmLeads\Pages\ListCrmLeads;
 use App\Filament\Resources\CrmLeads\Pages\ViewCrmLead;
+use App\Filament\Resources\CrmLeads\Support\CrmLeadPresenter;
 use App\Filament\Support\ContentTrashActions;
 use App\Filament\Support\GlobalSearchMeta;
 use App\Models\CrmLead;
@@ -22,11 +23,16 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Alignment;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -36,6 +42,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -206,9 +213,7 @@ class CrmLeadResource extends Resource
 
                 SelectFilter::make('assigned_to_user_id')
                     ->label(__('PIC Marketing'))
-                    ->options(fn (): array => User::query()
-                        ->where('is_active', true)
-                        ->orderBy('name')
+                    ->options(fn (): array => CrmLead::eligiblePicUsersQuery()
                         ->pluck('name', 'id')
                         ->all()),
 
@@ -243,49 +248,156 @@ class CrmLeadResource extends Resource
     public static function infolist(Schema $schema): Schema
     {
         return $schema
+            ->columns(1)
+            ->extraAttributes(['class' => 'rse-lead-infolist'])
             ->components([
-                Section::make(__('Informasi Prospek & Kontak'))
-                    ->columns(2)
+                Section::make(__('Progres Pipeline'))
+                    ->extraAttributes(['class' => 'rse-lead-section rse-lead-stepper-section'])
                     ->schema([
-                        TextEntry::make('lead_code')->label(__('Kode Prospek'))->copyable(),
-                        TextEntry::make('submitted_at')->label(__('Waktu Masuk'))->dateTime('d M Y, H:i'),
-                        TextEntry::make('full_name')->label(__('Nama Lengkap')),
-                        TextEntry::make('phone_number')->label(__('Nomor Telepon'))->copyable(),
-                        TextEntry::make('email')->label(__('Alamat Email'))->placeholder('-'),
-                        TextEntry::make('source_channel')->label(__('Kanal Masuk'))->badge()->color('gray'),
+                        ViewEntry::make('pipeline_stepper')
+                            ->hiddenLabel()
+                            ->view('filament.resources.crm-leads.components.pipeline-stepper'),
                     ]),
 
-                Section::make(__('Atribusi Konten & Kampanye'))
-                    ->columns(2)
+                Grid::make(['default' => 1, 'lg' => 3])
+                    ->extraAttributes(['class' => 'rse-lead-grid'])
                     ->schema([
-                        TextEntry::make('source_type')
-                            ->label(__('Sumber Konten'))
-                            ->badge()
-                            ->formatStateUsing(fn (?string $state): string => CrmLeadSourceType::tryFrom((string) $state)?->label() ?? '-')
-                            ->color(fn (?string $state): string => CrmLeadSourceType::tryFrom((string) $state)?->color() ?? 'gray'),
-                        TextEntry::make('source_title_snapshot')->label(__('Judul Konten Sumber'))->placeholder('-'),
-                        TextEntry::make('leadTopic.name')
-                            ->label(__('Topik Prospek'))
-                            ->formatStateUsing(fn (mixed $state, CrmLead $record): string => $record->leadTopic?->displayLabel() ?? '-')
-                            ->placeholder('-'),
-                        TextEntry::make('utm_source')->label('UTM Source')->placeholder('-'),
-                        TextEntry::make('utm_campaign')->label('UTM Campaign')->placeholder('-'),
-                        TextEntry::make('message')->label(__('Pesan Permintaan'))->columnSpanFull(),
-                    ]),
+                        Grid::make(1)
+                            ->columnSpan(['default' => 1, 'lg' => 2])
+                            ->extraAttributes(['class' => 'rse-lead-col rse-lead-col-left'])
+                            ->schema([
+                                Section::make(__('Pesan Permintaan'))
+                                    ->extraAttributes(['class' => 'rse-lead-section rse-lead-message-section'])
+                                    ->schema([
+                                        TextEntry::make('message')
+                                            ->hiddenLabel()
+                                            ->placeholder('-')
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-message-quote']),
+                                    ]),
 
-                Section::make(__('Status Pipeline & Tindak Lanjut Marketing'))
-                    ->columns(2)
-                    ->schema([
-                        TextEntry::make('status')
-                            ->label(__('Status Pipeline'))
-                            ->badge()
-                            ->formatStateUsing(fn (?string $state): string => CrmLeadStatus::tryFrom((string) $state)?->label() ?? '-')
-                            ->color(fn (?string $state): string => CrmLeadStatus::tryFrom((string) $state)?->color() ?? 'gray'),
-                        TextEntry::make('assignedUser.name')->label(__('PIC Marketing'))->placeholder(__('Belum Ditugaskan')),
-                        TextEntry::make('contacted_at')->label(__('Waktu Dihubungi'))->dateTime('d M Y, H:i')->placeholder('-'),
-                        TextEntry::make('converted_at')->label(__('Waktu Terkonversi'))->dateTime('d M Y, H:i')->placeholder('-'),
-                        TextEntry::make('closed_at')->label(__('Waktu Ditutup'))->dateTime('d M Y, H:i')->placeholder('-'),
-                        TextEntry::make('follow_up_note')->label(__('Catatan Tindak Lanjut'))->placeholder(__('Belum ada catatan tindak lanjut.'))->columnSpanFull(),
+                                Section::make(__('Kontak Prospek'))
+                                    ->columns(['default' => 1, 'sm' => 2])
+                                    ->extraAttributes(['class' => 'rse-lead-section rse-lead-contact-section'])
+                                    ->schema([
+                                        TextEntry::make('phone_number')
+                                            ->label(__('Nomor Telepon'))
+                                            ->placeholder('-')
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-contact-entry'])
+                                            ->afterContent(fn (CrmLead $record): ?Action => filled($record->phone_number)
+                                                ? Action::make('copyPhone')
+                                                    ->label(__('Salin'))
+                                                    ->link()
+                                                    ->color('info')
+                                                    ->extraAttributes([
+                                                        'class' => 'rse-lead-copy-btn',
+                                                        'data-copy-value' => (string) $record->phone_number,
+                                                        'data-copy-message' => __('Disalin'),
+                                                        'aria-label' => __('Salin nomor telepon'),
+                                                    ])
+                                                    ->alpineClickHandler('window.rseCopyToClipboard($el.dataset.copyValue, $el.dataset.copyMessage)')
+                                                : null),
+
+                                        TextEntry::make('email')
+                                            ->label(__('Alamat Email'))
+                                            ->placeholder('-')
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-contact-entry'])
+                                            ->afterContent(fn (CrmLead $record): ?Action => filled($record->email)
+                                                ? Action::make('copyEmail')
+                                                    ->label(__('Salin'))
+                                                    ->link()
+                                                    ->color('info')
+                                                    ->extraAttributes([
+                                                        'class' => 'rse-lead-copy-btn',
+                                                        'data-copy-value' => (string) $record->email,
+                                                        'data-copy-message' => __('Disalin'),
+                                                        'aria-label' => __('Salin alamat email'),
+                                                    ])
+                                                    ->alpineClickHandler('window.rseCopyToClipboard($el.dataset.copyValue, $el.dataset.copyMessage)')
+                                                : null),
+
+                                        TextEntry::make('source_channel')
+                                            ->label(__('Kanal Masuk'))
+                                            ->badge()
+                                            ->color('gray')
+                                            ->placeholder('-')
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-channel-entry']),
+
+                                        TextEntry::make('submitted_at')
+                                            ->label(__('Waktu Masuk'))
+                                            ->formatStateUsing(fn (mixed $state, CrmLead $record): string => CrmLeadPresenter::formatDateTime($record->submitted_at ?? $record->created_at) ?? '-')
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-time-entry']),
+                                    ]),
+
+                                Section::make(__('Riwayat Aktivitas'))
+                                    ->extraAttributes(['class' => 'rse-lead-section rse-lead-activity-section'])
+                                    ->schema([
+                                        ViewEntry::make('activity_timeline')
+                                            ->hiddenLabel()
+                                            ->view('filament.resources.crm-leads.components.activity-timeline'),
+                                    ]),
+                            ]),
+
+                        Grid::make(1)
+                            ->columnSpan(['default' => 1, 'lg' => 1])
+                            ->extraAttributes(['class' => 'rse-lead-col rse-lead-col-right'])
+                            ->schema([
+                                Section::make(__('Tindak Lanjut'))
+                                    ->extraAttributes(['class' => 'rse-lead-section rse-lead-followup-section'])
+                                    ->headerActions([
+                                        Action::make('editFollowUpPipeline')
+                                            ->label(__('Ubah'))
+                                            ->link()
+                                            ->color('primary')
+                                            ->visible(fn (CrmLead $record): bool => ! $record->trashed() && Gate::allows('update', $record))
+                                            ->extraAttributes([
+                                                'class' => 'rse-lead-edit-link',
+                                                'data-rse-lead-edit-trigger' => 'true',
+                                            ])
+                                            ->alpineClickHandler("\$wire.mountAction('updatePipeline')"),
+                                    ])
+                                    ->schema([
+                                        TextEntry::make('assignedUser.name')
+                                            ->label(__('PIC Marketing'))
+                                            ->placeholder('-')
+                                            ->inlineLabel()
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
+
+                                        TextEntry::make('contacted_at')
+                                            ->label(__('Waktu Dihubungi'))
+                                            ->formatStateUsing(fn (mixed $state, CrmLead $record): ?string => CrmLeadPresenter::formatDateTime($record->contacted_at, 'd M, H:i'))
+                                            ->placeholder('-')
+                                            ->inlineLabel()
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
+
+                                        TextEntry::make('closed_at')
+                                            ->label(__('Waktu Ditutup'))
+                                            ->formatStateUsing(fn (mixed $state, CrmLead $record): ?string => CrmLeadPresenter::formatDateTime($record->closed_at, 'd M, H:i'))
+                                            ->placeholder('-')
+                                            ->inlineLabel()
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry rse-lead-kv-entry--last']),
+
+                                        TextEntry::make('follow_up_note')
+                                            ->label(__('Catatan'))
+                                            ->placeholder(__('Belum ada catatan tindak lanjut.'))
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-note-entry']),
+                                    ]),
+
+                                Section::make(__('Atribusi Konten & Kampanye'))
+                                    ->extraAttributes(['class' => 'rse-lead-section rse-lead-attribution-section'])
+                                    ->schema([
+                                        TextEntry::make('source_type')
+                                            ->label(__('Sumber Konten'))
+                                            ->badge()
+                                            ->inlineLabel()
+                                            ->formatStateUsing(fn (?string $state): string => CrmLeadSourceType::tryFrom((string) $state)?->label() ?? '-')
+                                            ->color(fn (?string $state): string => CrmLeadSourceType::tryFrom((string) $state)?->color() ?? 'gray')
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry rse-lead-source-entry']),
+
+                                        ViewEntry::make('attribution_details')
+                                            ->hiddenLabel()
+                                            ->view('filament.resources.crm-leads.components.attribution-fields'),
+                                    ]),
+                            ]),
                     ]),
             ]);
     }
@@ -298,7 +410,12 @@ class CrmLeadResource extends Resource
             ->color('primary')
             ->visible(fn (CrmLead $record): bool => ! $record->trashed() && Gate::allows('update', $record))
             ->authorize(fn (CrmLead $record): bool => Gate::allows('update', $record))
-            ->modalHeading(__('Perbarui Pipeline Prospek Pasien'))
+            ->modalWidth(Width::ExtraLarge)
+            ->extraModalWindowAttributes(['class' => 'rse-pipeline-modal'])
+            ->modalHeading(__('Perbarui Pipeline'))
+            ->modalDescription(fn (CrmLead $record): string => $record->full_name.' · '.$record->lead_code)
+            ->modalFooterActionsAlignment(Alignment::End)
+            ->modalCancelActionLabel(__('Batal'))
             ->modalSubmitActionLabel(__('Simpan Perubahan'))
             ->fillForm(fn (CrmLead $record): array => [
                 'status' => $record->status,
@@ -306,17 +423,15 @@ class CrmLeadResource extends Resource
                 'follow_up_note' => $record->follow_up_note,
             ])
             ->schema([
-                Select::make('status')
+                ToggleButtons::make('status')
                     ->label(__('Status Pipeline'))
-                    ->options(fn (): array => CrmLeadStatus::options())
+                    ->options(fn (): array => CrmLeadStatus::pipelineOptions())
                     ->required()
-                    ->native(false),
+                    ->extraAttributes(['class' => 'rse-pipeline-toggle-buttons']),
 
                 Select::make('assigned_to_user_id')
                     ->label(__('PIC Marketing'))
-                    ->options(fn (): array => User::query()
-                        ->where('is_active', true)
-                        ->orderBy('name')
+                    ->options(fn (CrmLead $record): array => CrmLead::eligiblePicUsersQuery($record->assigned_to_user_id)
                         ->pluck('name', 'id')
                         ->all())
                     ->searchable()
@@ -326,15 +441,27 @@ class CrmLeadResource extends Resource
                 Textarea::make('follow_up_note')
                     ->label(__('Catatan Tindak Lanjut'))
                     ->rows(4)
-                    ->maxLength(2000)
-                    ->placeholder(__('Catat hasil kontak, penawaran paket, atau rencana tindak lanjut berikutnya...')),
+                    ->maxLength(UpdateCrmLeadPipeline::MAX_NOTE_LENGTH)
+                    ->placeholder(__('Catat hasil kontak, penawaran paket, atau rencana tindak lanjut berikutnya...'))
+                    ->helperText(__('Waktu dihubungi dan terkonversi dicatat otomatis saat status berubah.'))
+                    ->hint(fn (CrmLead $record): HtmlString => new HtmlString(
+                        '<span class="rse-pipeline-char-counter" data-rse-note-counter x-data="{ count: '
+                        .mb_strlen((string) ($record->follow_up_note ?? ''))
+                        .' }" x-on:rse-pipeline-note-input.window="count = $event.detail" aria-live="polite"><span x-text="count">'
+                        .mb_strlen((string) ($record->follow_up_note ?? ''))
+                        .'</span>/'.UpdateCrmLeadPipeline::MAX_NOTE_LENGTH.'</span>'
+                    ))
+                    ->extraInputAttributes([
+                        'x-on:input' => '$dispatch(\'rse-pipeline-note-input\', $el.value.length)',
+                        'x-init' => '$nextTick(() => $dispatch(\'rse-pipeline-note-input\', $el.value.length))',
+                    ]),
             ])
-            ->action(function (CrmLead $record, array $data): void {
+            ->action(function (CrmLead $record, array $data, Action $action, mixed $livewire = null): void {
                 /** @var User $actor */
                 $actor = Auth::user();
 
                 try {
-                    app(UpdateCrmLeadPipeline::class)->execute(
+                    $updated = app(UpdateCrmLeadPipeline::class)->execute(
                         lead: $record,
                         actor: $actor,
                         status: (string) ($data['status'] ?? $record->status),
@@ -342,9 +469,19 @@ class CrmLeadResource extends Resource
                         followUpNote: isset($data['follow_up_note']) ? (string) $data['follow_up_note'] : null,
                     );
 
+                    $record->refresh()->load([
+                        'assignedUser:id,name,email',
+                        'leadTopic:id,name,slug',
+                        'activities.user:id,name',
+                    ]);
+
+                    if ($livewire instanceof ViewCrmLead) {
+                        $livewire->record = $updated;
+                    }
+
                     Notification::make()
                         ->success()
-                        ->title(__('Pipeline prospek diperbarui'))
+                        ->title(__('Pipeline diperbarui'))
                         ->send();
                 } catch (ValidationException $e) {
                     Notification::make()
@@ -352,6 +489,8 @@ class CrmLeadResource extends Resource
                         ->title(__('Perubahan belum dapat disimpan'))
                         ->body(collect($e->errors())->flatten()->first() ?: $e->getMessage())
                         ->send();
+
+                    $action->halt();
                 }
             });
     }

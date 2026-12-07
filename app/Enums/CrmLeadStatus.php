@@ -45,6 +45,41 @@ enum CrmLeadStatus: string
         };
     }
 
+    public function pipelineStageLabel(): string
+    {
+        return match ($this) {
+            self::New => __('Masuk'),
+            self::Contacted => __('Dihubungi'),
+            self::Qualified => __('Kualifikasi'),
+            self::Converted => __('Terkonversi'),
+            self::Closed => __('Ditutup'),
+        };
+    }
+
+    public function stageOrder(): int
+    {
+        return match ($this) {
+            self::New => 0,
+            self::Contacted => 1,
+            self::Qualified => 2,
+            self::Converted => 3,
+            self::Closed => 4,
+        };
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function pipelineOptions(): array
+    {
+        $options = [];
+        foreach (self::cases() as $case) {
+            $options[$case->value] = $case->pipelineStageLabel();
+        }
+
+        return $options;
+    }
+
     /**
      * @return array<string, string>
      */

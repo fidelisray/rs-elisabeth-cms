@@ -105,12 +105,82 @@ test.describe('Phase 2C: Scheduled Publish, Live Preview, Dynamic Form Templates
                 `Horizontal overflow on /admin/crm-leads at 390px (${mobileCheck.scrollWidth} > ${mobileCheck.innerWidth})`,
             ).toBeLessThanOrEqual(mobileCheck.innerWidth + 2);
 
-            // 3. Buka halaman detail Prospek & pastikan tombol Perbarui Pipeline + WhatsApp tampil
-            await page.setViewportSize({ width: 1280, height: 900 });
+            // 3. Buka halaman detail Prospek & verifikasi desain ulang header, stepper 5-tahap, timeline, atribusi, modal, WCAG AA, & responsif
+            await page.setViewportSize({ width: 1440, height: 900 });
+            await page.evaluate(() => {
+                localStorage.setItem('theme', 'dark');
+            });
             await page.goto('/admin/crm-leads/1', { waitUntil: 'networkidle' });
-            await expect(page.locator('main')).toContainText('LD-20261201-E2E001');
+            await expect
+                .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
+                .toBe(true);
+
+            // Header hero (H1 = nama lengkap, kode prospek, breadcrumb, WhatsApp, Perbarui Pipeline)
+            await expect(page.locator('h1')).toHaveCount(1);
+            await expect(page.locator('h1')).toContainText('E2E-LEAD-PROSPECT-SECRET');
+            await expect(page.locator('[data-rse-lead-header]')).toContainText('LD-20261201-E2E001');
             await expect(page.getByRole('button', { name: /Perbarui Pipeline|Update Pipeline/i }).first()).toBeVisible();
             await expect(page.locator('a[href*="wa.me/6281277778888?text="]').first()).toBeVisible();
+
+            // 5-stage horizontal stepper
+            const stepper = page.locator('[data-rse-lead-stepper]');
+            await expect(stepper).toBeVisible();
+            await expect(stepper.locator('[data-rse-step]')).toHaveCount(5);
+
+            // Riwayat aktivitas awal & toggle kolom kosong pada Atribusi Konten
+            await expect(page.locator('[data-rse-lead-timeline]')).toContainText(/Prospek masuk dari situs web|Lead received from website/i);
+            await expect(page.locator('[data-rse-lead-attribution]')).toContainText('Promo MCU Sampel E2E');
+            const showEmptyToggle = page.locator('[data-rse-attr-toggle-show]');
+            await expect(showEmptyToggle).toBeVisible();
+            await showEmptyToggle.click();
+            await expect(page.locator('[data-rse-attr-toggle-hide]')).toBeVisible();
+            await page.locator('[data-rse-attr-toggle-hide]').click();
+
+            // Buka modal Perbarui Pipeline lewat tombol "Ubah" di kartu Tindak Lanjut & perbarui status secara live
+            const editLink = page.locator('[data-rse-lead-edit-trigger]');
+            await expect(editLink).toBeVisible();
+            await editLink.click();
+
+            const pipelineModal = page.locator('.rse-pipeline-modal').last();
+            await expect(pipelineModal).toBeVisible();
+            await expect(pipelineModal).toContainText('E2E-LEAD-PROSPECT-SECRET');
+            await expect(pipelineModal.locator('[data-rse-note-counter]')).toBeVisible();
+            await pipelineModal.locator('label', { hasText: /Terkonversi|Converted/i }).click();
+            await pipelineModal.locator('textarea').fill('Sudah terkonversi via E2E');
+            await expect(pipelineModal.locator('[data-rse-note-counter]')).toContainText('25/1000');
+            await pipelineModal.getByRole('button', { name: /Simpan Perubahan|Save Changes/i }).click();
+
+            await expect(pipelineModal).toBeHidden({ timeout: 15_000 });
+            await expect(page.locator('[data-rse-lead-status]')).toContainText(/Terkonversi|Converted/i);
+            await expect(page.locator('[data-rse-lead-timeline]')).toContainText(/Dikonversi|Converted/i);
+            await expect(page.locator('main')).toContainText('Sudah terkonversi via E2E');
+
+            // WCAG AA Dark Mode pada detail prospek
+            await auditWcagAA(page, 'CRM Lead View Dark (/admin/crm-leads/1)');
+
+            // WCAG AA Light Mode pada detail prospek
+            await page.evaluate(() => {
+                localStorage.setItem('theme', 'light');
+            });
+            await page.reload({ waitUntil: 'networkidle' });
+            await expect
+                .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
+                .toBe(false);
+            await auditWcagAA(page, 'CRM Lead View Light (/admin/crm-leads/1)');
+
+            // Reflow responsif 1024px & 390px tanpa horizontal overflow
+            for (const width of [1024, 390]) {
+                await page.setViewportSize({ width, height: 844 });
+                await page.waitForTimeout(150);
+                const overflow = await page.evaluate(() => ({
+                    scrollWidth: document.documentElement.scrollWidth,
+                    innerWidth: window.innerWidth,
+                }));
+                expect(
+                    overflow.scrollWidth,
+                    `Horizontal overflow on /admin/crm-leads/1 at ${width}px (${overflow.scrollWidth} > ${overflow.innerWidth})`,
+                ).toBeLessThanOrEqual(overflow.innerWidth + 2);
+            }
 
             errors.assertZeroErrors();
         });

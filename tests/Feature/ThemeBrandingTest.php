@@ -122,6 +122,10 @@ class ThemeBrandingTest extends TestCase
             resource_path('views/filament/resources/dynamic-form-submissions/pages/view-submission.blade.php'),
             resource_path('views/filament/resources/dynamic-forms/styles/wizard-builder-styles.blade.php'),
             resource_path('views/filament/resources/feedbacks/components/followup-timeline.blade.php'),
+            resource_path('views/filament/resources/crm-leads/components/view-header.blade.php'),
+            resource_path('views/filament/resources/crm-leads/components/pipeline-stepper.blade.php'),
+            resource_path('views/filament/resources/crm-leads/components/activity-timeline.blade.php'),
+            resource_path('views/filament/resources/crm-leads/components/attribution-fields.blade.php'),
             resource_path('views/filament/components/content-preview-modal.blade.php'),
             resource_path('views/filament/pages/auth/force-password-change.blade.php'),
         ];
