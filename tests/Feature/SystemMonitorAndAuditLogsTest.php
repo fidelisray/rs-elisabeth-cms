@@ -340,9 +340,10 @@ class SystemMonitorAndAuditLogsTest extends TestCase
         $response->assertDontSee('TOPSECRET123');
         $response->assertDontSee('user:pass@');
 
-        // Verifikasi ApiCacheInvalidator::modules() lengkap 10 modul (termasuk site_themes)
-        $this->assertCount(10, ApiCacheInvalidator::modules());
+        // Verifikasi ApiCacheInvalidator::modules() lengkap 11 modul (termasuk site_themes dan lead_topics)
+        $this->assertCount(11, ApiCacheInvalidator::modules());
         $this->assertContains('site_themes', ApiCacheInvalidator::modules());
+        $this->assertContains('lead_topics', ApiCacheInvalidator::modules());
 
         // Verifikasi snapshot cache terekam via IntegrationTelemetryService
         $telemetry = app(IntegrationTelemetryService::class);

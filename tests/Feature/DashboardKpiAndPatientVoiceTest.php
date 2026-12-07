@@ -6,7 +6,11 @@ namespace Tests\Feature;
 
 use App\Enums\DynamicFormMode;
 use App\Enums\DynamicFormStatus;
+use App\Filament\Pages\Dashboard;
+use App\Filament\Resources\Doctors\DoctorResource;
+use App\Filament\Widgets\DashboardActionStripWidget;
 use App\Filament\Widgets\DashboardKpiOverviewWidget;
+use App\Filament\Widgets\DashboardRecentActivityWidget;
 use App\Filament\Widgets\PatientVoiceWorkspaceWidget;
 use App\Http\Middleware\SetAdminPanelLocale;
 use App\Models\Article;
@@ -62,9 +66,10 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
         }
 
         Filament::setCurrentPanel(Filament::getPanel('admin'));
+        DashboardKpiService::invalidateCache();
     }
 
-    public function test_dashboard_kpi_service_computes_accurate_counts_and_editorial_workspace_without_duplicate_feedback_card(): void
+    public function test_dashboard_kpi_service_computes_accurate_counts_action_strip_and_recent_activity(): void
     {
         Article::factory()->create(['is_active' => true]);
         Article::factory()->create(['is_active' => false]);
@@ -110,6 +115,16 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
             'education' => null,
         ]);
 
+        CrmLead::create([
+            'lead_code' => 'LD-20261205-STRIP1',
+            'full_name' => 'Prospek Strip',
+            'phone_number' => '081233334444',
+            'message' => 'Permintaan informasi promo kesehatan.',
+            'source_type' => 'promotion',
+            'status' => 'new',
+            'submitted_at' => now(),
+        ]);
+
         DB::table('failed_jobs')->insert([
             'uuid' => (string) Str::uuid(),
             'connection' => 'database',
@@ -119,11 +134,12 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
             'failed_at' => now(),
         ]);
 
+        DashboardKpiService::invalidateCache();
         $this->actingAs($this->superAdmin);
+
         $service = app(DashboardKpiService::class);
         $cards = collect($service->buildForUser($this->superAdmin))->keyBy('key');
 
-        // Zona 1 berisi 4 item untuk super_admin (tanpa kartu duplikat Kritik & Saran).
         $this->assertSame(['content_overview', 'promotions', 'doctors', 'system_health'], $cards->keys()->all());
         $this->assertSame('4', $cards['content_overview']['value']);
         $this->assertStringContainsString('2 draf', $cards['content_overview']['secondary']);
@@ -133,17 +149,56 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
         $this->assertStringContainsString('expiring_soon', $cards['promotions']['url']);
 
         $this->assertSame('50%', $cards['doctors']['value']);
+        $this->assertSame(50, $cards['doctors']['progress_percent']);
         $this->assertStringContainsString('profile_status', $cards['doctors']['url']);
+        $this->assertSame('1', DoctorResource::getNavigationBadge());
+        $this->assertSame('warning', DoctorResource::getNavigationBadgeColor());
 
         $this->assertStringContainsString('1 Gagal', $cards['system_health']['value']);
+        $this->assertSame('danger', $cards['system_health']['status_dot']);
         $this->assertStringContainsString('/admin/system-monitor', $cards['system_health']['url']);
 
-        // Workspace editorial memprioritaskan draf lebih dulu daripada konten sudah tayang.
+        // Action strip highlights incomplete doctors (warning), new leads (info), and failed queue (danger).
+        $actionStrip = collect($service->buildActionStripForUser($this->superAdmin))->keyBy('key');
+        $this->assertSame(['incomplete_doctors', 'new_leads', 'simrs_queue'], $actionStrip->keys()->all());
+        $this->assertSame('warning', $actionStrip['incomplete_doctors']['tone']);
+        $this->assertSame('info', $actionStrip['new_leads']['tone']);
+        $this->assertSame('danger', $actionStrip['simrs_queue']['tone']);
+
+        // Recent activity returns latest content items without patient PII.
+        $recent = $service->buildRecentActivityForUser($this->superAdmin, 5);
+        $this->assertCount(5, $recent);
+        $this->assertArrayHasKey('status_key', $recent[0]);
+
+        // Editorial workspace keeps backward-compatible method prioritizing drafts first.
         $editorial = $service->buildEditorialWorkspaceForUser($this->superAdmin);
         $this->assertNotNull($editorial);
         $this->assertSame(4, $editorial['total_published']);
         $this->assertSame(2, $editorial['total_draft']);
         $this->assertTrue($editorial['recent_items'][0]['is_draft']);
+    }
+
+    public function test_action_strip_normal_zero_states_render_in_success_tone_and_refresh_invalidates_cache(): void
+    {
+        $this->actingAs($this->superAdmin);
+        $service = app(DashboardKpiService::class);
+
+        $actionStrip = collect($service->buildActionStripForUser($this->superAdmin))->keyBy('key');
+        $this->assertSame('success', $actionStrip['incomplete_doctors']['tone']);
+        $this->assertSame('success', $actionStrip['new_leads']['tone']);
+        $this->assertSame('success', $actionStrip['simrs_queue']['tone']);
+
+        // Zero active promotions shows inline "Buat Promosi" CTA pointing to create URL.
+        $cards = collect($service->buildForUser($this->superAdmin))->keyBy('key');
+        $this->assertSame('0', $cards['promotions']['value']);
+        $this->assertSame('Buat Promosi', $cards['promotions']['inline_cta_label']);
+        $this->assertStringContainsString('/admin/promotions/create', (string) $cards['promotions']['inline_cta_url']);
+
+        $versionBefore = DashboardKpiService::currentCacheVersion();
+        Livewire::test(Dashboard::class)
+            ->call('refreshDashboard')
+            ->assertDispatched('rse-dashboard-refresh');
+        $this->assertNotSame($versionBefore, DashboardKpiService::currentCacheVersion());
     }
 
     public function test_dashboard_system_health_warns_when_pending_jobs_are_stalled(): void
@@ -166,15 +221,24 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
         $this->assertSame('Worker Tidak Aktif', $cards['system_health']['badge']);
     }
 
-    public function test_dashboard_strictly_hides_system_health_and_unpermitted_patient_voice_from_non_it_roles(): void
+    public function test_dashboard_strictly_hides_system_health_and_unpermitted_widgets_from_non_it_roles(): void
     {
-        // Marketing tanpa View:SystemMonitor tidak boleh melihat kartu SIMRS & Antrean Sistem.
         $this->actingAs($this->marketing);
         $marketingCards = collect(app(DashboardKpiService::class)->buildForUser($this->marketing))->keyBy('key');
         $this->assertFalse($marketingCards->has('system_health'));
         $this->assertSame(['content_overview', 'promotions', 'doctors'], $marketingCards->keys()->all());
 
-        // Role konten murni (hanya Artikel & Dokter, tanpa Feedback/Kuesioner/DynamicForm/SystemMonitor).
+        // Non-super_admin Recent Activity "Lihat semua" opens a modal instead of linking to /admin/audit-logs.
+        Livewire::test(DashboardRecentActivityWidget::class)
+            ->assertOk()
+            ->assertDontSee('/admin/audit-logs')
+            ->call('openAllActivityModal')
+            ->assertSet('showAllModal', true)
+            ->assertSee('data-rse-recent-activity-modal', false)
+            ->call('closeAllActivityModal')
+            ->assertSet('showAllModal', false);
+
+        // Pure editorial role (Article & Doctor only, no Feedback/Questionnaires/DynamicForm/CrmLead/SystemMonitor).
         $contentOnlyRole = Role::findOrCreate('editorial_only', 'web');
         $contentOnlyRole->syncPermissions([
             'ViewAny:Article',
@@ -194,29 +258,26 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
         $editorCards = collect(app(DashboardKpiService::class)->buildForUser($editor))->keyBy('key');
         $this->assertSame(['content_overview', 'doctors'], $editorCards->keys()->all());
 
+        $createOptions = app(DashboardKpiService::class)->buildCreateContentOptionsForUser($editor);
+        $this->assertSame(['articles'], array_column($createOptions, 'key'));
+
         $response = $this->get('/admin')->assertOk();
+        $response->assertSee('data-rse-action-strip', false);
         $response->assertSee('data-rse-dashboard-kpi-strip', false);
+        $response->assertSee('data-rse-recent-activity', false);
         $response->assertSee('data-rse-patient-voice-workspace', false);
         $response->assertSee('Konten &amp; Draf', false);
-        $response->assertSee('Modul yang Dikelola');
-        $response->assertSee('Buat Artikel');
-        // Single-tab collapse: tidak ada tab bar dan tidak ada info IT maupun suara pasien tak berizin.
+        $response->assertSee('data-rse-content-row="articles"', false);
+        $response->assertDontSee('data-rse-content-row="news"', false);
         $response->assertDontSee('role="tablist"', false);
         $response->assertDontSee('SIMRS');
-        $response->assertDontSee('Antrean Gagal');
         $response->assertDontSee('Kritik &amp; Saran', false);
-        $response->assertDontSee('Kuesioner Kepuasan');
         $response->assertDontSee('data-rse-pv-tab="crm_leads"', false);
         $response->assertDontSee('Prospek Pasien');
-
-        // Empty state jujur: tidak ada badge positif palsu pada data 0 maupun istilah teknis (tanpa PII).
-        $response->assertDontSee('Semua Tayang');
-        $response->assertDontSee('Semua Selesai');
-        $response->assertDontSee('Lengkap');
         $response->assertDontSee('(tanpa PII)');
         $response->assertSee('Belum ada data');
 
-        // User dengan role kosong (tanpa izin apa pun) tidak merender widget kosong.
+        // Bare role without any permissions does not render widgets.
         $bareRole = Role::findOrCreate('bare_role', 'web');
         $bareUser = User::factory()->create(['must_change_password' => false]);
         $bareUser->assignRole($bareRole);
@@ -225,11 +286,13 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
         app()->forgetScopedInstances();
         $this->actingAs($bareUser);
 
+        $this->assertFalse(DashboardActionStripWidget::canView());
         $this->assertFalse(DashboardKpiOverviewWidget::canView());
+        $this->assertFalse(DashboardRecentActivityWidget::canView());
         $this->assertFalse(PatientVoiceWorkspaceWidget::canView());
     }
 
-    public function test_dashboard_renders_adaptive_workspace_without_pii_or_account_widget_across_id_and_en(): void
+    public function test_dashboard_renders_livewire_tabs_without_pii_across_id_and_en(): void
     {
         Feedback::factory()->create([
             'ticket_number' => 'FB-20261128-SECRET01',
@@ -298,48 +361,78 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
             'submitted_at' => now(),
         ]);
 
+        DashboardKpiService::invalidateCache();
         $this->actingAs($this->superAdmin);
 
         $response = $this->get('/admin')->assertOk();
+        $response->assertSee('data-rse-dashboard-root', false);
+        $response->assertSee('data-rse-action-strip', false);
         $response->assertSee('data-rse-dashboard-kpi-strip', false);
+        $response->assertSee('data-rse-recent-activity', false);
         $response->assertSee('data-rse-patient-voice-workspace', false);
         $response->assertSee('data-rse-pv-tab="content"', false);
         $response->assertSee('data-rse-pv-tab="feedback"', false);
         $response->assertSee('data-rse-pv-tab="questionnaires"', false);
         $response->assertSee('data-rse-pv-tab="dynamic_forms"', false);
         $response->assertSee('data-rse-pv-tab="crm_leads"', false);
-        $response->assertSee('FB-20261128-SECRET01');
-        $response->assertSee('Survei Unit Rawat Jalan');
-        $response->assertSee('LD-20261205-DASH01');
-        $response->assertSee('Paket MCU Jantung Dashboard');
+        $response->assertSee('/admin/audit-logs', false);
         $response->assertDontSee('fi-wi-account', false);
         $response->assertDontSee('(tanpa PII)');
 
-        // Nol PII pasien di Dashboard.
-        $response->assertDontSee('Pelapor Rahasia KPI');
-        $response->assertDontSee('Pasien Rahasia KPI');
-        $response->assertDontSee('081234567890');
-        $response->assertDontSee('Catatan Internal Rahasia KPI');
-        $response->assertDontSee('Prospek Rahasia KPI');
-        $response->assertDontSee('081299990001');
-        $response->assertDontSee('prospek.rahasia@example.test');
-        $response->assertDontSee('Pesan Prospek Rahasia KPI');
-        $response->assertDontSee('Catatan Prospek Rahasia KPI');
+        // Zero patient PII on initial load.
+        foreach ([
+            'Pelapor Rahasia KPI',
+            'Pasien Rahasia KPI',
+            '081234567890',
+            'Catatan Internal Rahasia KPI',
+            'Prospek Rahasia KPI',
+            '081299990001',
+            'prospek.rahasia@example.test',
+            'Pesan Prospek Rahasia KPI',
+            'Catatan Prospek Rahasia KPI',
+        ] as $secretPii) {
+            $response->assertDontSee($secretPii);
+        }
 
-        // Verifikasi dual-locale EN pada Dashboard.
+        // Verify Livewire tab switching without reload & zero PII across every tab.
+        Livewire::test(PatientVoiceWorkspaceWidget::class)
+            ->assertOk()
+            ->assertSee('data-rse-pv-panel="content"', false)
+            ->call('setActiveTab', 'feedback')
+            ->assertSee('FB-20261128-SECRET01')
+            ->assertDontSee('Pelapor Rahasia KPI')
+            ->assertDontSee('Pasien Rahasia KPI')
+            ->assertDontSee('081234567890')
+            ->assertDontSee('Catatan Internal Rahasia KPI')
+            ->call('setActiveTab', 'questionnaires')
+            ->assertSee('data-rse-pv-panel="questionnaires"', false)
+            ->call('setActiveUnit', 'rawat-jalan')
+            ->assertSet('activeUnit', 'rawat-jalan')
+            ->call('setActiveTab', 'dynamic_forms')
+            ->assertSee('Survei Unit Rawat Jalan')
+            ->call('setActiveTab', 'crm_leads')
+            ->assertSee('LD-20261205-DASH01')
+            ->assertSee('Paket MCU Jantung Dashboard')
+            ->assertDontSee('Prospek Rahasia KPI')
+            ->assertDontSee('081299990001')
+            ->assertDontSee('prospek.rahasia@example.test')
+            ->assertDontSee('Pesan Prospek Rahasia KPI')
+            ->assertDontSee('Catatan Prospek Rahasia KPI');
+
+        // Verify dual-locale EN on Dashboard.
         app()->forgetScopedInstances();
         $enResponse = $this->withSession([SetAdminPanelLocale::SESSION_KEY => 'en'])
             ->get('/admin')
             ->assertOk();
         $enResponse->assertSee('Published Content');
+        $enResponse->assertSee('Recent Activity');
         $enResponse->assertSee('Work Overview');
         $enResponse->assertSee('Content &amp; Drafts', false);
         $enResponse->assertSee('Custom Forms');
         $enResponse->assertSee('Patient Inquiries');
 
+        Livewire::test(DashboardActionStripWidget::class)->assertOk();
         Livewire::test(DashboardKpiOverviewWidget::class)->assertOk();
-        Livewire::test(PatientVoiceWorkspaceWidget::class)
-            ->assertOk()
-            ->assertDontSee('Pasien Rahasia KPI');
+        Livewire::test(DashboardRecentActivityWidget::class)->assertOk();
     }
 }

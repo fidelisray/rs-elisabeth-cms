@@ -14,6 +14,7 @@ use App\Filament\Support\ContentTrashActions;
 use App\Models\CrmLead;
 use App\Models\CrmLeadTopic;
 use App\Models\User;
+use App\Services\DashboardKpiService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -34,6 +35,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 use UnitEnum;
 
 class CrmLeadResource extends Resource
@@ -69,9 +71,13 @@ class CrmLeadResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $newCount = CrmLead::query()->where('status', CrmLeadStatus::New->value)->count();
+        try {
+            $newCount = app(DashboardKpiService::class)->getNewCrmLeadsCount();
 
-        return $newCount > 0 ? (string) $newCount : null;
+            return $newCount > 0 ? (string) $newCount : null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     public static function getNavigationBadgeColor(): string|array|null

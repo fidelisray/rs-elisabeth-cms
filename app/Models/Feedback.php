@@ -7,6 +7,7 @@ use App\Enums\FeedbackSlaStatus;
 use App\Enums\HospitalComplaintUnit;
 use App\Models\Concerns\GuardsHardDelete;
 use App\Models\Concerns\TracksAuditUsers;
+use App\Services\DashboardKpiService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -113,7 +114,11 @@ class Feedback extends Model
                 $model->pendingCategories = null;
                 $model->syncCategories($categories);
             }
+
+            DashboardKpiService::invalidateCache();
         });
+
+        static::deleted(static fn () => DashboardKpiService::invalidateCache());
     }
 
     /**

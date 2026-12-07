@@ -23,10 +23,10 @@
             --rse-pm-border: var(--rse-slate-border, #cbd5e1);
             --rse-pm-text: var(--rse-slate-text, #0f172a);
             --rse-pm-secondary: var(--rse-slate-text-secondary, #475569);
-            --rse-pm-accent: var(--rse-brand-accent, #095988);
+            --rse-pm-accent: var(--rse-brand-accent, #0f766e);
             --rse-pm-accent-text: var(--rse-brand-accent-text, #ffffff);
-            --rse-pm-badge-bg: var(--rse-brand-badge-bg, #dceff9);
-            --rse-pm-badge-text: var(--rse-brand-badge-text, #07476e);
+            --rse-pm-badge-bg: var(--rse-brand-badge-bg, #ccfbf1);
+            --rse-pm-badge-text: var(--rse-brand-badge-text, #0f766e);
             color: var(--rse-pm-text);
             display: flex;
             flex-direction: column;
@@ -34,15 +34,15 @@
         }
 
         .dark .rse-preview-modal {
-            --rse-pm-surface: var(--rse-slate-surface, #0f172a);
-            --rse-pm-muted: var(--rse-slate-muted, #1e293b);
-            --rse-pm-border: var(--rse-slate-border, #334155);
-            --rse-pm-text: var(--rse-slate-text, #f8fafc);
-            --rse-pm-secondary: var(--rse-slate-text-secondary, #cbd5e1);
-            --rse-pm-accent: var(--rse-brand-accent, #1997e6);
-            --rse-pm-accent-text: var(--rse-brand-accent-text, #0b0f19);
-            --rse-pm-badge-bg: var(--rse-brand-badge-bg, #052d47);
-            --rse-pm-badge-text: var(--rse-brand-badge-text, #bae0f4);
+            --rse-pm-surface: var(--rse-slate-surface, #0f1829);
+            --rse-pm-muted: var(--rse-slate-muted, #0e1626);
+            --rse-pm-border: var(--rse-slate-border, #1e2a3f);
+            --rse-pm-text: var(--rse-slate-text, #e8eef7);
+            --rse-pm-secondary: var(--rse-slate-text-secondary, #9aa8bd);
+            --rse-pm-accent: var(--rse-brand-accent, #14b8a6);
+            --rse-pm-accent-text: var(--rse-brand-accent-text, #05201c);
+            --rse-pm-badge-bg: var(--rse-brand-badge-bg, #0f3a3a);
+            --rse-pm-badge-text: var(--rse-brand-badge-text, #5eead4);
         }
 
         .rse-pm-status {

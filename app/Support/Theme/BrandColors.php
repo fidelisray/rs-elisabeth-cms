@@ -1,40 +1,44 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Support\Theme;
 
 use Filament\Support\Colors\Color;
+use Filament\Support\Facades\FilamentColor;
 
 final class BrandColors
 {
     /**
-     * RS Elisabeth Medical Navy (acuan docs/DESIGN_SYSTEM.md):
-     * - Shade 600 = #095988 (hsl 204 88% 30%, light --primary; kontras vs #ffffff = 7.51:1 WCAG AAA)
-     * - Shade 500 = #0d74b0 (light hover; kontras vs #ffffff = 5.07:1 WCAG AA)
-     * - Shade 400 = #1997e6 (hsl 204 80% 50%, dark --primary; kontras vs #0f172a = 5.62:1 WCAG AA)
+     * RS Elisabeth Clinical Teal (primary palette):
+     * - Shade 500 = #14B8A6 (dark primary button; contrast vs #05201C = 6.86:1 WCAG AA+)
+     * - Shade 300 = #5EEAD4 (dark accent text; contrast vs #0F3A3A = 8.42:1, vs #0F1829 = 12.00:1)
+     * - Shade 600 = #0F766E (light primary button; contrast vs #FFFFFF = 5.47:1 WCAG AA)
+     * - Shade 700 = #115E59 (light hover; contrast vs #FFFFFF = 7.45:1 WCAG AAA)
      *
      * @return array<int, string>
      */
     public static function primary(): array
     {
         return [
-            50 => '#f0f8fc',
-            100 => '#dceff9',
-            200 => '#bae0f4',
-            300 => '#89c9ea',
-            400 => '#1997e6',
-            500 => '#0d74b0',
-            600 => '#095988',
-            700 => '#07476e',
-            800 => '#063a5a',
-            900 => '#052d47',
-            950 => '#031d2f',
+            50 => '#f0fdfa',
+            100 => '#ccfbf1',
+            200 => '#99f6e4',
+            300 => '#5eead4',
+            400 => '#2dd4bf',
+            500 => '#14b8a6',
+            600 => '#0f766e',
+            700 => '#115e59',
+            800 => '#134e4a',
+            900 => '#0f3a3a',
+            950 => '#05201c',
         ];
     }
 
     /**
-     * RS Elisabeth Fresh Emerald (acuan docs/DESIGN_SYSTEM.md):
-     * - Shade 500 = #159e74 (hsl 162 76% 36%, --secondary; kontras vs #0f172a = 5.25:1 WCAG AA)
-     * - Shade 600 = #0f7a59 (dikalibrasi agar teks putih tombol light memenuhi WCAG AA = 5.32:1)
+     * RS Elisabeth Clinical Emerald (success semantic palette):
+     * - Shade 400 = #34D399 (dark success text; contrast vs #0B1A1B = 9.27:1 WCAG AAA)
+     * - Shade 600 = #0F7A59 (light success button; contrast vs #FFFFFF = 5.32:1 WCAG AA)
      *
      * @return array<int, string>
      */
@@ -50,13 +54,81 @@ final class BrandColors
             600 => '#0f7a59',
             700 => '#0c6147',
             800 => '#094d38',
-            900 => '#063d2d',
+            900 => '#0b1a1b',
             950 => '#052e21',
         ];
     }
 
     /**
-     * Pemetaan lengkap palet semantik Filament 5.7.
+     * Deep Navy-Slate neutrals aligned with the RS Elisabeth Dark/Light surface tokens:
+     * - 950 = #0A101C (dark page), 900 = #0F1829 (dark card), 800 = #1E2A3F (dark border),
+     *   700 = #26344D (dark input border), 400 = #9AA8BD (dark secondary text, 7.36:1 vs #0F1829).
+     *
+     * @return array<int, string>
+     */
+    public static function neutral(): array
+    {
+        return [
+            50 => '#f8fafc',
+            100 => '#f1f5f9',
+            200 => '#e2e8f0',
+            300 => '#cbd5e1',
+            400 => '#9aa8bd',
+            500 => '#64748b',
+            600 => '#475569',
+            700 => '#26344d',
+            800 => '#1e2a3f',
+            900 => '#0f1829',
+            950 => '#0a101c',
+        ];
+    }
+
+    /**
+     * Calibrated sky-blue info ramp (#7DB7FF on #0D172A = 8.60:1 WCAG AAA).
+     *
+     * @return array<int, string>
+     */
+    public static function info(): array
+    {
+        return [
+            50 => '#eff6ff',
+            100 => '#dbeafe',
+            200 => '#bfdbfe',
+            300 => '#7db7ff',
+            400 => '#60a5fa',
+            500 => '#3b82f6',
+            600 => '#1d4ed8',
+            700 => '#1e40af',
+            800 => '#1d3b6b',
+            900 => '#0d172a',
+            950 => '#091120',
+        ];
+    }
+
+    /**
+     * Calibrated amber warning ramp (#FBBF24 on #171409 = 11.03:1 WCAG AAA).
+     *
+     * @return array<int, string>
+     */
+    public static function warning(): array
+    {
+        return [
+            50 => '#fffbeb',
+            100 => '#fef3c7',
+            200 => '#fde68a',
+            300 => '#fcd34d',
+            400 => '#fbbf24',
+            500 => '#f59e0b',
+            600 => '#b45309',
+            700 => '#92400e',
+            800 => '#4a3512',
+            900 => '#171409',
+            950 => '#120f06',
+        ];
+    }
+
+    /**
+     * Semantic color map for Filament 5.7 components and panel registration.
      *
      * @return array<string, array<int, string>>
      */
@@ -64,11 +136,16 @@ final class BrandColors
     {
         return [
             'primary' => self::primary(),
-            'gray' => Color::Slate,
-            'info' => Color::Sky,
+            'gray' => self::neutral(),
+            'info' => self::info(),
             'success' => self::secondary(),
-            'warning' => Color::Amber,
+            'warning' => self::warning(),
             'danger' => Color::Rose,
         ];
+    }
+
+    public static function register(): void
+    {
+        FilamentColor::register(self::filamentColors());
     }
 }

@@ -10,11 +10,11 @@
         }
 
         .dark .rse-lg-root {
-            --rse-lg-surface: var(--rse-slate-surface, #0f172a);
-            --rse-lg-muted: var(--rse-slate-muted, #1e293b);
-            --rse-lg-border: var(--rse-slate-border, #334155);
-            --rse-lg-text: var(--rse-slate-text, #f8fafc);
-            --rse-lg-text-secondary: var(--rse-slate-text-secondary, #cbd5e1);
+            --rse-lg-surface: var(--rse-slate-surface, #0f1829);
+            --rse-lg-muted: var(--rse-slate-muted, #0e1626);
+            --rse-lg-border: var(--rse-slate-border, #1e2a3f);
+            --rse-lg-text: var(--rse-slate-text, #e8eef7);
+            --rse-lg-text-secondary: var(--rse-slate-text-secondary, #9aa8bd);
         }
 
         .rse-lg-grid {
@@ -40,7 +40,7 @@
         }
 
         .rse-lg-card-primary {
-            border-top: 3px solid var(--rse-brand-accent, #095988);
+            border-top: 3px solid var(--rse-brand-accent, #0f766e);
         }
 
         .rse-lg-card-secondary {
@@ -62,18 +62,18 @@
         }
 
         .rse-lg-pill-primary {
-            background-color: var(--rse-brand-badge-bg, #dceff9);
-            color: var(--rse-brand-badge-text, #07476e);
+            background-color: var(--rse-brand-badge-bg, #ccfbf1);
+            color: var(--rse-brand-badge-text, #0f766e);
         }
 
         .rse-lg-pill-secondary {
-            background-color: #d1fae5;
-            color: #094d38;
+            background-color: var(--rse-success-bg, #ecfdf5);
+            color: var(--rse-success-text, #065f46);
         }
 
         .dark .rse-lg-pill-secondary {
-            background-color: #052e21;
-            color: #a7f3d0;
+            background-color: var(--rse-success-bg, #0b1a1b);
+            color: var(--rse-success-text, #34d399);
         }
 
         .rse-lg-pill-neutral {
@@ -108,16 +108,16 @@
         .rse-lg-callout {
             margin-top: 0.75rem;
             padding: 0.75rem 1rem;
-            border-radius: 0.5rem;
-            background-color: var(--rse-brand-soft-bg, #f0f8fc);
-            border: 1px solid var(--rse-brand-200, #bae0f4);
+            border-radius: 0.625rem;
+            background-color: var(--rse-brand-soft-bg, #f0fdfa);
+            border: 1px solid var(--rse-brand-200, #99f6e4);
             color: var(--rse-lg-text);
             font-size: 0.8125rem;
             line-height: 1.45;
         }
 
         .dark .rse-lg-callout {
-            border-color: rgba(25, 151, 230, 0.35);
+            border-color: var(--rse-success-border, #14504b);
         }
     </style>
 

@@ -3,41 +3,41 @@
         .rse-preview-root {
             --rse-p-surface: var(--rse-slate-surface, #ffffff);
             --rse-p-muted: var(--rse-slate-muted, #f8fafc);
-            --rse-p-border: var(--rse-slate-border-strong, #64748b);
+            --rse-p-border: var(--rse-input-border, #94a3b8);
             --rse-p-divider: var(--rse-slate-border, #cbd5e1);
             --rse-p-text: var(--rse-slate-text, #0f172a);
             --rse-p-text-secondary: var(--rse-slate-text-secondary, #475569);
-            --rse-p-accent: var(--rse-brand-accent, #095988);
-            --rse-p-accent-hover: var(--rse-brand-accent-hover, #07476e);
+            --rse-p-accent: var(--rse-brand-accent, #0f766e);
+            --rse-p-accent-hover: var(--rse-brand-accent-hover, #115e59);
             --rse-p-accent-text: var(--rse-brand-accent-text, #ffffff);
-            --rse-p-link: var(--rse-brand-link, #095988);
-            --rse-p-badge-bg: var(--rse-brand-badge-bg, #dceff9);
-            --rse-p-badge-text: var(--rse-brand-badge-text, #07476e);
-            --rse-p-err-bg: #ffe4e6;
-            --rse-p-err-text: #9f1239;
-            --rse-p-ok-bg: #d1fae5;
-            --rse-p-ok-text: #094d38;
+            --rse-p-link: var(--rse-brand-link-teal, #0f766e);
+            --rse-p-badge-bg: var(--rse-brand-badge-bg, #ccfbf1);
+            --rse-p-badge-text: var(--rse-brand-badge-text, #0f766e);
+            --rse-p-err-bg: var(--rse-danger-bg, #fff1f2);
+            --rse-p-err-text: var(--rse-danger-text, #9f1239);
+            --rse-p-ok-bg: var(--rse-success-bg, #ecfdf5);
+            --rse-p-ok-text: var(--rse-success-text, #065f46);
             color: var(--rse-p-text);
             font-variant-numeric: tabular-nums;
         }
 
         .dark .rse-preview-root {
-            --rse-p-surface: var(--rse-slate-surface, #0f172a);
-            --rse-p-muted: var(--rse-slate-muted, #1e293b);
-            --rse-p-border: var(--rse-slate-border-strong, #64748b);
-            --rse-p-divider: var(--rse-slate-border, #334155);
-            --rse-p-text: var(--rse-slate-text, #f8fafc);
-            --rse-p-text-secondary: var(--rse-slate-text-secondary, #cbd5e1);
-            --rse-p-accent: var(--rse-brand-accent, #1997e6);
-            --rse-p-accent-hover: var(--rse-brand-accent-hover, #89c9ea);
-            --rse-p-accent-text: var(--rse-brand-accent-text, #0b0f19);
-            --rse-p-link: var(--rse-brand-link, #38bdf8);
-            --rse-p-badge-bg: var(--rse-brand-badge-bg, #052d47);
-            --rse-p-badge-text: var(--rse-brand-badge-text, #bae0f4);
-            --rse-p-err-bg: #4c0519;
-            --rse-p-err-text: #fecdd3;
-            --rse-p-ok-bg: #052e21;
-            --rse-p-ok-text: #a7f3d0;
+            --rse-p-surface: var(--rse-slate-surface, #0f1829);
+            --rse-p-muted: var(--rse-slate-muted, #0e1626);
+            --rse-p-border: var(--rse-input-border, #26344d);
+            --rse-p-divider: var(--rse-slate-border, #1e2a3f);
+            --rse-p-text: var(--rse-slate-text, #e8eef7);
+            --rse-p-text-secondary: var(--rse-slate-text-secondary, #9aa8bd);
+            --rse-p-accent: var(--rse-brand-accent, #14b8a6);
+            --rse-p-accent-hover: var(--rse-brand-accent-hover, #2dd4bf);
+            --rse-p-accent-text: var(--rse-brand-accent-text, #05201c);
+            --rse-p-link: var(--rse-brand-link-teal, #5eead4);
+            --rse-p-badge-bg: var(--rse-brand-badge-bg, #0f3a3a);
+            --rse-p-badge-text: var(--rse-brand-badge-text, #5eead4);
+            --rse-p-err-bg: var(--rse-danger-bg, #200d14);
+            --rse-p-err-text: var(--rse-danger-text, #fb7185);
+            --rse-p-ok-bg: var(--rse-success-bg, #0b1a1b);
+            --rse-p-ok-text: var(--rse-success-text, #34d399);
         }
 
         .rse-preview-banner {

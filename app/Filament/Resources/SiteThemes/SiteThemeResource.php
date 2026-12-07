@@ -26,7 +26,7 @@ class SiteThemeResource extends Resource
 {
     protected static ?string $model = SiteTheme::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSparkles;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSwatch;
 
     protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::MarketingEditorial;
 
@@ -62,7 +62,7 @@ class SiteThemeResource extends Resource
 
     public static function getNavigationBadgeColor(): string|array|null
     {
-        return 'success';
+        return 'primary';
     }
 
     public static function form(Schema $schema): Schema

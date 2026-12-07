@@ -69,7 +69,9 @@ test.describe('Navigation & RBAC — Super Admin', () => {
         const topbarSwitcher = page.locator('header [data-rse-locale-switcher], .fi-topbar [data-rse-locale-switcher]').first();
         await expect(topbarSwitcher).toBeVisible();
         await expect(topbarSwitcher.locator('button[data-locale-option="id"]')).toHaveAttribute('aria-pressed', 'true');
-        await expect(page.locator('h1.fi-header-heading')).toHaveText('Dasbor');
+        await expect(page.locator('h1[data-rse-dashboard-greeting]')).toContainText(/Selamat /i);
+        await expect(page.locator('[data-rse-topbar-breadcrumb]')).toContainText('Beranda');
+        await expect(page.locator('[data-rse-topbar-breadcrumb]')).toContainText('Dasbor');
 
         // Beralih ke English (EN).
         await Promise.all([
@@ -77,7 +79,9 @@ test.describe('Navigation & RBAC — Super Admin', () => {
             topbarSwitcher.locator('button[data-locale-option="en"]').click(),
         ]);
 
-        await expect(page.locator('h1.fi-header-heading')).toHaveText('Dashboard');
+        await expect(page.locator('h1[data-rse-dashboard-greeting]')).toContainText(/Good /i);
+        await expect(page.locator('[data-rse-topbar-breadcrumb]')).toContainText('Home');
+        await expect(page.locator('[data-rse-topbar-breadcrumb]')).toContainText('Dashboard');
         const sidebar = page.locator('.fi-sidebar-nav').first();
         for (const groupName of EXPECTED_GROUPS_EN) {
             await expect(sidebar.getByRole('button', { name: groupName, exact: true })).toBeVisible();

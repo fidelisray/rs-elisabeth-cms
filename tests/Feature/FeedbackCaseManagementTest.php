@@ -11,6 +11,7 @@ use App\Enums\HospitalComplaintUnit;
 use App\Filament\Resources\Feedbacks\FeedbackResource;
 use App\Filament\Resources\Feedbacks\Pages\ListFeedbacks;
 use App\Filament\Resources\Feedbacks\Pages\ViewFeedback;
+use App\Filament\Widgets\PatientVoiceWorkspaceWidget;
 use App\Http\Requests\Api\Cms\StoreFeedbackApiRequest;
 use App\Models\AuditLog;
 use App\Models\Feedback;
@@ -365,15 +366,19 @@ class FeedbackCaseManagementTest extends TestCase
 
         $this->actingAs($this->superAdmin);
 
-        // Dasbor Zona 2 merender alert SLA click-through tanpa kartu duplikat di Zona 1 dan tanpa PII.
+        // Dasbor merender alert SLA click-through di tab Livewire Kritik & Saran tanpa kartu duplikat dan tanpa PII.
         $dashboard = $this->get('/admin')->assertOk();
-        $dashboard->assertSee('data-rse-sla-alert="breached"', false);
-        $dashboard->assertSee('data-rse-sla-alert="approaching"', false);
-        $dashboard->assertSee('1 Lewat SLA');
-        $dashboard->assertSee('1 Mendekati SLA');
-        $dashboard->assertSee('filters%5Bsla_status%5D%5Bvalue%5D=breached', false);
         $dashboard->assertDontSee('data-rse-kpi-card="feedback"', false);
         $dashboard->assertDontSee('Pasien Rahasia Breach');
+
+        Livewire::test(PatientVoiceWorkspaceWidget::class)
+            ->call('setActiveTab', 'feedback')
+            ->assertSee('data-rse-sla-alert="breached"', false)
+            ->assertSee('data-rse-sla-alert="approaching"', false)
+            ->assertSee('1 Lewat SLA')
+            ->assertSee('1 Mendekati SLA')
+            ->assertSee('filters%5Bsla_status%5D%5Bvalue%5D=breached', false)
+            ->assertDontSee('Pasien Rahasia Breach');
 
         // Filter tabel FeedbackResource: priority, assigned_unit, dan sla_status.
         Livewire::test(ListFeedbacks::class)

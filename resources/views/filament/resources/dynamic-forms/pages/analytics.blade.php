@@ -12,42 +12,42 @@
             .rse-dfa-root {
                 --rse-a-surface: var(--rse-slate-surface, #ffffff);
                 --rse-a-muted: var(--rse-slate-muted, #f8fafc);
-                --rse-a-border: var(--rse-slate-border-strong, #64748b);
+                --rse-a-border: var(--rse-input-border, #94a3b8);
                 --rse-a-divider: var(--rse-slate-border, #cbd5e1);
                 --rse-a-text: var(--rse-slate-text, #0f172a);
                 --rse-a-text-secondary: var(--rse-slate-text-secondary, #475569);
-                --rse-a-accent: var(--rse-brand-accent, #095988);
+                --rse-a-accent: var(--rse-brand-accent, #0f766e);
                 --rse-a-accent-text: var(--rse-brand-accent-text, #ffffff);
-                --rse-a-link: var(--rse-brand-link, #095988);
+                --rse-a-link: var(--rse-brand-link-teal, #0f766e);
                 --rse-a-track: var(--rse-slate-track, #e2e8f0);
-                --rse-a-badge-bg: var(--rse-brand-badge-bg, #dceff9);
-                --rse-a-badge-text: var(--rse-brand-badge-text, #07476e);
-                --rse-a-err-bg: #ffe4e6;
-                --rse-a-err-text: #9f1239;
+                --rse-a-badge-bg: var(--rse-brand-badge-bg, #ccfbf1);
+                --rse-a-badge-text: var(--rse-brand-badge-text, #0f766e);
+                --rse-a-err-bg: var(--rse-danger-bg, #fff1f2);
+                --rse-a-err-text: var(--rse-danger-text, #9f1239);
                 color: var(--rse-a-text);
                 font-variant-numeric: tabular-nums;
             }
 
             .dark .rse-dfa-root {
-                --rse-a-surface: var(--rse-slate-surface, #0f172a);
-                --rse-a-muted: var(--rse-slate-muted, #1e293b);
-                --rse-a-border: var(--rse-slate-border-strong, #64748b);
-                --rse-a-divider: var(--rse-slate-border, #334155);
-                --rse-a-text: var(--rse-slate-text, #f8fafc);
-                --rse-a-text-secondary: var(--rse-slate-text-secondary, #cbd5e1);
-                --rse-a-accent: var(--rse-brand-accent, #1997e6);
-                --rse-a-accent-text: var(--rse-brand-accent-text, #0b0f19);
-                --rse-a-link: var(--rse-brand-link, #38bdf8);
-                --rse-a-track: var(--rse-slate-track, #1e293b);
-                --rse-a-badge-bg: var(--rse-brand-badge-bg, #052d47);
-                --rse-a-badge-text: var(--rse-brand-badge-text, #bae0f4);
-                --rse-a-err-bg: #4c0519;
-                --rse-a-err-text: #fecdd3;
+                --rse-a-surface: var(--rse-slate-surface, #0f1829);
+                --rse-a-muted: var(--rse-slate-muted, #0e1626);
+                --rse-a-border: var(--rse-input-border, #26344d);
+                --rse-a-divider: var(--rse-slate-border, #1e2a3f);
+                --rse-a-text: var(--rse-slate-text, #e8eef7);
+                --rse-a-text-secondary: var(--rse-slate-text-secondary, #9aa8bd);
+                --rse-a-accent: var(--rse-brand-accent, #14b8a6);
+                --rse-a-accent-text: var(--rse-brand-accent-text, #05201c);
+                --rse-a-link: var(--rse-brand-link-teal, #5eead4);
+                --rse-a-track: var(--rse-slate-track, #1e2a3f);
+                --rse-a-badge-bg: var(--rse-brand-badge-bg, #0f3a3a);
+                --rse-a-badge-text: var(--rse-brand-badge-text, #5eead4);
+                --rse-a-err-bg: var(--rse-danger-bg, #200d14);
+                --rse-a-err-text: var(--rse-danger-text, #fb7185);
             }
 
             .rse-dfa-panel {
                 padding: 1.25rem;
-                border-radius: 0.75rem;
+                border-radius: 16px;
                 background-color: var(--rse-a-surface);
                 border: 1px solid var(--rse-a-divider);
                 margin-bottom: 1.25rem;
@@ -167,7 +167,7 @@
 
             .rse-dfa-kpi {
                 padding: 1.125rem;
-                border-radius: 0.75rem;
+                border-radius: 16px;
                 background-color: var(--rse-a-surface);
                 border: 1px solid var(--rse-a-divider);
             }

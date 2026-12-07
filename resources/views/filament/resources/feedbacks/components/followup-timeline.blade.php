@@ -16,7 +16,7 @@
         --rse-tl-divider: var(--rse-slate-divider, #e2e8f0);
         --rse-tl-text: var(--rse-slate-text, #0f172a);
         --rse-tl-secondary: var(--rse-slate-text-secondary, #475569);
-        --rse-tl-accent: var(--rse-brand-600, #095988);
+        --rse-tl-accent: var(--rse-brand-600, #0f766e);
 
         display: flex;
         flex-direction: column;
@@ -25,13 +25,13 @@
     }
 
     .dark .rse-timeline-root {
-        --rse-tl-surface: var(--rse-slate-surface, #0f172a);
-        --rse-tl-muted: var(--rse-slate-muted, #1e293b);
-        --rse-tl-border: var(--rse-slate-border, #334155);
-        --rse-tl-divider: var(--rse-slate-divider, #233044);
-        --rse-tl-text: var(--rse-slate-text, #f8fafc);
-        --rse-tl-secondary: var(--rse-slate-text-secondary, #cbd5e1);
-        --rse-tl-accent: var(--rse-brand-300, #89c9ea);
+        --rse-tl-surface: var(--rse-slate-surface, #0f1829);
+        --rse-tl-muted: var(--rse-slate-muted, #0e1626);
+        --rse-tl-border: var(--rse-slate-border, #1e2a3f);
+        --rse-tl-divider: var(--rse-slate-divider, #1e2a3f);
+        --rse-tl-text: var(--rse-slate-text, #e8eef7);
+        --rse-tl-secondary: var(--rse-slate-text-secondary, #9aa8bd);
+        --rse-tl-accent: var(--rse-brand-300, #5eead4);
     }
 
     .rse-timeline-empty {

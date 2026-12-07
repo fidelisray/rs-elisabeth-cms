@@ -15,10 +15,10 @@
             --rse-pw-rose-border: #fda4af;
             --rse-pw-rose-text: #9f1239;
 
-            --rse-pw-amber-fill: #d97706;
-            --rse-pw-amber-bg: #fef3c7;
-            --rse-pw-amber-border: #fcd34d;
-            --rse-pw-amber-text: #92400e;
+            --rse-pw-amber-fill: var(--rse-warning-border);
+            --rse-pw-amber-bg: var(--rse-warning-bg);
+            --rse-pw-amber-border: var(--rse-warning-border);
+            --rse-pw-amber-text: var(--rse-warning-text);
 
             --rse-pw-sky-fill: #0284c7;
             --rse-pw-sky-bg: #e0f2fe;
@@ -38,35 +38,35 @@
         }
 
         .dark .rse-pw-root {
-            --rse-pw-surface: var(--rse-slate-surface, #0f172a);
-            --rse-pw-surface-muted: var(--rse-slate-muted, #1e293b);
-            --rse-pw-border: var(--rse-slate-border, #334155);
-            --rse-pw-border-subtle: var(--rse-slate-divider, #233044);
-            --rse-pw-text: var(--rse-slate-text, #f8fafc);
-            --rse-pw-text-secondary: var(--rse-slate-text-secondary, #cbd5e1);
-            --rse-pw-track: var(--rse-slate-track, #1e293b);
+            --rse-pw-surface: var(--rse-slate-surface, #0f1829);
+            --rse-pw-surface-muted: var(--rse-slate-muted, #0e1626);
+            --rse-pw-border: var(--rse-slate-border, #1e2a3f);
+            --rse-pw-border-subtle: var(--rse-slate-divider, #1e2a3f);
+            --rse-pw-text: var(--rse-slate-text, #e8eef7);
+            --rse-pw-text-secondary: var(--rse-slate-text-secondary, #9aa8bd);
+            --rse-pw-track: var(--rse-slate-track, #1e2a3f);
 
-            --rse-pw-rose-fill: #f43f5e;
-            --rse-pw-rose-bg: #4c0519;
-            --rse-pw-rose-surface: #2d0612;
-            --rse-pw-rose-border: #be123c;
-            --rse-pw-rose-text: #fecdd3;
+            --rse-pw-rose-fill: #fb7185;
+            --rse-pw-rose-bg: #200d14;
+            --rse-pw-rose-surface: #200d14;
+            --rse-pw-rose-border: #5c1d2e;
+            --rse-pw-rose-text: #fb7185;
 
-            --rse-pw-amber-fill: #f59e0b;
-            --rse-pw-amber-bg: #451a03;
-            --rse-pw-amber-border: #b45309;
-            --rse-pw-amber-text: #fde68a;
+            --rse-pw-amber-fill: var(--rse-warning-text);
+            --rse-pw-amber-bg: var(--rse-warning-bg);
+            --rse-pw-amber-border: var(--rse-warning-border);
+            --rse-pw-amber-text: var(--rse-warning-text);
 
-            --rse-pw-sky-fill: #38bdf8;
-            --rse-pw-sky-bg: #082f49;
-            --rse-pw-sky-border: #0369a1;
-            --rse-pw-sky-text: #bae6fd;
+            --rse-pw-sky-fill: #7db7ff;
+            --rse-pw-sky-bg: #0d172a;
+            --rse-pw-sky-border: #1d3b6b;
+            --rse-pw-sky-text: #7db7ff;
 
-            --rse-pw-emerald-fill: #10b981;
-            --rse-pw-emerald-bg: #064e3b;
-            --rse-pw-emerald-surface: #042f2e;
-            --rse-pw-emerald-border: #047857;
-            --rse-pw-emerald-text: #a7f3d0;
+            --rse-pw-emerald-fill: #34d399;
+            --rse-pw-emerald-bg: #0b1a1b;
+            --rse-pw-emerald-surface: #0b1a1b;
+            --rse-pw-emerald-border: #14504b;
+            --rse-pw-emerald-text: #34d399;
         }
 
         .rse-pw-form {

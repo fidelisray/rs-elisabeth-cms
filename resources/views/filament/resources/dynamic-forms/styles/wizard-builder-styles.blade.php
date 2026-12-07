@@ -1,27 +1,27 @@
 <style data-rse-dynamic-form-builder-styles>
-    /* Direct-child selectors keep Medical Navy (Section) and Fresh Emerald (Field) hierarchy isolated from nested blocks. */
+    /* Direct-child selectors keep Clinical Teal (Section) and Emerald (Field) hierarchy isolated from nested blocks. */
     .rse-df-sections-repeater > .fi-fo-repeater-items > .fi-fo-repeater-item {
-        border: 1.5px solid var(--rse-brand-600, #095988) !important;
-        background-color: var(--rse-brand-50, #f0f8fc) !important;
-        border-radius: 0.75rem;
+        border: 1.5px solid var(--rse-brand-600, #0f766e) !important;
+        background-color: var(--rse-brand-50, #f0fdfa) !important;
+        border-radius: 1rem;
         overflow: hidden;
     }
 
     .rse-df-sections-repeater > .fi-fo-repeater-items > .fi-fo-repeater-item > .fi-fo-repeater-item-header {
-        background-color: var(--rse-brand-100, #dceff9) !important;
-        border-bottom: 1px solid var(--rse-brand-300, #89c9ea);
+        background-color: var(--rse-brand-100, #ccfbf1) !important;
+        border-bottom: 1px solid var(--rse-brand-200, #99f6e4);
         min-height: 44px;
     }
 
     .rse-df-sections-repeater > .fi-fo-repeater-items > .fi-fo-repeater-item > .fi-fo-repeater-item-header .fi-fo-repeater-item-header-label {
-        color: var(--rse-brand-700, #07476e) !important;
+        color: var(--rse-brand-700, #115e59) !important;
         font-weight: 700;
     }
 
     .rse-df-fields-repeater > .fi-fo-repeater-items > .fi-fo-repeater-item {
         border: 1.5px solid var(--rse-secondary-500, #159e74) !important;
         background-color: var(--rse-slate-surface, #ffffff) !important;
-        border-radius: 0.625rem;
+        border-radius: 0.75rem;
         overflow: hidden;
     }
 
@@ -37,31 +37,31 @@
     }
 
     .dark .rse-df-sections-repeater > .fi-fo-repeater-items > .fi-fo-repeater-item {
-        border-color: rgba(25, 151, 230, 0.55) !important;
-        background-color: rgba(9, 89, 136, 0.16) !important;
+        border-color: rgba(20, 184, 166, 0.45) !important;
+        background-color: rgba(15, 58, 58, 0.25) !important;
     }
 
     .dark .rse-df-sections-repeater > .fi-fo-repeater-items > .fi-fo-repeater-item > .fi-fo-repeater-item-header {
-        background-color: var(--rse-brand-900, #052d47) !important;
-        border-bottom-color: rgba(25, 151, 230, 0.4);
+        background-color: var(--rse-brand-900, #0f3a3a) !important;
+        border-bottom-color: rgba(20, 184, 166, 0.35);
     }
 
     .dark .rse-df-sections-repeater > .fi-fo-repeater-items > .fi-fo-repeater-item > .fi-fo-repeater-item-header .fi-fo-repeater-item-header-label {
-        color: var(--rse-brand-200, #bae0f4) !important;
+        color: var(--rse-brand-300, #5eead4) !important;
     }
 
     .dark .rse-df-fields-repeater > .fi-fo-repeater-items > .fi-fo-repeater-item {
-        border-color: rgba(52, 211, 153, 0.45) !important;
-        background-color: rgba(15, 23, 42, 0.94) !important;
+        border-color: rgba(52, 211, 153, 0.4) !important;
+        background-color: var(--rse-slate-surface, #0f1829) !important;
     }
 
     .dark .rse-df-fields-repeater > .fi-fo-repeater-items > .fi-fo-repeater-item > .fi-fo-repeater-item-header {
-        background-color: var(--rse-secondary-950, #052e21) !important;
-        border-bottom-color: rgba(52, 211, 153, 0.35);
+        background-color: var(--rse-success-bg, #0b1a1b) !important;
+        border-bottom-color: var(--rse-success-border, #14504b);
     }
 
     .dark .rse-df-fields-repeater > .fi-fo-repeater-items > .fi-fo-repeater-item > .fi-fo-repeater-item-header .fi-fo-repeater-item-header-label {
-        color: var(--rse-secondary-200, #a7f3d0) !important;
+        color: var(--rse-success-text, #34d399) !important;
     }
 
     .rse-df-sections-repeater > .fi-fo-repeater-add .fi-btn,
@@ -102,8 +102,8 @@
     }
 
     .dark .rse-df-opt-row {
-        border-color: var(--rse-slate-border, #334155);
-        background-color: rgba(30, 41, 59, 0.65);
+        border-color: var(--rse-slate-border, #1e2a3f);
+        background-color: var(--rse-slate-muted, #0e1626);
     }
 
     .rse-df-opt-index {
@@ -114,8 +114,8 @@
         height: 1.75rem;
         padding: 0 0.375rem;
         border-radius: 0.375rem;
-        background-color: var(--rse-brand-badge-bg, #dceff9);
-        color: var(--rse-brand-badge-text, #07476e);
+        background-color: var(--rse-brand-badge-bg, #ccfbf1);
+        color: var(--rse-brand-badge-text, #0f766e);
         font-size: 0.75rem;
         font-weight: 700;
         flex-shrink: 0;
@@ -157,9 +157,9 @@
     }
 
     .rse-df-opt-input:focus-visible {
-        outline: 2px solid var(--rse-brand-focus, #095988);
+        outline: 2px solid var(--rse-brand-focus, #14b8a6);
         outline-offset: 1px;
-        border-color: var(--rse-brand-focus, #095988);
+        border-color: var(--rse-brand-focus, #14b8a6);
     }
 
     .rse-df-opt-actions {
@@ -185,13 +185,13 @@
     }
 
     .rse-df-opt-icon-btn:hover:not(:disabled) {
-        background-color: var(--rse-brand-soft-bg, #f0f8fc);
-        border-color: var(--rse-brand-accent, #095988);
-        color: var(--rse-brand-700, #07476e);
+        background-color: var(--rse-brand-soft-bg, #f0fdfa);
+        border-color: var(--rse-brand-accent, #0f766e);
+        color: var(--rse-brand-700, #115e59);
     }
 
     .dark .rse-df-opt-icon-btn:hover:not(:disabled) {
-        color: var(--rse-brand-200, #bae0f4);
+        color: var(--rse-brand-300, #5eead4);
     }
 
     .rse-df-opt-icon-btn.is-danger {
@@ -216,7 +216,7 @@
 
     .rse-df-opt-icon-btn:focus-visible,
     .rse-df-opt-add-btn:focus-visible {
-        outline: 2px solid var(--rse-brand-focus, #095988);
+        outline: 2px solid var(--rse-brand-focus, #14b8a6);
         outline-offset: 2px;
     }
 
@@ -239,10 +239,10 @@
         gap: 0.375rem;
         min-height: 44px;
         padding: 0.5rem 0.875rem;
-        border: 1.5px solid var(--rse-brand-accent, #095988);
-        border-radius: 0.5rem;
-        background-color: var(--rse-brand-soft-bg, #f0f8fc);
-        color: var(--rse-brand-badge-text, #07476e);
+        border: 1.5px solid var(--rse-brand-accent, #0f766e);
+        border-radius: 10px;
+        background-color: var(--rse-brand-soft-bg, #f0fdfa);
+        color: var(--rse-brand-badge-text, #0f766e);
         font-size: 0.875rem;
         font-weight: 600;
         cursor: pointer;
@@ -250,13 +250,13 @@
     }
 
     .rse-df-opt-add-btn:hover {
-        background-color: var(--rse-brand-accent, #095988);
+        background-color: var(--rse-brand-accent, #0f766e);
         color: var(--rse-brand-accent-text, #ffffff);
     }
 
     .dark .rse-df-opt-add-btn {
-        background-color: var(--rse-brand-badge-bg, #052d47);
-        color: var(--rse-brand-badge-text, #bae0f4);
+        background-color: var(--rse-brand-badge-bg, #0f3a3a);
+        color: var(--rse-brand-badge-text, #5eead4);
     }
 
     .rse-df-opt-hint,

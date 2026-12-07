@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Filament\Pages\AuditLogsPage;
 use App\Filament\Pages\Auth\CustomProfile;
 use App\Filament\Pages\Auth\ForcePasswordChange;
+use App\Filament\Pages\Dashboard as AppDashboard;
 use App\Filament\Pages\SystemMonitorPage;
 use App\Filament\Resources\CrmLeads\CrmLeadResource;
 use App\Filament\Resources\CrmLeads\Widgets\CrmLeadConversionStatsWidget;
@@ -14,8 +15,10 @@ use App\Filament\Resources\Feedbacks\FeedbackResource;
 use App\Filament\Resources\Questionnaires\QuestionnaireResource;
 use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\Users\UserResource;
+use App\Filament\Widgets\DashboardActionStripWidget;
 use App\Filament\Widgets\DashboardKpiOverviewWidget;
 use App\Filament\Widgets\DashboardQuestionnaireSatisfactionChartWidget;
+use App\Filament\Widgets\DashboardRecentActivityWidget;
 use App\Filament\Widgets\DynamicFeedbackOverviewWidget;
 use App\Filament\Widgets\FeedbackSectionWidget;
 use App\Filament\Widgets\PatientVoiceWorkspaceWidget;
@@ -138,6 +141,7 @@ return [
         'prefix' => 'view',
         'exclude' => [
             Dashboard::class,
+            AppDashboard::class,
             AuditLogsPage::class,
             SystemMonitorPage::class,
             ForcePasswordChange::class,
@@ -151,7 +155,9 @@ return [
         'exclude' => [
             AccountWidget::class,
             FilamentInfoWidget::class,
+            DashboardActionStripWidget::class,
             DashboardKpiOverviewWidget::class,
+            DashboardRecentActivityWidget::class,
             PatientVoiceWorkspaceWidget::class,
             DashboardQuestionnaireSatisfactionChartWidget::class,
             QuestionnaireSatisfactionChartWidget::class,

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\FeedbackTicketStatus;
 use App\Models\Concerns\GuardsHardDelete;
 use App\Models\Concerns\TracksAuditUsers;
+use App\Services\DashboardKpiService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -44,6 +45,14 @@ class DynamicFormSubmission extends Model
             'answers' => 'array',
             'submitted_at' => 'datetime',
         ];
+    }
+
+    protected static function boot(): void
+    {
+        parent::boot();
+
+        static::saved(static fn () => DashboardKpiService::invalidateCache());
+        static::deleted(static fn () => DashboardKpiService::invalidateCache());
     }
 
     public function form(): BelongsTo

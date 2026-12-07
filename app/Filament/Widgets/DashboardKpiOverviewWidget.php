@@ -7,9 +7,10 @@ namespace App\Filament\Widgets;
 use App\Services\DashboardKpiService;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\On;
 
 /**
- * Strip ringkas operasional pada baris atas Dasbor yang beradaptasi mengikuti izin peran.
+ * Four operational KPI cards on the Dashboard adapted strictly to role policies.
  */
 class DashboardKpiOverviewWidget extends Widget
 {
@@ -30,6 +31,9 @@ class DashboardKpiOverviewWidget extends Widget
 
         return app(DashboardKpiService::class)->buildForUser($user) !== [];
     }
+
+    #[On('rse-dashboard-refresh')]
+    public function handleDashboardRefresh(): void {}
 
     /**
      * @return array<string, mixed>

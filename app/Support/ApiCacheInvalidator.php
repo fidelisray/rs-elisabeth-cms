@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Jobs\SendCacheInvalidationWebhookJob;
+use App\Services\DashboardKpiService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -120,6 +121,8 @@ class ApiCacheInvalidator
 
     private static function invalidate(string $module): void
     {
+        DashboardKpiService::invalidateCache();
+
         // Also expire the pre-locale key during the transition from older application versions.
         Cache::forget(self::baseKey($module));
 

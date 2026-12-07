@@ -1,20 +1,22 @@
 @import "tailwindcss";
 
 @theme {
-    /* RS Elisabeth Medical Navy (Primary) */
-    --color-brand-50: #f0f8fc;
-    --color-brand-100: #dceff9;
-    --color-brand-200: #bae0f4;
-    --color-brand-300: #89c9ea;
-    --color-brand-400: #1997e6;
-    --color-brand-500: #0d74b0;
-    --color-brand-600: #095988;
-    --color-brand-700: #07476e;
-    --color-brand-800: #063a5a;
-    --color-brand-900: #052d47;
-    --color-brand-950: #031d2f;
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-    /* RS Elisabeth Fresh Emerald (Secondary) */
+    /* RS Elisabeth Clinical Teal (Primary) */
+    --color-brand-50: #f0fdfa;
+    --color-brand-100: #ccfbf1;
+    --color-brand-200: #99f6e4;
+    --color-brand-300: #5eead4;
+    --color-brand-400: #2dd4bf;
+    --color-brand-500: #14b8a6;
+    --color-brand-600: #0f766e;
+    --color-brand-700: #115e59;
+    --color-brand-800: #134e4a;
+    --color-brand-900: #0f3a3a;
+    --color-brand-950: #05201c;
+
+    /* RS Elisabeth Clinical Emerald (Success) */
     --color-brand-secondary-50: #ecfdf5;
     --color-brand-secondary-100: #d1fae5;
     --color-brand-secondary-200: #a7f3d0;
@@ -24,40 +26,37 @@
     --color-brand-secondary-600: #0f7a59;
     --color-brand-secondary-700: #0c6147;
     --color-brand-secondary-800: #094d38;
-    --color-brand-secondary-900: #063d2d;
+    --color-brand-secondary-900: #0b1a1b;
     --color-brand-secondary-950: #052e21;
 }
 
 :root {
-    --background: 210 20% 98%;       /* #F8FAFC */
+    --background: 210 40% 98%;       /* #F8FAFC */
     --foreground: 222 47% 11%;       /* #0F172A */
     --card: 0 0% 100%;               /* #FFFFFF */
     --card-foreground: 222 47% 11%;
     --muted: 210 40% 96%;            /* #F1F5F9 */
-    --muted-foreground: 215 16% 47%; /* #64748B */
-    --border: 214 32% 91%;           /* #E2E8F0 */
-    --input: 214 32% 91%;
+    --muted-foreground: 215 19% 35%; /* #475569 */
+    --border: 213 27% 84%;           /* #CBD5E1 */
+    --input: 215 20% 65%;            /* #94A3B8 */
 
-    /* Brand Primary: RS Elisabeth Medical Navy */
-    --primary: 204 88% 30%;          /* #095988 */
+    --primary: 175 77% 26%;          /* #0F766E */
     --primary-foreground: 0 0% 100%;
 
-    /* Secondary: Fresh Emerald */
     --secondary: 162 76% 36%;        /* #159E74 */
     --secondary-foreground: 0 0% 100%;
 }
 
 .dark {
-    --background: 222 47% 7%;        /* #0B0F19 */
-    --foreground: 210 40% 98%;       /* #F8FAFC */
-    --card: 222 47% 11%;             /* #0F172A */
-    --card-foreground: 210 40% 98%;
-    --muted: 217 33% 17%;            /* #1E293B */
-    --muted-foreground: 215 20% 65%; /* #94A3B8 */
-    --border: 217 33% 20%;           /* #233044 */
-    --input: 217 33% 20%;
+    --background: 220 47% 7%;        /* #0A101C */
+    --foreground: 216 44% 94%;       /* #E8EEF7 */
+    --card: 219 46% 11%;             /* #0F1829 */
+    --card-foreground: 216 44% 94%;
+    --muted: 220 46% 10%;            /* #0E1626 */
+    --muted-foreground: 216 21% 67%; /* #9AA8BD */
+    --border: 218 35% 18%;           /* #1E2A3F */
+    --input: 218 34% 23%;            /* #26344D */
 
-    /* Lighter Medical Blue */
-    --primary: 204 80% 50%;          /* #1997E6 */
-    --primary-foreground: 222 47% 7%;
+    --primary: 173 80% 40%;          /* #14B8A6 */
+    --primary-foreground: 171 73% 7%;/* #05201C */
 }

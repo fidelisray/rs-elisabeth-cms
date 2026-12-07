@@ -12,12 +12,12 @@
         }
 
         .dark .rse-fm-root {
-            --rse-fm-surface: var(--rse-slate-surface, #0f172a);
-            --rse-fm-muted: var(--rse-slate-muted, #1e293b);
-            --rse-fm-border: var(--rse-slate-border, #334155);
-            --rse-fm-divider: var(--rse-slate-divider, #233044);
-            --rse-fm-text: var(--rse-slate-text, #f8fafc);
-            --rse-fm-text-secondary: var(--rse-slate-text-secondary, #cbd5e1);
+            --rse-fm-surface: var(--rse-slate-surface, #0f1829);
+            --rse-fm-muted: var(--rse-slate-muted, #0e1626);
+            --rse-fm-border: var(--rse-slate-border, #1e2a3f);
+            --rse-fm-divider: var(--rse-slate-divider, #1e2a3f);
+            --rse-fm-text: var(--rse-slate-text, #e8eef7);
+            --rse-fm-text-secondary: var(--rse-slate-text-secondary, #9aa8bd);
         }
 
         .rse-fm-list {
@@ -66,8 +66,8 @@
         }
 
         .rse-fm-badge-primary {
-            background-color: var(--rse-brand-badge-bg, #dceff9);
-            color: var(--rse-brand-badge-text, #07476e);
+            background-color: var(--rse-brand-badge-bg, #ccfbf1);
+            color: var(--rse-brand-badge-text, #0f766e);
         }
 
         .rse-fm-badge-neutral {
@@ -108,16 +108,11 @@
             margin-top: 0.5rem;
             padding: 0.5rem 0.75rem;
             border-radius: 0.375rem;
-            background-color: #ffe4e6;
-            color: #9f1239;
+            background-color: var(--rse-danger-bg, #fff1f2);
+            color: var(--rse-danger-text, #9f1239);
             font-size: 0.75rem;
             font-weight: 600;
             line-height: 1.45;
-        }
-
-        .dark .rse-fm-warn {
-            background-color: #4c0519;
-            color: #fecdd3;
         }
 
         .rse-fm-empty {

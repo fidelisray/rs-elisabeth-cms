@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AdminNavigationGroup;
+use App\Filament\Pages\Dashboard;
 use App\Filament\Resources\Articles\ArticleResource;
 use App\Filament\Resources\BannerPromotions\BannerPromotionResource;
 use App\Filament\Resources\Doctors\DoctorResource;
@@ -40,7 +41,6 @@ use DOMXPath;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
-use Filament\Pages\Dashboard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Storage;
@@ -404,7 +404,7 @@ class CmsNavigationLocalizationTest extends TestCase
                     ['label' => 'Pemasaran & Editorial', 'items' => ['Artikel', 'Banner Promosi', 'Berita', 'Promosi', 'Tema Website']],
                     ['label' => 'Layanan & Kamar', 'items' => ['Fasilitas & Layanan', 'Kamar Rawat Inap']],
                     ['label' => 'Dokter & Perpustakaan', 'items' => ['Profil Dokter', 'Perpustakaan Online']],
-                    ['label' => 'Masukan Pasien', 'items' => ['Kritik & Saran', 'Kuesioner Kepuasan', 'Formulir Kuesioner Kustom', 'Respons Formulir Kustom', 'Prospek Pasien']],
+                    ['label' => 'Masukan Pasien', 'items' => ['Kritik & Saran', 'Kuesioner Kepuasan', 'Formulir Kuesioner Kustom', 'Respons Formulir Kustom', 'Prospek Pasien', 'Topik Prospek']],
                     ['label' => 'Sistem & Operasional', 'items' => ['Sistem & Integrasi']],
                     ['label' => 'Kontrol Akses', 'items' => ['Manajemen Pengguna', 'Peran', 'Log Audit']],
                 ],
@@ -448,7 +448,7 @@ class CmsNavigationLocalizationTest extends TestCase
                     ['label' => 'Marketing & Editorial', 'items' => ['Articles', 'Banner Promotions', 'News', 'Promotions', 'Site Themes']],
                     ['label' => 'Services & Rooms', 'items' => ['Facilities & Services', 'Inpatient Rooms']],
                     ['label' => 'Doctors & Library', 'items' => ['Doctor Profiles', 'Online Library']],
-                    ['label' => 'Patient Feedback', 'items' => ['Feedback & Suggestions', 'Satisfaction Questionnaires', 'Custom Questionnaire Form', 'Custom Questionnaire Responses', 'Patient Inquiries']],
+                    ['label' => 'Patient Feedback', 'items' => ['Feedback & Suggestions', 'Satisfaction Questionnaires', 'Custom Questionnaire Form', 'Custom Questionnaire Responses', 'Patient Inquiries', 'Inquiry Topics']],
                     ['label' => 'System & Operations', 'items' => ['System & Integrations']],
                     ['label' => 'Access Control', 'items' => ['User Management', 'Roles', 'Audit Logs']],
                 ],
@@ -531,7 +531,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 ->get('/admin')
                 ->assertOk();
             $html = $response->getContent();
-            $this->assertSame($case['dashboard'], $this->extractPageHeading($html));
+            $this->assertDashboardGreetingAndBreadcrumb($html, $locale, $case['dashboard']);
             $this->assertSame($this->expectedDocumentTitle($case['dashboard']), $this->extractPageTitle($html));
 
             $sidebarHtml = $this->extractSidebarNavigationHtml($html);
@@ -628,7 +628,7 @@ class CmsNavigationLocalizationTest extends TestCase
 
             $response = $this->get('/admin')->assertOk();
             $html = $response->getContent();
-            $this->assertSame('Dasbor', $this->extractPageHeading($html));
+            $this->assertDashboardGreetingAndBreadcrumb($html, 'id', 'Dasbor');
             $this->assertSame($this->expectedDocumentTitle('Dasbor'), $this->extractPageTitle($html));
             $this->assertSidebarDomStructure($html, $expectedStaffGroupsId, null, 'Dasbor');
 
@@ -645,7 +645,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 ->get('/admin')
                 ->assertOk();
             $enHtml = $enResponse->getContent();
-            $this->assertSame('Dashboard', $this->extractPageHeading($enHtml));
+            $this->assertDashboardGreetingAndBreadcrumb($enHtml, 'en', 'Dashboard');
             $this->assertSidebarDomStructure($enHtml, $expectedStaffGroupsEn, null, 'Dashboard');
             $enResponse->assertDontSee('Access Control');
             $enResponse->assertDontSee('User Management');
@@ -670,7 +670,7 @@ class CmsNavigationLocalizationTest extends TestCase
 
         $panelUserResponse = $this->get('/admin')->assertOk();
         $panelUserHtml = $panelUserResponse->getContent();
-        $this->assertSame('Dasbor', $this->extractPageHeading($panelUserHtml));
+        $this->assertDashboardGreetingAndBreadcrumb($panelUserHtml, 'id', 'Dasbor');
         $this->assertSidebarDomStructure($panelUserHtml, $expectedPanelUserGroupsId, null, 'Dasbor');
 
         $panelUserSidebarHtml = $this->extractSidebarNavigationHtml($panelUserHtml);
@@ -965,6 +965,7 @@ class CmsNavigationLocalizationTest extends TestCase
                     'Prospek Pasien',
                     'Respons Formulir Kustom',
                     'Tema Website',
+                    'Topik Prospek',
                 ],
                 'custom_tab' => 'Izin Khusus',
                 'custom_labels' => [
@@ -987,6 +988,7 @@ class CmsNavigationLocalizationTest extends TestCase
                     'Facility & Service',
                     'Feedback',
                     'Inpatient Room',
+                    'Inquiry Topics',
                     'News',
                     'Online Library',
                     'Patient Inquiry',
@@ -1311,6 +1313,22 @@ class CmsNavigationLocalizationTest extends TestCase
         app()->forgetScopedInstances();
         App::setLocale('id');
         $this->actingAs($user);
+    }
+
+    private function assertDashboardGreetingAndBreadcrumb(string $html, string $locale, string $expectedCurrentLabel): void
+    {
+        if (! preg_match('/<h1[^>]*data-rse-dashboard-greeting[^>]*>(.*?)<\/h1>/s', $html, $matches)) {
+            $this->fail('Could not find <h1 data-rse-dashboard-greeting> in Dashboard HTML.');
+        }
+
+        $greeting = trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($matches[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        $expectedPrefix = $locale === 'en' ? 'Good ' : 'Selamat ';
+        $this->assertStringStartsWith($expectedPrefix, $greeting, "[{$locale}] Unexpected Dashboard greeting [{$greeting}].");
+
+        $expectedHome = $locale === 'en' ? 'Home' : 'Beranda';
+        $this->assertStringContainsString('data-rse-topbar-breadcrumb', $html);
+        $this->assertStringContainsString($expectedHome, $html);
+        $this->assertStringContainsString($expectedCurrentLabel, $html);
     }
 
     private function extractPageHeading(string $html): string

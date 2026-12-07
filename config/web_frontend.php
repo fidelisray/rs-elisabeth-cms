@@ -60,4 +60,11 @@ return [
         'promotions' => 'promo',
         'facility_services' => 'facility',
     ],
+
+    // Path relatif survei kepuasan pasien statis pada rs-elisabeth-web untuk generator QR Code Dasbor.
+    'questionnaire_paths' => [
+        'rawat-jalan' => '/'.ltrim((string) env('WEB_FRONTEND_PATH_SURVEY_RAWAT_JALAN', '/kuesioner/rawat-jalan'), '/'),
+        'rawat-inap' => '/'.ltrim((string) env('WEB_FRONTEND_PATH_SURVEY_RAWAT_INAP', '/kuesioner/rawat-inap'), '/'),
+        'igd' => '/'.ltrim((string) env('WEB_FRONTEND_PATH_SURVEY_IGD', '/kuesioner/igd'), '/'),
+    ],
 ];

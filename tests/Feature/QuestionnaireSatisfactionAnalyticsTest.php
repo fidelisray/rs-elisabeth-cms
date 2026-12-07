@@ -231,17 +231,31 @@ class QuestionnaireSatisfactionAnalyticsTest extends TestCase
         $this->actingAs($this->superAdmin);
         $dashRes = $this->get('/admin')->assertOk();
         $dashRes->assertSee('data-rse-satisfaction-chart="dashboard"', false);
-        $dashRes->assertSee('wire:poll.30s.visible="updateChartData"', false);
+        $dashRes->assertSee('wire:poll.60s.visible="updateChartData"', false);
         $dashRes->assertSee('Tren Kepuasan Pasien');
 
         $listRes = $this->get(QuestionnaireResource::getUrl('index'))->assertOk();
         $listRes->assertSee('data-rse-satisfaction-chart="resource"', false);
+        $listRes->assertSee('wire:poll.30s.visible="updateChartData"', false);
         $listRes->assertSee('Analitik Tren Kepuasan Pasien');
 
-        // Kedua widget grafik tidak pernah memuat kolom teks bebas/saran responden (nol PII).
+        // Kedua widget grafik tidak pernah memuat kolom teks bebas/saran responden (nol PII)
+        // dan versi Dasbor mendukung filter unit layanan serta modal Kode QR Survei.
+        config(['web_frontend.public_url' => 'https://rs-elisabeth.test']);
         Livewire::test(DashboardQuestionnaireSatisfactionChartWidget::class)
             ->assertOk()
-            ->assertDontSee('SARAN-RAHASIA-PASIEN-TIDAK-BOLEH-BOCOR');
+            ->assertDontSee('SARAN-RAHASIA-PASIEN-TIDAK-BOLEH-BOCOR')
+            ->call('setUnit', 'rawat-jalan')
+            ->assertSet('unit', 'rawat-jalan')
+            ->call('openQrModal')
+            ->assertSet('showQrModal', true)
+            ->assertSee('data-rse-survey-qr-modal', false)
+            ->assertSee('https://rs-elisabeth.test/kuesioner/rawat-jalan?source=qr_barcode')
+            ->call('selectQrUnit', 'igd')
+            ->assertSet('qrUnit', 'igd')
+            ->assertSee('https://rs-elisabeth.test/kuesioner/igd?source=qr_barcode')
+            ->call('closeQrModal')
+            ->assertSet('showQrModal', false);
 
         // Uji interaksi Livewire pada widget halaman Kuesioner: ganti periode, ganti unit ke mode combo dual-axis, & Segarkan.
         Livewire::test(QuestionnaireSatisfactionChartWidget::class)
@@ -266,7 +280,7 @@ class QuestionnaireSatisfactionAnalyticsTest extends TestCase
             ->get('/admin')
             ->assertOk();
         $enDash->assertSee('Patient Satisfaction Trend');
-        $enDash->assertSee('Full Analytics');
+        $enDash->assertSee('data-rse-chart-unit="all"', false);
 
         // 2. Role konten murni TANPA ViewAny:QuestionnaireResponse tidak melihat widget grafik di Dasbor & ditolak 403 di Kuesioner.
         $editorialRole = Role::findOrCreate('editorial_no_survey', 'web');

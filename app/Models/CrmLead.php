@@ -8,6 +8,7 @@ use App\Enums\CrmLeadSourceType;
 use App\Enums\CrmLeadStatus;
 use App\Models\Concerns\GuardsHardDelete;
 use App\Models\Concerns\TracksAuditUsers;
+use App\Services\DashboardKpiService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -87,6 +88,9 @@ class CrmLead extends Model
                 $model->submitted_at = now((string) config('app.timezone', 'Asia/Jakarta'));
             }
         });
+
+        static::saved(static fn () => DashboardKpiService::invalidateCache());
+        static::deleted(static fn () => DashboardKpiService::invalidateCache());
     }
 
     /**

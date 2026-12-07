@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\GuardsHardDelete;
 use App\Models\Concerns\TracksAuditUsers;
+use App\Services\DashboardKpiService;
 use App\Services\FeedbackService;
 use App\Services\QuestionnaireAnalyticsService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -83,6 +84,7 @@ class QuestionnaireResponse extends Model
 
         $invalidate = static function (): void {
             QuestionnaireAnalyticsService::invalidateCache();
+            DashboardKpiService::invalidateCache();
         };
 
         static::created($invalidate);

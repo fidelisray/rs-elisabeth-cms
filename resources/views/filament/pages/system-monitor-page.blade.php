@@ -48,12 +48,12 @@
         }
 
         .dark .rse-sm-root {
-            --rse-surface: var(--rse-slate-surface, #0f172a);
-            --rse-surface-muted: var(--rse-slate-muted, #1e293b);
-            --rse-border: var(--rse-slate-border, #334155);
-            --rse-border-subtle: var(--rse-slate-divider, #233044);
-            --rse-text: var(--rse-slate-text, #f8fafc);
-            --rse-text-secondary: var(--rse-slate-text-secondary, #cbd5e1);
+            --rse-surface: var(--rse-slate-surface, #0f1829);
+            --rse-surface-muted: var(--rse-slate-muted, #0e1626);
+            --rse-border: var(--rse-slate-border, #1e2a3f);
+            --rse-border-subtle: var(--rse-slate-divider, #1e2a3f);
+            --rse-text: var(--rse-slate-text, #e8eef7);
+            --rse-text-secondary: var(--rse-slate-text-secondary, #9aa8bd);
         }
 
         .rse-sm-grid {
@@ -71,7 +71,7 @@
         .rse-sm-card {
             background-color: var(--rse-surface);
             border: 1px solid var(--rse-border);
-            border-radius: 0.75rem;
+            border-radius: 16px;
             padding: 1.25rem;
             display: flex;
             flex-direction: column;
@@ -109,33 +109,21 @@
         }
 
         .rse-sm-badge--success {
-            background-color: #d1fae5;
-            color: #065f46;
-        }
-
-        .dark .rse-sm-badge--success {
-            background-color: #064e3b;
-            color: #a7f3d0;
+            background-color: var(--rse-success-bg, #ecfdf5);
+            color: var(--rse-success-text, #065f46);
+            border: 1px solid var(--rse-success-border, #10b981);
         }
 
         .rse-sm-badge--warning {
-            background-color: #fef3c7;
-            color: #92400e;
-        }
-
-        .dark .rse-sm-badge--warning {
-            background-color: #451a03;
-            color: #fde68a;
+            background-color: var(--rse-warning-bg, #fffbeb);
+            color: var(--rse-warning-text, #92400e);
+            border: 1px solid var(--rse-warning-border, #f59e0b);
         }
 
         .rse-sm-badge--danger {
-            background-color: #ffe4e6;
-            color: #9f1239;
-        }
-
-        .dark .rse-sm-badge--danger {
-            background-color: #4c0519;
-            color: #fecdd3;
+            background-color: var(--rse-danger-bg, #fff1f2);
+            color: var(--rse-danger-text, #9f1239);
+            border: 1px solid var(--rse-danger-border, #f43f5e);
         }
 
         .rse-sm-badge--neutral {

@@ -4,22 +4,26 @@ namespace App\Providers\Filament;
 
 use App\Enums\AdminNavigationGroup;
 use App\Filament\Pages\Auth\CustomProfile;
+use App\Filament\Pages\Dashboard;
+use App\Filament\Widgets\DashboardActionStripWidget;
 use App\Filament\Widgets\DashboardKpiOverviewWidget;
 use App\Filament\Widgets\DashboardQuestionnaireSatisfactionChartWidget;
+use App\Filament\Widgets\DashboardRecentActivityWidget;
 use App\Filament\Widgets\PatientVoiceWorkspaceWidget;
 use App\Http\Controllers\Admin\DownloadDynamicFormUploadController;
 use App\Http\Controllers\Admin\SwitchPanelLocaleController;
 use App\Http\Middleware\EnforcePasswordChange;
 use App\Http\Middleware\SetAdminPanelLocale;
 use App\Support\Theme\BrandColors;
+use App\Support\Theme\InitialsAvatarProvider;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Enums\ThemeMode;
+use Filament\FontProviders\GoogleFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
-use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\View\PanelsRenderHook;
@@ -50,6 +54,10 @@ class AdminPanelProvider extends PanelProvider
                     ->name('dynamic-forms.uploads.download');
             })
             ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                static fn (): string => view('filament.components.topbar-breadcrumb')->render(),
+            )
+            ->renderHook(
                 PanelsRenderHook::USER_MENU_BEFORE,
                 static fn (): string => view('filament.components.locale-switcher')->render(),
             )
@@ -76,7 +84,17 @@ class AdminPanelProvider extends PanelProvider
             ->brandName('RS Elisabeth CMS')
             ->brandLogo(static fn (): View => view('filament.components.brand-logo'))
             ->brandLogoHeight('2.25rem')
-            ->defaultThemeMode(ThemeMode::Light)
+            ->sidebarWidth('264px')
+            ->font(
+                'Plus Jakarta Sans',
+                url: 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
+                provider: GoogleFontProvider::class,
+            )
+            ->viteTheme('resources/css/filament/admin/theme.css')
+            ->defaultThemeMode(ThemeMode::Dark)
+            ->defaultAvatarProvider(InitialsAvatarProvider::class)
+            ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
+            ->globalSearchFieldSuffix(static fn (): string => 'Ctrl K')
             ->colors(BrandColors::filamentColors())
             // Icon web (favicon) pada tab browser untuk seluruh halaman panel admin.
             ->favicon(asset('images/web-icon.webp'))
@@ -87,9 +105,11 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([
+                DashboardActionStripWidget::class,
                 DashboardKpiOverviewWidget::class,
-                PatientVoiceWorkspaceWidget::class,
                 DashboardQuestionnaireSatisfactionChartWidget::class,
+                DashboardRecentActivityWidget::class,
+                PatientVoiceWorkspaceWidget::class,
             ])
             ->navigationGroups(
                 collect(AdminNavigationGroup::cases())

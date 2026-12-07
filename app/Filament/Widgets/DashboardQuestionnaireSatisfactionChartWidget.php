@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace App\Filament\Widgets;
 
 /**
- * Grafik tren kepuasan pasien versi ringkas untuk Dasbor utama (/admin),
- * tampil khusus bagi peran yang memiliki izin ViewAny:QuestionnaireResponse.
+ * Dashboard patient satisfaction chart card with 60s visibility-aware polling,
+ * period & service unit segmented filters, and interactive survey QR modal.
  */
 class DashboardQuestionnaireSatisfactionChartWidget extends BaseQuestionnaireSatisfactionChartWidget
 {
     protected static ?int $sort = 15;
 
-    protected ?string $maxHeight = '240px';
+    protected ?string $maxHeight = '232px';
 
     public function getHeading(): ?string
     {
@@ -21,7 +21,14 @@ class DashboardQuestionnaireSatisfactionChartWidget extends BaseQuestionnaireSat
 
     public function getDescription(): ?string
     {
-        return __('Pantauan langsung persentase jawaban positif dari kuesioner IGD, Rawat Jalan, dan Rawat Inap.');
+        return null;
+    }
+
+    public function getPollingInterval(): ?string
+    {
+        $interval = trim((string) config('questionnaire_analytics.dashboard_polling_interval', '60s.visible'));
+
+        return $interval !== '' ? $interval : null;
     }
 
     protected function analyticsContext(): string
@@ -31,11 +38,16 @@ class DashboardQuestionnaireSatisfactionChartWidget extends BaseQuestionnaireSat
 
     protected function supportsUnitFilter(): bool
     {
-        return false;
+        return true;
     }
 
     protected function showFullAnalyticsLink(): bool
     {
-        return true;
+        return false;
+    }
+
+    protected function showHeaderRefreshButton(): bool
+    {
+        return false;
     }
 }

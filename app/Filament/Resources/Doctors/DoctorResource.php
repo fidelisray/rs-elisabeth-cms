@@ -8,6 +8,7 @@ use App\Filament\Resources\Doctors\Pages\ListDoctors;
 use App\Filament\Resources\Doctors\Schemas\DoctorForm;
 use App\Filament\Resources\Doctors\Tables\DoctorTable;
 use App\Models\Doctor;
+use App\Services\DashboardKpiService;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -15,6 +16,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use LaraZeus\SpatieTranslatable\Resources\Concerns\Translatable;
+use Throwable;
 
 class DoctorResource extends Resource
 {
@@ -43,6 +45,22 @@ class DoctorResource extends Resource
     public static function getPluralModelLabel(): string
     {
         return __('Profil Dokter');
+    }
+
+    public static function getNavigationBadge(): ?string
+    {
+        try {
+            $incomplete = app(DashboardKpiService::class)->getDoctorProfileStats()['incomplete'];
+
+            return $incomplete > 0 ? (string) $incomplete : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    public static function getNavigationBadgeColor(): string|array|null
+    {
+        return 'warning';
     }
 
     /**

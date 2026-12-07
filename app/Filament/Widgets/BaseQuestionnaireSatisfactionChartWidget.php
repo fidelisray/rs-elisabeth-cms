@@ -7,14 +7,17 @@ namespace App\Filament\Widgets;
 use App\Filament\Resources\Questionnaires\QuestionnaireResource;
 use App\Models\QuestionnaireResponse;
 use App\Services\QuestionnaireAnalyticsService;
+use App\Services\SurveyQrCodeService;
 use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\On;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Kelas dasar grafik tren kepuasan pasien berbasis Filament ChartWidget (Chart.js lokal)
- * dengan live polling jeda-otomatis, filter Hari/Minggu/Bulan/Tahun, dan otorisasi ketat.
+ * Base ChartWidget for patient satisfaction trends (Chart.js local) with visibility-aware
+ * live polling, Day/Week/Month/Year + service unit filters, QR code modal, and strict RBAC.
  */
 abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
 {
@@ -28,6 +31,10 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
 
     public string $unit = 'all';
 
+    public bool $showQrModal = false;
+
+    public string $qrUnit = 'rawat-jalan';
+
     /**
      * @var array<string, mixed>|null
      */
@@ -40,6 +47,16 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
     protected function showFullAnalyticsLink(): bool
     {
         return false;
+    }
+
+    protected function showHeaderRefreshButton(): bool
+    {
+        return true;
+    }
+
+    protected function showQrCta(): bool
+    {
+        return true;
     }
 
     public static function canView(): bool
@@ -57,6 +74,12 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
         $interval = trim((string) config('questionnaire_analytics.polling_interval', '30s.visible'));
 
         return $interval !== '' ? $interval : null;
+    }
+
+    #[On('rse-dashboard-refresh')]
+    public function handleDashboardRefresh(): void
+    {
+        $this->refreshNow();
     }
 
     public function setPeriod(string $period): void
@@ -83,6 +106,63 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
         $this->cachedData = null;
         $this->trendCache = null;
         $this->dataChecksum = null;
+    }
+
+    public function openQrModal(): void
+    {
+        $this->showQrModal = true;
+    }
+
+    public function closeQrModal(): void
+    {
+        $this->showQrModal = false;
+    }
+
+    public function selectQrUnit(string $unit): void
+    {
+        if (in_array($unit, SurveyQrCodeService::UNITS, true)) {
+            $this->qrUnit = $unit;
+        }
+    }
+
+    public function downloadQrPng(string $unit): ?StreamedResponse
+    {
+        if (! in_array($unit, SurveyQrCodeService::UNITS, true)) {
+            return null;
+        }
+
+        $binary = app(SurveyQrCodeService::class)->renderPngForUnit($unit);
+        if ($binary === null) {
+            return null;
+        }
+
+        $filename = "qr-survei-{$unit}.png";
+
+        return response()->streamDownload(static function () use ($binary): void {
+            echo $binary;
+        }, $filename, [
+            'Content-Type' => 'image/png',
+        ]);
+    }
+
+    public function downloadQrSvg(string $unit): ?StreamedResponse
+    {
+        if (! in_array($unit, SurveyQrCodeService::UNITS, true)) {
+            return null;
+        }
+
+        $svg = app(SurveyQrCodeService::class)->renderSvgForUnit($unit);
+        if ($svg === null) {
+            return null;
+        }
+
+        $filename = "qr-survei-{$unit}.svg";
+
+        return response()->streamDownload(static function () use ($svg): void {
+            echo $svg;
+        }, $filename, [
+            'Content-Type' => 'image/svg+xml',
+        ]);
     }
 
     protected function getType(): string
@@ -124,10 +204,10 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
         $targetPercent = $trend['target_percent'];
         $isSingleUnit = $this->supportsUnitFilter() && $this->unit !== 'all';
 
-        // Palet terbatas 3 warna inti (R-29) terkalibrasi >= 3:1 pada Light (#ffffff) & Dark (#0f172a).
+        // 3-color palette calibrated >= 3:1 against both Dark (#0F1829) and Light (#FFFFFF) card surfaces.
         $palette = [
-            'rawat-jalan' => ['stroke' => '#0d74b0', 'point' => '#0d74b0'],
-            'rawat-inap' => ['stroke' => '#159E74', 'point' => '#159E74'],
+            'rawat-jalan' => ['stroke' => '#0D9488', 'point' => '#0D9488'],
+            'rawat-inap' => ['stroke' => '#3B82F6', 'point' => '#3B82F6'],
             'igd' => ['stroke' => '#D97706', 'point' => '#D97706'],
         ];
 
@@ -136,7 +216,7 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
         if ($isSingleUnit) {
             $unitSeries = $seriesMap[$this->unit] ?? reset($seriesMap);
             if (is_array($unitSeries)) {
-                $colors = $palette[$unitSeries['key']] ?? ['stroke' => '#095988', 'point' => '#095988'];
+                $colors = $palette[$unitSeries['key']] ?? ['stroke' => '#0D9488', 'point' => '#0D9488'];
 
                 $datasets[] = [
                     'type' => 'line',
@@ -159,8 +239,8 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
                     'type' => 'bar',
                     'label' => __('Volume Responden'),
                     'data' => $unitSeries['counts'],
-                    'backgroundColor' => 'rgba(100, 116, 139, 0.24)',
-                    'borderColor' => 'rgba(100, 116, 139, 0.45)',
+                    'backgroundColor' => 'rgba(148, 163, 184, 0.26)',
+                    'borderColor' => 'rgba(148, 163, 184, 0.48)',
                     'borderWidth' => 1,
                     'borderRadius' => 4,
                     'maxBarThickness' => 28,
@@ -170,7 +250,7 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
             }
         } else {
             foreach ($seriesMap as $unitKey => $unitSeries) {
-                $colors = $palette[$unitKey] ?? ['stroke' => '#095988', 'point' => '#095988'];
+                $colors = $palette[$unitKey] ?? ['stroke' => '#0D9488', 'point' => '#0D9488'];
 
                 $datasets[] = [
                     'type' => 'line',
@@ -190,14 +270,13 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
             }
         }
 
-        // Garis Target Mutu bersifat dormant: hanya tampil bila diaktifkan melalui .env (QUESTIONNAIRE_SATISFACTION_TARGET).
         if (is_int($targetPercent) && $targetPercent > 0 && count($labels) > 0) {
             $datasets[] = [
                 'type' => 'line',
                 'label' => __('Target Mutu (:target%)', ['target' => $targetPercent]),
                 'data' => array_fill(0, count($labels), $targetPercent),
-                'borderColor' => '#64748b',
-                'backgroundColor' => '#64748b',
+                'borderColor' => '#94a3b8',
+                'backgroundColor' => '#94a3b8',
                 'borderWidth' => 1.5,
                 'borderDash' => [6, 4],
                 'pointRadius' => 0,
@@ -218,7 +297,7 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
     protected function getOptions(): RawJs
     {
         $isSingleUnit = $this->supportsUnitFilter() && $this->unit !== 'all';
-        // Hindari tanda kutip ganda (") di dalam RawJs karena dirender di dalam atribut HTML x-data="...".
+        // Avoid double quotes inside RawJs since Filament embeds this inside x-data="...".
         $responsesWord = $this->jsSingleQuote(__('respons'));
         $volumeAxisTitle = $this->jsSingleQuote(__('Responden'));
 
@@ -334,10 +413,13 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
             'context' => $this->analyticsContext(),
             'supportsUnitFilter' => $this->supportsUnitFilter(),
             'fullAnalyticsUrl' => $this->showFullAnalyticsLink() ? QuestionnaireResource::getUrl('index') : null,
+            'showHeaderRefreshButton' => $this->showHeaderRefreshButton(),
+            'showQrCta' => $this->showQrCta(),
             'periodOptions' => QuestionnaireAnalyticsService::periodOptions(),
             'unitOptions' => QuestionnaireAnalyticsService::unitOptions(),
             'trend' => $trend,
             'isSingleUnit' => $this->supportsUnitFilter() && $this->unit !== 'all',
+            'qrModalData' => $this->showQrModal ? app(SurveyQrCodeService::class)->buildUnitsModalData() : null,
         ];
     }
 }

@@ -6,6 +6,7 @@ use App\Services\DoctorApiService;
 use App\Services\DoctorSyncService;
 use App\Services\FeedbackService;
 use App\Services\WebFrontendWebhookService;
+use App\Support\Theme\BrandColors;
 use Filament\Forms\Components\Field;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -48,6 +49,8 @@ class AppServiceProvider extends ServiceProvider
         $strictModels = ! $this->app->isProduction();
         Model::preventLazyLoading($strictModels);
         Model::preventSilentlyDiscardingAttributes($strictModels);
+
+        BrandColors::register();
 
         Field::macro('clearErrorOnInput', function (): static {
             return $this->extraFieldWrapperAttributes([

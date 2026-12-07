@@ -7,18 +7,23 @@ const config = getE2EConfig();
 test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
     test.use({ storageState: config.storageStatePaths.superAdmin });
 
-    test('applies RS Elisabeth Medical Navy tokens, brand lockup, favicon, and supports dark mode without overflow', async ({ page }) => {
+    test('applies RS Elisabeth Clinical Teal dark-default tokens, light mode, interactive dashboard controls, and zero overflow', async ({ page }) => {
         const errors = attachErrorTracker(page);
 
         await page.goto('/admin', { waitUntil: 'networkidle' });
 
-        // 1. Verifikasi stylesheet brand token & nilai warna Medical Navy (#095988).
+        // 1. Verify brand tokens stylesheet and dark-default Clinical Teal tokens.
         await expect(page.locator('style[data-rse-brand-tokens]')).toHaveCount(1);
+        await expect
+            .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
+            .toBe(true);
 
-        const lightTokens = await page.evaluate(() => {
+        const darkTokens = await page.evaluate(() => {
             const rootStyle = getComputedStyle(document.documentElement);
             return {
-                brand600: rootStyle.getPropertyValue('--rse-brand-600').trim().toLowerCase(),
+                pageBg: rootStyle.getPropertyValue('--rse-page-bg').trim().toLowerCase(),
+                sidebarBg: rootStyle.getPropertyValue('--rse-sidebar-bg').trim().toLowerCase(),
+                cardBg: rootStyle.getPropertyValue('--rse-slate-surface').trim().toLowerCase(),
                 brandAccent: rootStyle.getPropertyValue('--rse-brand-accent').trim().toLowerCase(),
                 secondary500: rootStyle.getPropertyValue('--rse-secondary-500').trim().toLowerCase(),
                 scrollWidth: document.documentElement.scrollWidth,
@@ -26,42 +31,24 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
             };
         });
 
-        expect(lightTokens.brand600).toBe('#095988');
-        expect(lightTokens.brandAccent).toBe('#095988');
-        expect(lightTokens.secondary500).toBe('#159e74');
+        expect(darkTokens.pageBg).toBe('#0a101c');
+        expect(darkTokens.sidebarBg).toBe('#0e1626');
+        expect(darkTokens.cardBg).toBe('#0f1829');
+        expect(darkTokens.brandAccent).toBe('#14b8a6');
+        expect(darkTokens.secondary500).toBe('#159e74');
         expect(
-            lightTokens.scrollWidth,
-            `Horizontal overflow detected (${lightTokens.scrollWidth} > ${lightTokens.innerWidth})`,
-        ).toBeLessThanOrEqual(lightTokens.innerWidth + 2);
+            darkTokens.scrollWidth,
+            `Horizontal overflow detected (${darkTokens.scrollWidth} > ${darkTokens.innerWidth})`,
+        ).toBeLessThanOrEqual(darkTokens.innerWidth + 2);
 
-        // 2. Verifikasi brand lockup (visible pada Desktop sidebar maupun Tablet topbar) & favicon.
+        // 2. Verify brand lockup, favicon, and single greeting H1.
         await expect(page.locator('.rse-brand-lockup:visible').first()).toBeVisible();
         const faviconHref = await page.locator('link[rel*="icon"]').first().getAttribute('href');
         expect(faviconHref ?? '').toContain('web-icon.webp');
+        await expect(page.locator('h1')).toHaveCount(1);
+        await expect(page.locator('h1[data-rse-dashboard-greeting]')).toBeVisible();
 
-        // 3. Verifikasi kalibrasi token Dark Mode (.dark).
-        const darkAccent = await page.evaluate(() => {
-            document.documentElement.classList.add('dark');
-            const accent = getComputedStyle(document.documentElement)
-                .getPropertyValue('--rse-brand-accent')
-                .trim()
-                .toLowerCase();
-            document.documentElement.classList.remove('dark');
-            return accent;
-        });
-
-        expect(darkAccent).toBe('#1997e6');
-
-        // 4. Audit WCAG 2.0/2.1 AA pada halaman Dashboard (Light Mode & Dark Mode) + mobile reflow.
-        await auditWcagAA(page, 'Admin Dashboard Light (/admin)');
-
-        await page.evaluate(() => {
-            localStorage.setItem('theme', 'dark');
-        });
-        await page.reload({ waitUntil: 'networkidle' });
-        await expect
-            .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
-            .toBe(true);
+        // 3. Audit WCAG 2.0/2.1 AA in Dark Mode (default) & Light Mode.
         await auditWcagAA(page, 'Admin Dashboard Dark (/admin)');
 
         await page.evaluate(() => {
@@ -72,7 +59,38 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
             .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
             .toBe(false);
 
-        // Uji klik dan keyboard pada seluruh elemen interaktif Dashboard (R-32, R-35) + mobile 390px tanpa horizontal overflow (R-03).
+        const lightAccent = await page.evaluate(() =>
+            getComputedStyle(document.documentElement).getPropertyValue('--rse-brand-accent').trim().toLowerCase(),
+        );
+        expect(lightAccent).toBe('#0f766e');
+        await auditWcagAA(page, 'Admin Dashboard Light (/admin)');
+
+        // Return to Dark default mode for interactive dashboard verification.
+        await page.evaluate(() => {
+            localStorage.setItem('theme', 'dark');
+        });
+        await page.reload({ waitUntil: 'networkidle' });
+        await expect
+            .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
+            .toBe(true);
+
+        // 4. Verify interactive Dashboard header buttons: Segarkan & + Buat Konten dropdown.
+        await page.locator('[data-rse-dashboard-refresh]').click();
+        await page.waitForTimeout(350);
+
+        const createTrigger = page.locator('[data-rse-create-content-trigger]');
+        await expect(createTrigger).toBeVisible();
+        await createTrigger.click();
+        const createMenu = page.locator('[data-rse-create-content-menu]');
+        await expect(createMenu).toBeVisible();
+        expect(await createMenu.locator('a[role="menuitem"]').count()).toBeGreaterThanOrEqual(5);
+        await page.keyboard.press('Escape');
+        await expect(createMenu).toBeHidden();
+
+        // 5. Verify Action Strip cards & KPI cards.
+        const actionLinks = page.locator('[data-rse-action-strip] a[data-rse-action-link]');
+        expect(await actionLinks.count()).toBeGreaterThanOrEqual(2);
+
         const stripCells = page.locator('[data-rse-dashboard-kpi-strip] a[data-rse-kpi-card]');
         const stripCount = await stripCells.count();
         expect(stripCount).toBeGreaterThanOrEqual(3);
@@ -81,6 +99,38 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
             expect(href ?? '').toContain('/admin/');
         }
 
+        // 6. Verify Recent Activity card & See All link.
+        await expect(page.locator('[data-rse-recent-activity]')).toBeVisible();
+        await expect(page.locator('[data-rse-recent-see-all]')).toBeVisible();
+
+        // 7. Verify interactive Dashboard Satisfaction Trend chart (period + unit + QR modal if empty).
+        const dashboardChart = page.locator('[data-rse-satisfaction-chart="dashboard"]');
+        if ((await dashboardChart.count()) > 0) {
+            await expect(dashboardChart).toBeVisible();
+            for (const periodKey of ['week', 'month', 'year', 'day']) {
+                const btn = dashboardChart.locator(`[data-rse-chart-period="${periodKey}"]`);
+                await btn.click();
+                await expect(btn).toHaveAttribute('aria-pressed', 'true');
+            }
+            for (const unitKey of ['rawat-jalan', 'rawat-inap', 'igd', 'all']) {
+                const unitBtn = dashboardChart.locator(`[data-rse-chart-unit="${unitKey}"]`);
+                await unitBtn.click();
+                await expect(unitBtn).toHaveAttribute('aria-pressed', 'true');
+            }
+
+            const qrTrigger = dashboardChart.locator('[data-rse-open-qr-modal]');
+            if (await qrTrigger.isVisible()) {
+                await qrTrigger.click();
+                const qrModal = page.locator('[data-rse-survey-qr-modal]');
+                await expect(qrModal).toBeVisible();
+                await qrModal.locator('[data-rse-qr-unit="igd"]').click();
+                await expect(qrModal.locator('[data-rse-qr-unit="igd"]')).toHaveAttribute('aria-pressed', 'true');
+                await page.keyboard.press('Escape');
+                await expect(qrModal).toBeHidden();
+            }
+        }
+
+        // 8. Verify Livewire tabs in Work Overview (click + keyboard ArrowRight/End/Home).
         for (const tabKey of ['content', 'feedback', 'questionnaires', 'dynamic_forms', 'crm_leads']) {
             const tab = page.locator(`[data-rse-pv-tab="${tabKey}"]`);
             if ((await tab.count()) > 0) {
@@ -107,6 +157,7 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
         const questionnairesTab = page.locator('[data-rse-pv-tab="questionnaires"]');
         if ((await questionnairesTab.count()) > 0) {
             await questionnairesTab.click();
+            await expect(page.locator('[data-rse-pv-panel="questionnaires"]')).toBeVisible();
             const rawatJalanBtn = page.locator('[data-rse-pv-panel="questionnaires"] button.rse-ws-unit-btn', {
                 hasText: /Rawat Jalan/i,
             }).first();
@@ -116,28 +167,22 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
             }
         }
 
-        // Uji klik kontrol interaktif grafik kepuasan pasien di Dasbor (R-35).
-        const dashboardChart = page.locator('[data-rse-satisfaction-chart="dashboard"]');
-        if ((await dashboardChart.count()) > 0) {
-            await expect(dashboardChart).toBeVisible();
-            for (const periodKey of ['week', 'month', 'year', 'day']) {
-                const btn = dashboardChart.locator(`[data-rse-chart-period="${periodKey}"]`);
-                await btn.click();
-                await expect(btn).toHaveAttribute('aria-pressed', 'true');
-            }
-            await dashboardChart.locator('[data-rse-chart-refresh]').click();
-        }
-
+        // 9. Verify responsive layout with zero horizontal overflow at 1024px and 390px.
         const originalViewport = page.viewportSize();
-        await page.setViewportSize({ width: 390, height: 844 });
-        const mobileMetrics = await page.evaluate(() => ({
-            scrollWidth: document.documentElement.scrollWidth,
-            innerWidth: window.innerWidth,
-        }));
-        expect(
-            mobileMetrics.scrollWidth,
-            `Mobile horizontal overflow (${mobileMetrics.scrollWidth} > ${mobileMetrics.innerWidth})`,
-        ).toBeLessThanOrEqual(mobileMetrics.innerWidth + 2);
+        for (const vp of [
+            { width: 1024, height: 900 },
+            { width: 390, height: 844 },
+        ]) {
+            await page.setViewportSize(vp);
+            const metrics = await page.evaluate(() => ({
+                scrollWidth: document.documentElement.scrollWidth,
+                innerWidth: window.innerWidth,
+            }));
+            expect(
+                metrics.scrollWidth,
+                `Horizontal overflow at ${vp.width}px (${metrics.scrollWidth} > ${metrics.innerWidth})`,
+            ).toBeLessThanOrEqual(metrics.innerWidth + 2);
+        }
         if (originalViewport) {
             await page.setViewportSize(originalViewport);
         }
@@ -152,7 +197,7 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
         errors.assertZeroErrors();
     });
 
-    test('renders live Patient Satisfaction Analytics chart on Questionnaires page with WCAG AA Light and Dark compliance', async ({ page }) => {
+    test('renders live Patient Satisfaction Analytics chart on Questionnaires page with WCAG AA Dark and Light compliance', async ({ page }) => {
         const errors = attachErrorTracker(page);
 
         await page.goto('/admin/questionnaires', { waitUntil: 'networkidle' });
@@ -165,19 +210,19 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
         await resourceChart.locator('[data-rse-chart-period="month"]').click();
         await expect(resourceChart.locator('[data-rse-chart-period="month"]')).toHaveAttribute('aria-pressed', 'true');
         await resourceChart.locator('[data-rse-chart-refresh]').click();
-        await auditWcagAA(page, 'Questionnaires Analytics Light (/admin/questionnaires)');
-
-        await page.evaluate(() => {
-            localStorage.setItem('theme', 'dark');
-        });
-        await page.reload({ waitUntil: 'networkidle' });
-        await expect
-            .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
-            .toBe(true);
         await auditWcagAA(page, 'Questionnaires Analytics Dark (/admin/questionnaires)');
 
         await page.evaluate(() => {
             localStorage.setItem('theme', 'light');
+        });
+        await page.reload({ waitUntil: 'networkidle' });
+        await expect
+            .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
+            .toBe(false);
+        await auditWcagAA(page, 'Questionnaires Analytics Light (/admin/questionnaires)');
+
+        await page.evaluate(() => {
+            localStorage.setItem('theme', 'dark');
         });
 
         errors.assertZeroErrors();

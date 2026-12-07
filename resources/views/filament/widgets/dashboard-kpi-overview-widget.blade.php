@@ -4,244 +4,269 @@
     @endphp
 
     <style>
-        .rse-ops-strip {
-            --rse-surface: var(--rse-slate-surface, #ffffff);
-            --rse-surface-hover: var(--rse-slate-muted, #f8fafc);
-            --rse-border: var(--rse-slate-border, #cbd5e1);
-            --rse-divider: var(--rse-slate-divider, #e2e8f0);
-            --rse-text: var(--rse-slate-text, #0f172a);
-            --rse-text-secondary: var(--rse-slate-text-secondary, #475569);
-            --rse-link: var(--rse-brand-600, #095988);
-            --rse-focus: var(--rse-brand-focus, #095988);
-
+        .rse-kpi-grid {
             display: grid;
-            grid-template-columns: 1fr;
-            background-color: var(--rse-surface);
-            border: 1px solid var(--rse-border);
-            border-radius: 0.75rem;
-            overflow: hidden;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 16px;
             font-variant-numeric: tabular-nums;
         }
 
-        .dark .rse-ops-strip {
-            --rse-surface: var(--rse-slate-surface, #0f172a);
-            --rse-surface-hover: var(--rse-slate-muted, #1e293b);
-            --rse-border: var(--rse-slate-border, #334155);
-            --rse-divider: var(--rse-slate-divider, #233044);
-            --rse-text: var(--rse-slate-text, #f8fafc);
-            --rse-text-secondary: var(--rse-slate-text-secondary, #cbd5e1);
-            --rse-link: var(--rse-brand-300, #52b5f7);
-            --rse-focus: var(--rse-brand-400, #1997e6);
-        }
-
         @media (min-width: 640px) {
-            .rse-ops-strip[data-rse-strip-cols="2"],
-            .rse-ops-strip[data-rse-strip-cols="3"],
-            .rse-ops-strip[data-rse-strip-cols="4"] {
+            .rse-kpi-grid[data-rse-strip-cols="2"],
+            .rse-kpi-grid[data-rse-strip-cols="3"],
+            .rse-kpi-grid[data-rse-strip-cols="4"] {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
 
-        @media (min-width: 1024px) {
-            .rse-ops-strip[data-rse-strip-cols="2"] {
+        @media (min-width: 1280px) {
+            .rse-kpi-grid[data-rse-strip-cols="2"] {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
 
-            .rse-ops-strip[data-rse-strip-cols="3"] {
+            .rse-kpi-grid[data-rse-strip-cols="3"] {
                 grid-template-columns: repeat(3, minmax(0, 1fr));
             }
 
-            .rse-ops-strip[data-rse-strip-cols="4"] {
+            .rse-kpi-grid[data-rse-strip-cols="4"] {
                 grid-template-columns: repeat(4, minmax(0, 1fr));
             }
         }
 
-        .rse-ops-cell {
+        .rse-kpi-card {
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            gap: 0.5rem;
+            gap: 12px;
             min-width: 0;
-            min-height: 44px;
-            padding: 0.9375rem 1rem;
+            min-height: 136px;
+            padding: 18px 20px;
+            border-radius: 16px;
+            border: 1px solid var(--rse-slate-border);
+            background-color: var(--rse-slate-surface);
+            color: var(--rse-slate-text);
             text-decoration: none;
-            color: var(--rse-text);
-            cursor: pointer;
-            border-top: 1px solid var(--rse-divider);
-            transition: background-color 150ms ease;
+            transition: border-color 150ms ease, background-color 150ms ease;
         }
 
-        .rse-ops-cell:first-child {
-            border-top: none;
+        .rse-kpi-card:hover {
+            border-color: var(--rse-input-border);
+            background-color: var(--rse-slate-muted);
         }
 
-        @media (min-width: 640px) {
-            .rse-ops-strip[data-rse-strip-cols="2"] .rse-ops-cell,
-            .rse-ops-strip[data-rse-strip-cols="3"] .rse-ops-cell,
-            .rse-ops-strip[data-rse-strip-cols="4"] .rse-ops-cell {
-                padding: 1rem 1.125rem;
-            }
-
-            .rse-ops-strip[data-rse-strip-cols="2"] .rse-ops-cell:nth-child(2),
-            .rse-ops-strip[data-rse-strip-cols="3"] .rse-ops-cell:nth-child(2),
-            .rse-ops-strip[data-rse-strip-cols="4"] .rse-ops-cell:nth-child(2) {
-                border-top: none;
-            }
-
-            .rse-ops-strip[data-rse-strip-cols="2"] .rse-ops-cell:nth-child(even),
-            .rse-ops-strip[data-rse-strip-cols="3"] .rse-ops-cell:nth-child(even),
-            .rse-ops-strip[data-rse-strip-cols="4"] .rse-ops-cell:nth-child(even) {
-                border-left: 1px solid var(--rse-divider);
-            }
+        .dark .rse-kpi-card:hover {
+            border-color: var(--rse-input-border);
+            background-color: #131f34;
         }
 
-        @media (min-width: 1024px) {
-            .rse-ops-cell {
-                padding: 1.0625rem 1.25rem;
-                border-top: none !important;
-                border-left: 1px solid var(--rse-divider);
-            }
-
-            .rse-ops-cell:first-child {
-                border-left: none;
-            }
+        .rse-kpi-card:focus-visible {
+            outline: 2px solid var(--rse-brand-focus);
+            outline-offset: 2px;
         }
 
-        .rse-ops-cell:hover {
-            background-color: var(--rse-surface-hover);
-        }
-
-        .rse-ops-cell:active {
-            background-color: var(--rse-surface-hover);
-            box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.14);
-        }
-
-        .dark .rse-ops-cell:active {
-            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
-        }
-
-        .rse-ops-cell:focus-visible {
-            outline: 2px solid var(--rse-focus);
-            outline-offset: -2px;
-        }
-
-        .rse-ops-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.5rem;
-        }
-
-        .rse-ops-label {
+        .rse-kpi-label {
+            display: block;
             font-size: 0.8125rem;
-            font-weight: 600;
-            color: var(--rse-text-secondary);
+            font-weight: 500;
             line-height: 1.3;
+            color: var(--rse-slate-text-secondary);
         }
 
-        .rse-ops-status {
-            display: inline-flex;
-            align-items: center;
-            padding: 0.125rem 0.5rem;
-            border-radius: 0.375rem;
-            font-size: 0.6875rem;
-            font-weight: 600;
-            white-space: nowrap;
+        .rse-kpi-main {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
         }
 
-        .rse-ops-status--success {
-            background-color: #d1fae5;
-            color: #065f46;
+        .rse-kpi-number {
+            font-size: 2.125rem;
+            font-weight: 800;
+            line-height: 1.08;
+            letter-spacing: -0.025em;
+            color: var(--rse-slate-text);
         }
 
-        .dark .rse-ops-status--success {
-            background-color: #064e3b;
-            color: #a7f3d0;
-        }
-
-        .rse-ops-status--warning {
-            background-color: #fef3c7;
-            color: #92400e;
-        }
-
-        .dark .rse-ops-status--warning {
-            background-color: #451a03;
-            color: #fde68a;
-        }
-
-        .rse-ops-status--danger {
-            background-color: #ffe4e6;
-            color: #9f1239;
-        }
-
-        .dark .rse-ops-status--danger {
-            background-color: #4c0519;
-            color: #fecdd3;
-        }
-
-        .rse-ops-value {
-            font-size: 1.5rem;
+        .rse-kpi-number--text {
+            font-size: 1.375rem;
             font-weight: 700;
-            line-height: 1.2;
-            color: var(--rse-text);
+            line-height: 1.25;
             letter-spacing: -0.015em;
         }
 
-        .rse-ops-foot {
-            display: flex;
-            flex-wrap: wrap;
+        .rse-kpi-status-value {
+            display: inline-flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 0.375rem 0.75rem;
+            gap: 9px;
+            font-size: 1.5rem;
+            font-weight: 800;
+            line-height: 1.2;
+            letter-spacing: -0.02em;
+            color: var(--rse-slate-text);
+        }
+
+        .rse-kpi-status-value--success {
+            color: var(--rse-success-text);
+        }
+
+        .rse-kpi-status-value--warning {
+            color: var(--rse-warning-text);
+        }
+
+        .rse-kpi-status-value--danger {
+            color: var(--rse-danger-text);
+        }
+
+        .rse-kpi-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 9999px;
+            flex-shrink: 0;
+            background-color: var(--rse-slate-text-muted);
+        }
+
+        .rse-kpi-dot--success {
+            background-color: var(--rse-success-text);
+        }
+
+        .rse-kpi-dot--warning {
+            background-color: var(--rse-warning-text);
+        }
+
+        .rse-kpi-dot--danger {
+            background-color: var(--rse-danger-text);
+        }
+
+        .rse-kpi-progress {
+            width: 100%;
+            height: 6px;
+            border-radius: 9999px;
+            background-color: var(--rse-slate-track);
+            overflow: hidden;
+        }
+
+        .rse-kpi-progress-fill {
+            display: block;
+            height: 100%;
+            min-width: 4px;
+            border-radius: 9999px;
+            background-color: var(--rse-warning-text);
+            transition: width 220ms ease;
+        }
+
+        .rse-kpi-progress-fill--success {
+            background-color: var(--rse-success-text);
+        }
+
+        .rse-kpi-sub {
+            margin: 0;
             font-size: 0.78125rem;
-            line-height: 1.35;
+            line-height: 1.4;
+            color: var(--rse-slate-text-secondary);
         }
 
-        .rse-ops-secondary {
-            color: var(--rse-text-secondary);
+        .rse-kpi-inline-cta {
+            color: var(--rse-brand-link-teal);
+            font-weight: 700;
         }
 
-        .rse-ops-cta {
-            color: var(--rse-link);
-            font-weight: 600;
-            white-space: nowrap;
-        }
-
-        .rse-ops-cell:hover .rse-ops-cta {
+        .rse-kpi-card:hover .rse-kpi-inline-cta {
             text-decoration: underline;
             text-underline-offset: 2px;
         }
 
+        .rse-kpi-skeleton-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 14px;
+            min-height: 136px;
+            padding: 18px 20px;
+            border-radius: 16px;
+            border: 1px solid var(--rse-slate-border);
+            background-color: var(--rse-slate-surface);
+        }
+
         @media (prefers-reduced-motion: reduce) {
-            .rse-ops-cell {
+            .rse-kpi-card,
+            .rse-kpi-progress-fill {
                 transition: none;
             }
         }
     </style>
 
     <section aria-label="{{ __('Ringkasan KPI Operasional') }}" data-rse-dashboard-kpi-strip>
-        <div class="rse-ops-strip" data-rse-strip-cols="{{ min($itemCount, 4) }}">
+        <div
+            wire:loading.grid
+            wire:target="handleDashboardRefresh"
+            class="rse-kpi-grid"
+            data-rse-strip-cols="{{ min($itemCount, 4) }}"
+            aria-hidden="true"
+        >
+            @for ($i = 0; $i < min($itemCount, 4); $i++)
+                <div class="rse-kpi-skeleton-card">
+                    <div class="rse-skeleton" style="height: 13px; width: 46%;"></div>
+                    <div class="rse-skeleton" style="height: 34px; width: 38%;"></div>
+                    <div class="rse-skeleton" style="height: 13px; width: 72%;"></div>
+                </div>
+            @endfor
+        </div>
+
+        <div
+            wire:loading.remove
+            wire:target="handleDashboardRefresh"
+            class="rse-kpi-grid"
+            data-rse-strip-cols="{{ min($itemCount, 4) }}"
+        >
             @foreach ($cards as $card)
+                @php
+                    $hasStatusDot = ! empty($card['status_dot']);
+                    $hasProgress = isset($card['progress_percent']) && $card['progress_percent'] !== null;
+                    $isNumericValue = preg_match('/^[0-9.,%]+$/', (string) $card['value']) === 1;
+                @endphp
+
                 <a
                     href="{{ $card['url'] }}"
-                    class="rse-ops-cell"
+                    class="rse-kpi-card"
                     data-rse-kpi-card="{{ $card['key'] }}"
                 >
-                    <div class="rse-ops-head">
-                        <span class="rse-ops-label">{{ $card['label'] }}</span>
-                        @if (filled($card['badge']))
-                            <span class="rse-ops-status rse-ops-status--{{ $card['tone'] }}">
-                                {{ $card['badge'] }}
-                            </span>
+                    <span class="rse-kpi-label">{{ $card['label'] }}</span>
+
+                    <div class="rse-kpi-main">
+                        @if ($hasStatusDot)
+                            <div class="rse-kpi-status-value rse-kpi-status-value--{{ $card['tone'] }}">
+                                <span class="rse-kpi-dot rse-kpi-dot--{{ $card['status_dot'] }}" aria-hidden="true"></span>
+                                <span>{{ $card['value'] }}</span>
+                            </div>
+                        @else
+                            <div class="rse-kpi-number {{ $isNumericValue ? '' : 'rse-kpi-number--text' }}">
+                                {{ $card['value'] }}
+                            </div>
+                        @endif
+
+                        @if ($hasProgress)
+                            <div
+                                class="rse-kpi-progress"
+                                role="progressbar"
+                                aria-valuenow="{{ $card['progress_percent'] }}"
+                                aria-valuemin="0"
+                                aria-valuemax="100"
+                                aria-label="{{ $card['label'] }}"
+                            >
+                                <span
+                                    class="rse-kpi-progress-fill {{ $card['progress_percent'] >= 100 ? 'rse-kpi-progress-fill--success' : '' }}"
+                                    style="width: {{ min(100, max(0, (int) $card['progress_percent'])) }}%;"
+                                ></span>
+                            </div>
                         @endif
                     </div>
 
-                    <div class="rse-ops-value">{{ $card['value'] }}</div>
-
-                    <div class="rse-ops-foot">
-                        <span class="rse-ops-secondary">{{ $card['secondary'] }}</span>
-                        <span class="rse-ops-cta">{{ $card['cta'] }}</span>
-                    </div>
+                    <p class="rse-kpi-sub">
+                        <span>{{ $card['secondary'] }}</span>
+                        @if (! empty($card['inline_cta_label']))
+                            <span aria-hidden="true"> · </span>
+                            <span class="rse-kpi-inline-cta">{{ $card['inline_cta_label'] }}</span>
+                        @endif
+                    </p>
                 </a>
             @endforeach
         </div>

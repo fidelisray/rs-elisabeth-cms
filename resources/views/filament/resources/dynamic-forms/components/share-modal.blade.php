@@ -88,39 +88,39 @@
         .rse-share-root {
             --rse-s-surface: var(--rse-slate-surface, #ffffff);
             --rse-s-muted: var(--rse-slate-muted, #f8fafc);
-            --rse-s-border: var(--rse-slate-border-strong, #64748b);
+            --rse-s-border: var(--rse-input-border, #94a3b8);
             --rse-s-divider: var(--rse-slate-border, #cbd5e1);
             --rse-s-text: var(--rse-slate-text, #0f172a);
             --rse-s-text-secondary: var(--rse-slate-text-secondary, #475569);
-            --rse-s-accent: var(--rse-brand-accent, #095988);
-            --rse-s-accent-hover: var(--rse-brand-accent-hover, #07476e);
+            --rse-s-accent: var(--rse-brand-accent, #0f766e);
+            --rse-s-accent-hover: var(--rse-brand-accent-hover, #115e59);
             --rse-s-accent-text: var(--rse-brand-accent-text, #ffffff);
-            --rse-s-pub-bg: #d1fae5;
-            --rse-s-pub-text: #094d38;
-            --rse-s-unlisted-bg: #fef3c7;
-            --rse-s-unlisted-text: #92400e;
-            --rse-s-warn-bg: #ffe4e6;
-            --rse-s-warn-text: #9f1239;
+            --rse-s-pub-bg: var(--rse-success-bg, #ecfdf5);
+            --rse-s-pub-text: var(--rse-success-text, #065f46);
+            --rse-s-unlisted-bg: var(--rse-warning-bg, #fffbeb);
+            --rse-s-unlisted-text: var(--rse-warning-text, #92400e);
+            --rse-s-warn-bg: var(--rse-danger-bg, #fff1f2);
+            --rse-s-warn-text: var(--rse-danger-text, #9f1239);
             color: var(--rse-s-text);
             font-variant-numeric: tabular-nums;
         }
 
         .dark .rse-share-root {
-            --rse-s-surface: var(--rse-slate-surface, #0f172a);
-            --rse-s-muted: var(--rse-slate-muted, #1e293b);
-            --rse-s-border: var(--rse-slate-border-strong, #64748b);
-            --rse-s-divider: var(--rse-slate-border, #334155);
-            --rse-s-text: var(--rse-slate-text, #f8fafc);
-            --rse-s-text-secondary: var(--rse-slate-text-secondary, #cbd5e1);
-            --rse-s-accent: var(--rse-brand-accent, #1997e6);
-            --rse-s-accent-hover: var(--rse-brand-accent-hover, #89c9ea);
-            --rse-s-accent-text: var(--rse-brand-accent-text, #0b0f19);
-            --rse-s-pub-bg: #052e21;
-            --rse-s-pub-text: #a7f3d0;
-            --rse-s-unlisted-bg: #451a03;
-            --rse-s-unlisted-text: #fde68a;
-            --rse-s-warn-bg: #4c0519;
-            --rse-s-warn-text: #fecdd3;
+            --rse-s-surface: var(--rse-slate-surface, #0f1829);
+            --rse-s-muted: var(--rse-slate-muted, #0e1626);
+            --rse-s-border: var(--rse-input-border, #26344d);
+            --rse-s-divider: var(--rse-slate-border, #1e2a3f);
+            --rse-s-text: var(--rse-slate-text, #e8eef7);
+            --rse-s-text-secondary: var(--rse-slate-text-secondary, #9aa8bd);
+            --rse-s-accent: var(--rse-brand-accent, #14b8a6);
+            --rse-s-accent-hover: var(--rse-brand-accent-hover, #2dd4bf);
+            --rse-s-accent-text: var(--rse-brand-accent-text, #05201c);
+            --rse-s-pub-bg: var(--rse-success-bg, #0b1a1b);
+            --rse-s-pub-text: var(--rse-success-text, #34d399);
+            --rse-s-unlisted-bg: var(--rse-warning-bg);
+            --rse-s-unlisted-text: var(--rse-warning-text);
+            --rse-s-warn-bg: var(--rse-danger-bg, #200d14);
+            --rse-s-warn-text: var(--rse-danger-text, #fb7185);
         }
 
         .rse-share-status-card {

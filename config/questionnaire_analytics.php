@@ -16,6 +16,8 @@ return [
     */
     'polling_interval' => (string) env('QUESTIONNAIRE_CHART_POLL_INTERVAL', '30s.visible'),
 
+    'dashboard_polling_interval' => (string) env('QUESTIONNAIRE_DASHBOARD_POLL_INTERVAL', '60s.visible'),
+
     /*
     |--------------------------------------------------------------------------
     | TTL Cache Agregasi Analitik (detik)
