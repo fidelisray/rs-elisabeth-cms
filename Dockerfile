@@ -1,26 +1,7 @@
 # ==============================================================================
-# STAGE 0: Node.js Builder — Build Frontend Assets (Vite + TailwindCSS)
+# STAGE 0: PHP Base + Composer Dependencies
 # ==============================================================================
-FROM node:22-alpine AS node_builder
-
-WORKDIR /app
-
-# Copy manifest files dulu untuk memanfaatkan Docker layer caching.
-# Layer ini hanya rebuild jika package.json atau package-lock.json berubah.
-COPY package*.json ./
-RUN npm ci --frozen-lockfile
-
-# Salin sisa source code & build assets
-COPY . .
-RUN npm run build
-
-# ==============================================================================
-# STAGE 1: PHP-FPM (Application Server)
-# ==============================================================================
-FROM php:8.4.27-fpm-alpine AS fpm_app
-
-LABEL maintainer="RS Elisabeth" \
-      description="PHP-FPM Application Image for RS Elisabeth CMS"
+FROM php:8.4.27-fpm-alpine AS composer_deps
 
 # 1+2. Install runtime libraries (permanen) lalu kompilasi ekstensi PHP dengan
 #      build dependencies sementara (--virtual) yang dihapus pada layer yang sama,
@@ -80,11 +61,37 @@ COPY composer.json composer.lock ./
 #    (artisan belum tersedia karena source belum di-copy)
 RUN composer install --optimize-autoloader --no-dev --no-scripts --no-interaction
 
+# ==============================================================================
+# STAGE 1: Node.js Builder — Build Frontend Assets (Vite + TailwindCSS v4 + Filament Theme)
+# ==============================================================================
+FROM node:22-alpine AS node_builder
+
+WORKDIR /app
+
+# Copy manifest files dulu untuk memanfaatkan Docker layer caching.
+# Layer ini hanya rebuild jika package.json atau package-lock.json berubah.
+COPY package*.json ./
+RUN npm ci --frozen-lockfile
+
+# Salin sisa source code + vendor/ dari stage Composer agar @import tema Filament
+# (vendor/filament/filament/resources/css/theme.css) dapat di-resolve oleh Vite/Tailwind v4.
+COPY . .
+COPY --from=composer_deps /var/www/html/vendor ./vendor
+RUN npm run build
+
+# ==============================================================================
+# STAGE 2: PHP-FPM (Application Server)
+# ==============================================================================
+FROM composer_deps AS fpm_app
+
+LABEL maintainer="RS Elisabeth" \
+      description="PHP-FPM Application Image for RS Elisabeth CMS"
+
 # 7. Salin seluruh source code aplikasi
 #    File yang ada di .dockerignore (vendor, node_modules, .env, dll) TIDAK akan disalin
 COPY . .
 
-# 8. Salin hasil build Vite dari Stage 0 (public/build/)
+# 8. Salin hasil build Vite dari Stage 1 (public/build/)
 COPY --from=node_builder /app/public/build /var/www/html/public/build
 
 # 9. Re-generate autoloader & jalankan artisan post-install scripts

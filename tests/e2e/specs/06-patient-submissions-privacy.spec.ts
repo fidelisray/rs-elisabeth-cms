@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { attachErrorTracker } from '../fixtures/panel';
+import { attachErrorTracker, auditWcagAA } from '../fixtures/panel';
 import { getE2EConfig } from '../support/env';
 
 const config = getE2EConfig();
@@ -68,20 +68,104 @@ test.describe('Patient Submissions Privacy & Strict Super Admin Follow-Up', () =
             await expect(followUpButton).toBeVisible();
             await followUpButton.click();
 
-            const modal = page.locator('.fi-modal-window').last();
+            const modal = page.locator('.rse-feedback-modal').last();
             await expect(modal).toBeVisible();
+            await expect(modal.locator('[data-rse-feedback-note-counter]')).toBeVisible();
 
-            await modal.locator('select').first().selectOption('diproses');
+            await modal.locator('label', { hasText: /Diproses|In Progress/i }).click();
             await modal.locator('textarea').first().fill('E2E-SECRET-INTERNAL-NOTE-ONLY-SUPER-ADMIN');
             await modal.locator('button[type="submit"]').first().click();
 
-            await expect(page.locator('main')).toContainText(/Diproses|In Progress/i, { timeout: 10_000 });
+            await expect(modal).toBeHidden({ timeout: 15_000 });
+            await expect(page.locator('[data-rse-feedback-status]')).toContainText(/Diproses|In Progress/i, { timeout: 10_000 });
+            await expect(page.locator('[data-rse-feedback-stepper]')).toBeVisible();
             await expect(page.locator('[data-rse-feedback-timeline]')).toBeVisible();
             await expect(page.locator('[data-rse-feedback-timeline]')).toContainText('E2E-SECRET-INTERNAL-NOTE-ONLY-SUPER-ADMIN');
 
             // 4. Super Admin juga melihat aksi Ekspor Data pada Kuesioner Kepuasan.
             await page.goto('/admin/questionnaires', { waitUntil: 'networkidle' });
             await expect(page.getByRole('button', { name: /Ekspor Data|Export Data/i }).first()).toBeVisible();
+
+            errors.assertZeroErrors();
+        });
+
+        test('renders all 4 Suara Pasien detail views with WCAG AA Dark/Light and zero horizontal overflow across 1440px, 1024px, and 390px', async ({ page }) => {
+            test.skip(
+                config.isExternalTarget,
+                'Seeded Suara Pasien detail fixtures only exist in isolated E2E mode.',
+            );
+
+            const errors = attachErrorTracker(page);
+
+            const detailPages = [
+                {
+                    name: 'Feedback Detail',
+                    url: '/admin/feedbacks/feedback/1',
+                    headerSelector: '[data-rse-feedback-header]',
+                    requiredSelectors: ['[data-rse-feedback-stepper]', '[data-rse-feedback-timeline]'],
+                },
+                {
+                    name: 'Questionnaire Detail',
+                    url: '/admin/questionnaires/1',
+                    headerSelector: '[data-rse-questionnaire-header]',
+                    requiredSelectors: ['[data-rse-questionnaire-summary]', '[data-rse-questionnaire-answers]'],
+                },
+                {
+                    name: 'Dynamic Form Submission Detail',
+                    url: '/admin/dynamic-form-submissions/1',
+                    headerSelector: '[data-rse-submission-header]',
+                    requiredSelectors: ['[data-rse-submission-summary]', '[data-rse-submission-metadata]'],
+                },
+                {
+                    name: 'Dynamic Form Definition Detail',
+                    url: '/admin/dynamic-forms/1',
+                    headerSelector: '[data-rse-dynamic-form-header]',
+                    requiredSelectors: ['[data-rse-dynamic-form-structure]', '[data-rse-dynamic-form-availability]'],
+                },
+            ];
+
+            for (const target of detailPages) {
+                await page.setViewportSize({ width: 1440, height: 900 });
+                await page.goto(target.url, { waitUntil: 'networkidle' });
+                await page.evaluate(() => {
+                    localStorage.setItem('theme', 'dark');
+                });
+                await page.reload({ waitUntil: 'networkidle' });
+                await expect
+                    .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
+                    .toBe(true);
+
+                await expect(page.locator('h1')).toHaveCount(1);
+                await expect(page.locator(target.headerSelector)).toBeVisible();
+                for (const selector of target.requiredSelectors) {
+                    await expect(page.locator(selector)).toBeVisible();
+                }
+
+                await auditWcagAA(page, `${target.name} Dark (${target.url})`);
+
+                await page.evaluate(() => {
+                    localStorage.setItem('theme', 'light');
+                });
+                await page.reload({ waitUntil: 'networkidle' });
+                await expect
+                    .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
+                    .toBe(false);
+
+                await auditWcagAA(page, `${target.name} Light (${target.url})`);
+
+                for (const width of [1024, 390]) {
+                    await page.setViewportSize({ width, height: 844 });
+                    await page.waitForTimeout(150);
+                    const overflow = await page.evaluate(() => ({
+                        scrollWidth: document.documentElement.scrollWidth,
+                        innerWidth: window.innerWidth,
+                    }));
+                    expect(
+                        overflow.scrollWidth,
+                        `Horizontal overflow on ${target.url} at ${width}px (${overflow.scrollWidth} > ${overflow.innerWidth})`,
+                    ).toBeLessThanOrEqual(overflow.innerWidth + 2);
+                }
+            }
 
             errors.assertZeroErrors();
         });

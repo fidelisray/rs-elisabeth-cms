@@ -806,6 +806,7 @@ class CmsNavigationLocalizationTest extends TestCase
             'is_active' => false,
         ]);
         $questionnaire = QuestionnaireResponse::factory()->create();
+        $questionnaireService = QuestionnaireResponse::TYPES[$questionnaire->questionnaire_type] ?? (string) $questionnaire->questionnaire_type;
         $role = Role::findByName('marketing', 'web');
 
         $expectationsByLocale = [
@@ -846,8 +847,8 @@ class CmsNavigationLocalizationTest extends TestCase
                 UserResource::getUrl('edit', ['record' => $this->marketing]) => 'Ubah '.$this->marketing->name,
                 RoleResource::getUrl('edit', ['record' => $role]) => 'Ubah marketing',
                 RoleResource::getUrl('view', ['record' => $role]) => 'Lihat marketing',
-                FeedbackResource::getUrl('view', ['record' => $feedback]) => 'Lihat FB-NAV-001',
-                QuestionnaireResource::getUrl('view', ['record' => $questionnaire]) => 'Lihat Kuesioner Kepuasan',
+                FeedbackResource::getUrl('view', ['record' => $feedback]) => (string) $feedback->reporter_name,
+                QuestionnaireResource::getUrl('view', ['record' => $questionnaire]) => 'Kuesioner '.$questionnaireService,
             ],
             'en' => [
                 ArticleResource::getUrl('index') => 'Articles',
@@ -887,8 +888,8 @@ class CmsNavigationLocalizationTest extends TestCase
                 UserResource::getUrl('edit', ['record' => $this->marketing]) => 'Edit '.$this->marketing->name,
                 RoleResource::getUrl('edit', ['record' => $role]) => 'Edit marketing',
                 RoleResource::getUrl('view', ['record' => $role]) => 'View marketing',
-                FeedbackResource::getUrl('view', ['record' => $feedback]) => 'View FB-NAV-001',
-                QuestionnaireResource::getUrl('view', ['record' => $questionnaire]) => 'View Satisfaction Questionnaire',
+                FeedbackResource::getUrl('view', ['record' => $feedback]) => (string) $feedback->reporter_name,
+                QuestionnaireResource::getUrl('view', ['record' => $questionnaire]) => $questionnaireService.' Questionnaire',
             ],
         ];
 
@@ -1333,8 +1334,8 @@ class CmsNavigationLocalizationTest extends TestCase
 
     private function extractPageHeading(string $html): string
     {
-        if (! preg_match('/<h1[^>]*class="[^"]*fi-header-heading[^"]*"[^>]*>(.*?)<\/h1>/s', $html, $matches)) {
-            $this->fail('Could not find <h1 class="fi-header-heading"> in rendered HTML.');
+        if (! preg_match('/<h1[^>]*class="[^"]*(?:fi-header-heading|rse-lead-hero-title)[^"]*"[^>]*>(.*?)<\/h1>/s', $html, $matches)) {
+            $this->fail('Could not find <h1 class="fi-header-heading|rse-lead-hero-title"> in rendered HTML.');
         }
 
         $decoded = html_entity_decode(strip_tags($matches[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8');

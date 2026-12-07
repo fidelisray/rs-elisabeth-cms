@@ -7,7 +7,8 @@ services:
       context: .
       target: fpm_app
     # image: fidelisray/rs-elisabeth-cms:latest
-    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
+    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:224af37
+    # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
     container_name: rses_cms_app
     restart: unless-stopped
     env_file:
@@ -46,7 +47,8 @@ services:
   # ---------------------------------------------------------
   cms_worker:
     # image: fidelisray/rs-elisabeth-cms:latest
-    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
+    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:224af37
+    # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
     container_name: rses_cms_worker
     restart: unless-stopped
     env_file:
@@ -81,7 +83,8 @@ services:
   # ---------------------------------------------------------
   cms_scheduler:
     # image: fidelisray/rs-elisabeth-cms:latest
-    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
+    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:224af37
+    # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
     container_name: rses_cms_scheduler
     restart: unless-stopped
     init: true

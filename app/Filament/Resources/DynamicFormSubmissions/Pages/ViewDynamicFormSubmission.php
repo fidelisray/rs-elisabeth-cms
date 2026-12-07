@@ -1,16 +1,25 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\DynamicFormSubmissions\Pages;
 
 use App\Enums\DynamicFormFieldType;
 use App\Enums\DynamicFormMode;
+use App\Filament\Resources\DynamicForms\DynamicFormResource;
 use App\Filament\Resources\DynamicFormSubmissions\DynamicFormSubmissionResource;
+use App\Filament\Resources\DynamicFormSubmissions\Support\DynamicFormSubmissionPresenter;
 use App\Http\Controllers\Admin\DownloadDynamicFormUploadController;
+use App\Models\DynamicForm;
 use App\Models\DynamicFormSubmission;
 use App\Models\DynamicFormUpload;
 use App\Services\DynamicForm\DynamicFormLogicEvaluator;
 use App\Services\DynamicForm\DynamicFormVersionService;
+use Filament\Actions\Action;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 
@@ -20,9 +29,96 @@ class ViewDynamicFormSubmission extends ViewRecord
 
     protected string $view = 'filament.resources.dynamic-form-submissions.pages.view-submission';
 
+    protected function resolveRecord(int|string $key): Model
+    {
+        $record = parent::resolveRecord($key);
+        $record->loadMissing(['form', 'version', 'uploads']);
+
+        return $record;
+    }
+
+    public function getTitle(): string
+    {
+        /** @var DynamicFormSubmission $submission */
+        $submission = $this->getRecord();
+
+        return filled($submission->form?->title)
+            ? (string) $submission->form->title
+            : __('Respons #:id', ['id' => $submission->id]);
+    }
+
+    /**
+     * @return array<int|string, string>
+     */
+    public function getBreadcrumbs(): array
+    {
+        /** @var DynamicFormSubmission $submission */
+        $submission = $this->getRecord();
+
+        return [
+            DynamicFormSubmissionResource::getUrl('index') => DynamicFormSubmissionResource::getPluralModelLabel(),
+            __('Respons #:id', ['id' => $submission->id]),
+            __('Lihat'),
+        ];
+    }
+
+    public function getHeader(): ?View
+    {
+        return view('filament.resources.dynamic-form-submissions.components.view-header', [
+            'record' => $this->getRecord(),
+            'breadcrumbs' => $this->getBreadcrumbs(),
+            'actions' => $this->getCachedHeaderActions(),
+        ]);
+    }
+
+    /**
+     * @return array<Action>
+     */
     protected function getHeaderActions(): array
     {
-        return [];
+        return [
+            Action::make('viewForm')
+                ->label(__('Lihat Formulir'))
+                ->icon(Heroicon::OutlinedDocumentText)
+                ->color('primary')
+                ->outlined()
+                ->extraAttributes(['class' => 'rse-lead-wa-btn'])
+                ->visible(function (): bool {
+                    $form = $this->resolveActiveForm();
+
+                    return $form !== null && Gate::allows('view', $form);
+                })
+                ->url(fn (): ?string => ($form = $this->resolveActiveForm()) !== null
+                    ? DynamicFormResource::getUrl('view', ['record' => $form])
+                    : null),
+
+            Action::make('analytics')
+                ->label(__('Ringkasan & Analitik'))
+                ->icon(Heroicon::OutlinedChartBar)
+                ->color('primary')
+                ->extraAttributes(['class' => 'rse-lead-pipeline-btn'])
+                ->visible(function (): bool {
+                    $form = $this->resolveActiveForm();
+
+                    return $form !== null && Gate::allows('view', $form);
+                })
+                ->url(fn (): ?string => ($form = $this->resolveActiveForm()) !== null
+                    ? DynamicFormResource::getUrl('analytics', ['record' => $form])
+                    : null),
+        ];
+    }
+
+    private function resolveActiveForm(): ?DynamicForm
+    {
+        /** @var DynamicFormSubmission $submission */
+        $submission = $this->getRecord();
+        $form = $submission->form;
+
+        if (! $form instanceof DynamicForm || $form->trashed()) {
+            return null;
+        }
+
+        return $form;
     }
 
     /**
@@ -69,8 +165,15 @@ class ViewDynamicFormSubmission extends ViewRecord
             }
 
             if ($sectionItems !== []) {
+                $answeredInSection = count(array_filter(
+                    $sectionItems,
+                    static fn (array $item): bool => ! empty($item['is_answered']),
+                ));
+
                 $renderedSections[] = [
                     'title' => (string) ($section['title'] ?? __('Bagian')),
+                    'answered_count' => $answeredInSection,
+                    'total_count' => count($sectionItems),
                     'items' => $sectionItems,
                 ];
             }
@@ -86,6 +189,8 @@ class ViewDynamicFormSubmission extends ViewRecord
                 'label' => (string) $fieldKey,
                 'field_key' => (string) $fieldKey,
                 'type' => 'raw',
+                'type_label' => __('Kunci Arsip'),
+                'is_answered' => true,
                 'display_text' => is_scalar($rawValue) ? (string) $rawValue : json_encode($rawValue, JSON_UNESCAPED_UNICODE),
             ];
         }
@@ -96,6 +201,8 @@ class ViewDynamicFormSubmission extends ViewRecord
             'renderedSections' => $renderedSections,
             'orphanItems' => $orphanItems,
             'canDownload' => $canDownload,
+            'summary' => DynamicFormSubmissionPresenter::completionSummary($renderedSections, $orphanItems),
+            'submittedAtFormatted' => DynamicFormSubmissionPresenter::formatDateTime($submission->submitted_at ?? $submission->created_at) ?? '-',
         ];
     }
 
@@ -120,6 +227,9 @@ class ViewDynamicFormSubmission extends ViewRecord
             'type' => $type->value,
             'type_label' => $type->label(),
             'is_answered' => $rawValue !== null && $rawValue !== '' && $rawValue !== [],
+            'is_long_text' => $type === DynamicFormFieldType::LongText,
+            'is_choice_single' => false,
+            'rating_meta' => null,
         ];
 
         if (! $base['is_answered']) {
@@ -138,7 +248,10 @@ class ViewDynamicFormSubmission extends ViewRecord
                 $text = $choiceMap[$selected] ?? $selected;
             }
 
-            return array_merge($base, ['display_text' => $text]);
+            return array_merge($base, [
+                'display_text' => $text,
+                'is_choice_single' => true,
+            ]);
         }
 
         if ($type === DynamicFormFieldType::Dropdown) {
@@ -146,7 +259,10 @@ class ViewDynamicFormSubmission extends ViewRecord
                 ->mapWithKeys(fn ($c): array => [(string) ($c['key'] ?? '') => (string) ($c['label'] ?? '')])
                 ->all();
 
-            return array_merge($base, ['display_text' => $choiceMap[(string) $rawValue] ?? (string) $rawValue]);
+            return array_merge($base, [
+                'display_text' => $choiceMap[(string) $rawValue] ?? (string) $rawValue,
+                'is_choice_single' => true,
+            ]);
         }
 
         if ($type === DynamicFormFieldType::Checkbox && is_array($rawValue)) {
@@ -227,7 +343,10 @@ class ViewDynamicFormSubmission extends ViewRecord
             return array_merge($base, ['files' => $files]);
         }
 
+        $ratingMeta = DynamicFormSubmissionPresenter::ratingMeta($field, $type, $rawValue);
+
         return array_merge($base, [
+            'rating_meta' => $ratingMeta,
             'display_text' => is_scalar($rawValue) ? (string) $rawValue : json_encode($rawValue, JSON_UNESCAPED_UNICODE),
         ]);
     }

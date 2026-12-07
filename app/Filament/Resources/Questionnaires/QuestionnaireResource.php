@@ -5,14 +5,15 @@ namespace App\Filament\Resources\Questionnaires;
 use App\Enums\AdminNavigationGroup;
 use App\Filament\Resources\Questionnaires\Pages\ListQuestionnaires;
 use App\Filament\Resources\Questionnaires\Pages\ViewQuestionnaire;
+use App\Filament\Resources\Questionnaires\Support\QuestionnaireResponsePresenter;
 use App\Models\QuestionnaireResponse;
-use App\Support\QuestionnaireDefinition;
 use BackedEnum;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
-use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -81,23 +82,91 @@ class QuestionnaireResource extends Resource
 
     public static function infolist(Schema $schema): Schema
     {
-        return $schema->components([
-            Section::make(__('Pengisian'))->columns(2)->schema([
-                TextEntry::make('questionnaire_type')->label(__('Layanan'))->formatStateUsing(fn ($state) => QuestionnaireResponse::TYPES[$state] ?? $state),
-                TextEntry::make('submitted_at')->label(__('Dikirim'))->dateTime('d M Y H:i'),
-                TextEntry::make('age_group')->label(__('Usia')),
-                TextEntry::make('gender')->label(__('Jenis kelamin')),
-                TextEntry::make('payment_method')->label(__('Cara bayar')),
-                TextEntry::make('locale')->label(__('Bahasa')),
-            ])->columnSpanFull(),
-            Section::make(__('Seluruh jawaban'))->schema([
-                RepeatableEntry::make('answer_rows')->hiddenLabel()
-                    ->state(fn (QuestionnaireResponse $record): array => collect($record->ratings)
-                        ->map(fn ($answer, $code) => ['question' => QuestionnaireDefinition::label($code), 'answer' => $answer])->values()->all())
-                    ->schema([TextEntry::make('question')->label(__('Pertanyaan')), TextEntry::make('answer')->label(__('Jawaban'))])->columns(2),
-                TextEntry::make('suggestions')->label(__('Saran lengkap'))->placeholder(__('Tidak diisi.')),
-            ])->columnSpanFull(),
-        ]);
+        return $schema
+            ->columns(1)
+            ->extraAttributes(['class' => 'rse-lead-infolist'])
+            ->components([
+                Grid::make(['default' => 1, 'lg' => 3])
+                    ->extraAttributes(['class' => 'rse-lead-grid'])
+                    ->schema([
+                        Grid::make(1)
+                            ->columnSpan(['default' => 1, 'lg' => 2])
+                            ->extraAttributes(['class' => 'rse-lead-col rse-lead-col-left'])
+                            ->schema([
+                                Section::make(__('Saran & Masukan Responden'))
+                                    ->extraAttributes(['class' => 'rse-lead-section rse-lead-message-section'])
+                                    ->schema([
+                                        TextEntry::make('suggestions')
+                                            ->hiddenLabel()
+                                            ->placeholder(__('Tidak ada saran tambahan yang diisi oleh responden.'))
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-message-quote']),
+                                    ]),
+
+                                Section::make(__('Rincian Jawaban Kuesioner'))
+                                    ->extraAttributes(['class' => 'rse-lead-section'])
+                                    ->schema([
+                                        ViewEntry::make('answers_list')
+                                            ->hiddenLabel()
+                                            ->view('filament.resources.questionnaires.components.answers-list'),
+                                    ]),
+                            ]),
+
+                        Grid::make(1)
+                            ->columnSpan(['default' => 1, 'lg' => 1])
+                            ->extraAttributes(['class' => 'rse-lead-col rse-lead-col-right'])
+                            ->schema([
+                                Section::make(__('Ringkasan Skor Kepuasan'))
+                                    ->extraAttributes(['class' => 'rse-lead-section'])
+                                    ->schema([
+                                        ViewEntry::make('score_summary')
+                                            ->hiddenLabel()
+                                            ->view('filament.resources.questionnaires.components.score-summary-card'),
+                                    ]),
+
+                                Section::make(__('Profil & Metadata Responden'))
+                                    ->extraAttributes(['class' => 'rse-lead-section rse-lead-attribution-section'])
+                                    ->schema([
+                                        TextEntry::make('questionnaire_type')
+                                            ->label(__('Layanan'))
+                                            ->badge()
+                                            ->color('primary')
+                                            ->inlineLabel()
+                                            ->formatStateUsing(fn (?string $state): string => QuestionnaireResponse::TYPES[$state ?? ''] ?? (string) $state)
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
+
+                                        TextEntry::make('age_group')
+                                            ->label(__('Usia'))
+                                            ->inlineLabel()
+                                            ->placeholder('-')
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
+
+                                        TextEntry::make('gender')
+                                            ->label(__('Jenis kelamin'))
+                                            ->inlineLabel()
+                                            ->placeholder('-')
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
+
+                                        TextEntry::make('payment_method')
+                                            ->label(__('Cara bayar'))
+                                            ->inlineLabel()
+                                            ->placeholder('-')
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
+
+                                        TextEntry::make('locale')
+                                            ->label(__('Bahasa'))
+                                            ->inlineLabel()
+                                            ->formatStateUsing(fn (?string $state): string => filled($state) ? strtoupper((string) $state) : '-')
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
+
+                                        TextEntry::make('submitted_at')
+                                            ->label(__('Dikirim'))
+                                            ->inlineLabel()
+                                            ->formatStateUsing(fn (mixed $state, QuestionnaireResponse $record): string => QuestionnaireResponsePresenter::formatDateTime($record->submitted_at ?? $record->created_at) ?? '-')
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry rse-lead-kv-entry--last']),
+                                    ]),
+                            ]),
+                    ]),
+            ]);
     }
 
     public static function getPages(): array

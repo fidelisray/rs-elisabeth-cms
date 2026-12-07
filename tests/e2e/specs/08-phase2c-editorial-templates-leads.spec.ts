@@ -155,7 +155,8 @@ test.describe('Phase 2C: Scheduled Publish, Live Preview, Dynamic Form Templates
             await expect(page.locator('[data-rse-lead-timeline]')).toContainText(/Dikonversi|Converted/i);
             await expect(page.locator('main')).toContainText('Sudah terkonversi via E2E');
 
-            // WCAG AA Dark Mode pada detail prospek
+            // WCAG AA Dark Mode pada detail prospek (tunggu transisi enter notifikasi selesai)
+            await page.waitForTimeout(450);
             await auditWcagAA(page, 'CRM Lead View Dark (/admin/crm-leads/1)');
 
             // WCAG AA Light Mode pada detail prospek

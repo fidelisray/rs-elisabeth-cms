@@ -370,4 +370,28 @@ class Feedback extends Model
             default => $query,
         };
     }
+
+    /**
+     * Tautan WhatsApp resmi bebas PII pasien/medis (hanya menyertakan Nomor Tiket).
+     */
+    public function whatsappUrl(): ?string
+    {
+        $digits = preg_replace('/[^0-9]/', '', (string) $this->phone_number);
+        if (! is_string($digits) || strlen($digits) < 9) {
+            return null;
+        }
+
+        if (str_starts_with($digits, '0')) {
+            $digits = '62'.substr($digits, 1);
+        }
+
+        $ticket = filled($this->ticket_number) ? trim((string) $this->ticket_number) : '-';
+
+        $message = sprintf(
+            'Halo, kami dari Tim Layanan Pelanggan RS St. Elisabeth Semarang menindaklanjuti laporan kritik dan saran Anda (Nomor Tiket: %s). Ada yang dapat kami bantu?',
+            $ticket,
+        );
+
+        return 'https://wa.me/'.$digits.'?text='.rawurlencode($message);
+    }
 }
