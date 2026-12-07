@@ -277,7 +277,14 @@
         }
     </style>
 
-    <section class="rse-ra-card" aria-label="{{ __('Aktivitas Terbaru') }}" data-rse-recent-activity>
+    <section
+        class="rse-ra-card"
+        aria-label="{{ __('Aktivitas Terbaru') }}"
+        data-rse-recent-activity
+        @if ($pollingInterval)
+            wire:poll.{{ $pollingInterval }}="$refresh"
+        @endif
+    >
         <div class="rse-ra-head">
             <h2 class="rse-ra-title">{{ __('Aktivitas Terbaru') }}</h2>
 

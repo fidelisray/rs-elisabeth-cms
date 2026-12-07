@@ -7,6 +7,8 @@ use App\Filament\Resources\Doctors\Pages\EditDoctor;
 use App\Filament\Resources\Doctors\Pages\ListDoctors;
 use App\Filament\Resources\Doctors\Schemas\DoctorForm;
 use App\Filament\Resources\Doctors\Tables\DoctorTable;
+use App\Filament\Support\BilingualTableColumns;
+use App\Filament\Support\GlobalSearchMeta;
 use App\Models\Doctor;
 use App\Services\DashboardKpiService;
 use BackedEnum;
@@ -27,6 +29,41 @@ class DoctorResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAcademicCap;
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    protected static int $globalSearchResultsLimit = GlobalSearchMeta::RESULTS_LIMIT;
+
+    protected static ?int $globalSearchSort = 8;
+
+    /**
+     * @return array<string>
+     */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'specialty_name', 'service_unit_name', 'paramedic_code'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        if (! $record instanceof Doctor) {
+            return [];
+        }
+
+        $stats = BilingualTableColumns::evaluateDoctorProfile($record);
+
+        return [
+            __('Spesialisasi') => filled($record->specialty_name) ? (string) $record->specialty_name : '-',
+            __('Poliklinik') => filled($record->service_unit_name) ? (string) $record->service_unit_name : '-',
+            __('Kelengkapan Profil') => "ID {$stats['id_filled']}/4 · EN {$stats['en_filled']}/4",
+        ];
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return GlobalSearchMeta::safeResourceUrl(static::class, $record);
+    }
 
     protected static string|\UnitEnum|null $navigationGroup = AdminNavigationGroup::DoctorsLibrary;
 

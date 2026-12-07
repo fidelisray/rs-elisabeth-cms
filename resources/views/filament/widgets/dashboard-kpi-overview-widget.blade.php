@@ -194,7 +194,13 @@
         }
     </style>
 
-    <section aria-label="{{ __('Ringkasan KPI Operasional') }}" data-rse-dashboard-kpi-strip>
+    <section
+        aria-label="{{ __('Ringkasan KPI Operasional') }}"
+        data-rse-dashboard-kpi-strip
+        @if ($pollingInterval)
+            wire:poll.{{ $pollingInterval }}="$refresh"
+        @endif
+    >
         <div
             wire:loading.grid
             wire:target="handleDashboardRefresh"

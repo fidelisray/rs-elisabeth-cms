@@ -140,7 +140,13 @@
         }
     </style>
 
-    <section aria-label="{{ __('Perlu tindakan') }}" data-rse-action-strip>
+    <section
+        aria-label="{{ __('Perlu tindakan') }}"
+        data-rse-action-strip
+        @if ($pollingInterval)
+            wire:poll.{{ $pollingInterval }}="$refresh"
+        @endif
+    >
         <div
             wire:loading.grid
             wire:target="handleDashboardRefresh"

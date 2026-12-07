@@ -9,12 +9,14 @@ use App\Filament\Resources\Articles\Pages\EditArticle;
 use App\Filament\Resources\Articles\Pages\ListArticles;
 use App\Filament\Resources\Articles\Schemas\ArticleForm;
 use App\Filament\Resources\Articles\Tables\ArticlesTable;
+use App\Filament\Support\GlobalSearchMeta;
 use App\Models\Article;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use LaraZeus\SpatieTranslatable\Resources\Concerns\Translatable;
 
 class ArticleResource extends Resource
@@ -31,6 +33,39 @@ class ArticleResource extends Resource
     protected static ?int $navigationSort = 1;
 
     protected static ?string $recordTitleAttribute = 'title';
+
+    protected static int $globalSearchResultsLimit = GlobalSearchMeta::RESULTS_LIMIT;
+
+    protected static ?int $globalSearchSort = 2;
+
+    /**
+     * @return array<string>
+     */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'slug'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        if (! $record instanceof Article) {
+            return [];
+        }
+
+        return GlobalSearchMeta::contentDetails(
+            $record,
+            GlobalSearchMeta::schedulableStatusLabel($record),
+            ['title', 'slug', 'shorts', 'content', 'tags'],
+        );
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return GlobalSearchMeta::safeResourceUrl(static::class, $record);
+    }
 
     public static function getNavigationLabel(): string
     {

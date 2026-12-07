@@ -9,12 +9,14 @@ use App\Filament\Resources\Promotions\Pages\EditPromotion;
 use App\Filament\Resources\Promotions\Pages\ListPromotions;
 use App\Filament\Resources\Promotions\Schemas\PromotionForm;
 use App\Filament\Resources\Promotions\Tables\PromotionsTable;
+use App\Filament\Support\GlobalSearchMeta;
 use App\Models\Promotion;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use LaraZeus\SpatieTranslatable\Resources\Concerns\Translatable;
 
 class PromotionResource extends Resource
@@ -31,6 +33,39 @@ class PromotionResource extends Resource
     protected static ?int $navigationSort = 4;
 
     protected static ?string $recordTitleAttribute = 'title';
+
+    protected static int $globalSearchResultsLimit = GlobalSearchMeta::RESULTS_LIMIT;
+
+    protected static ?int $globalSearchSort = 3;
+
+    /**
+     * @return array<string>
+     */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'slug'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        if (! $record instanceof Promotion) {
+            return [];
+        }
+
+        return GlobalSearchMeta::contentDetails(
+            $record,
+            GlobalSearchMeta::promotionStatusLabel($record),
+            ['title', 'slug', 'shorts', 'description'],
+        );
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return GlobalSearchMeta::safeResourceUrl(static::class, $record);
+    }
 
     public static function getNavigationLabel(): string
     {

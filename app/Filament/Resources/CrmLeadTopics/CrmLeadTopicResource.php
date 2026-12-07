@@ -12,6 +12,7 @@ use App\Filament\Resources\CrmLeadTopics\Pages\ListCrmLeadTopics;
 use App\Filament\Support\AccessibleTableColumns;
 use App\Filament\Support\BilingualTableColumns;
 use App\Filament\Support\ContentTrashActions;
+use App\Filament\Support\GlobalSearchMeta;
 use App\Models\CrmLeadTopic;
 use App\Support\ApiCacheInvalidator;
 use App\Support\TranslatedContentOrder;
@@ -32,6 +33,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use LaraZeus\SpatieTranslatable\Resources\Concerns\Translatable;
 use UnitEnum;
@@ -52,6 +54,38 @@ class CrmLeadTopicResource extends Resource
     protected static ?string $slug = 'crm-lead-topics';
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    protected static int $globalSearchResultsLimit = GlobalSearchMeta::RESULTS_LIMIT;
+
+    protected static ?int $globalSearchSort = 11;
+
+    /**
+     * @return array<string>
+     */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'slug'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        if (! $record instanceof CrmLeadTopic) {
+            return [];
+        }
+
+        return [
+            __('Status') => GlobalSearchMeta::activeFlagLabel((bool) $record->is_active),
+            __('Slug') => (string) $record->slug,
+        ];
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return GlobalSearchMeta::safeResourceUrl(static::class, $record);
+    }
 
     protected static bool $hasTitleCaseModelLabel = false;
 

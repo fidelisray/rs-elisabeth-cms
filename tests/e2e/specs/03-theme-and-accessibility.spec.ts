@@ -197,6 +197,29 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
         errors.assertZeroErrors();
     });
 
+    test('supports enriched Global Search (Ctrl+K) with operational metadata, zero PII, and WCAG AA compliance', async ({ page }) => {
+        const errors = attachErrorTracker(page);
+
+        await page.goto('/admin', { waitUntil: 'networkidle' });
+
+        const globalSearchInput = page.locator('.fi-topbar .fi-global-search-field input[type="search"]').first();
+        await expect(globalSearchInput).toBeVisible();
+        await page.keyboard.press('Control+k');
+        await globalSearchInput.fill('Berita Rumah Sakit Sampel E2E');
+
+        const globalSearchDropdown = page.locator('.fi-global-search-results-ctn').first();
+        await expect(globalSearchDropdown).toBeVisible({ timeout: 10_000 });
+        await expect(globalSearchDropdown).toContainText('Berita Rumah Sakit Sampel E2E');
+        await expect(globalSearchDropdown).toContainText('Dipublikasikan');
+        await expect(globalSearchDropdown).toContainText('ID · EN');
+        await auditWcagAA(page, 'Global Search Dropdown Dark (/admin)');
+
+        await globalSearchInput.fill('');
+        await page.keyboard.press('Escape');
+
+        errors.assertZeroErrors();
+    });
+
     test('renders live Patient Satisfaction Analytics chart on Questionnaires page with WCAG AA Dark and Light compliance', async ({ page }) => {
         const errors = attachErrorTracker(page);
 

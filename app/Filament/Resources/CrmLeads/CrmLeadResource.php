@@ -11,6 +11,7 @@ use App\Enums\CrmLeadStatus;
 use App\Filament\Resources\CrmLeads\Pages\ListCrmLeads;
 use App\Filament\Resources\CrmLeads\Pages\ViewCrmLead;
 use App\Filament\Support\ContentTrashActions;
+use App\Filament\Support\GlobalSearchMeta;
 use App\Models\CrmLead;
 use App\Models\CrmLeadTopic;
 use App\Models\User;
@@ -32,8 +33,10 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 use UnitEnum;
@@ -51,6 +54,55 @@ class CrmLeadResource extends Resource
     protected static ?string $slug = 'crm-leads';
 
     protected static ?string $recordTitleAttribute = 'lead_code';
+
+    protected static int $globalSearchResultsLimit = GlobalSearchMeta::RESULTS_LIMIT;
+
+    protected static ?int $globalSearchSort = 13;
+
+    /**
+     * Search only non-PII lead code and content/topic snapshot so visitor contacts stay out of Global Search.
+     *
+     * @return array<string>
+     */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['lead_code', 'source_title_snapshot'];
+    }
+
+    /**
+     * @return Builder<CrmLead>
+     */
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return CrmLead::query()
+            ->with(['leadTopic:id,name,slug'])
+            ->select(['id', 'lead_code', 'source_type', 'source_title_snapshot', 'lead_topic_id', 'status']);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        if (! $record instanceof CrmLead) {
+            return [];
+        }
+
+        $topic = filled($record->source_title_snapshot)
+            ? Str::limit(trim((string) $record->source_title_snapshot), 60, '...')
+            : ($record->leadTopic?->displayLabel() ?? '-');
+
+        return [
+            __('Sumber Konten') => $record->sourceTypeEnum()->label(),
+            __('Topik Prospek') => $topic,
+            __('Status') => $record->statusEnum()->label(),
+        ];
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return GlobalSearchMeta::safeResourceUrl(static::class, $record);
+    }
 
     protected static bool $hasTitleCaseModelLabel = false;
 

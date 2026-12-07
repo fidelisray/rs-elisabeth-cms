@@ -11,6 +11,7 @@ use App\Filament\Resources\DynamicForms\Pages\ListDynamicForms;
 use App\Filament\Resources\DynamicForms\Pages\ManageDynamicFormAnalytics;
 use App\Filament\Resources\DynamicForms\Pages\ViewDynamicForm;
 use App\Filament\Resources\DynamicForms\Tables\DynamicFormsTable;
+use App\Filament\Support\GlobalSearchMeta;
 use App\Models\DynamicForm;
 use App\Services\DynamicForm\DynamicFormHtmlSanitizer;
 use BackedEnum;
@@ -21,6 +22,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class DynamicFormResource extends Resource
@@ -34,6 +36,39 @@ class DynamicFormResource extends Resource
     protected static ?int $navigationSort = 3;
 
     protected static ?string $recordTitleAttribute = 'title';
+
+    protected static int $globalSearchResultsLimit = GlobalSearchMeta::RESULTS_LIMIT;
+
+    protected static ?int $globalSearchSort = 10;
+
+    /**
+     * @return array<string>
+     */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'slug'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        if (! $record instanceof DynamicForm) {
+            return [];
+        }
+
+        return [
+            __('Mode') => $record->mode instanceof DynamicFormMode ? $record->mode->label() : (string) $record->mode,
+            __('Status') => $record->status instanceof DynamicFormStatus ? $record->status->label() : (string) $record->status,
+            __('Bahasa') => strtoupper((string) $record->locale),
+        ];
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return GlobalSearchMeta::safeResourceUrl(static::class, $record);
+    }
 
     public static function getNavigationLabel(): string
     {

@@ -36,6 +36,13 @@ class DashboardActionStripWidget extends Widget
     #[On('rse-dashboard-refresh')]
     public function handleDashboardRefresh(): void {}
 
+    public function getPollingInterval(): ?string
+    {
+        $interval = trim((string) config('dashboard.polling_interval', '60s.visible'));
+
+        return $interval !== '' ? $interval : null;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -43,6 +50,7 @@ class DashboardActionStripWidget extends Widget
     {
         return [
             'cards' => app(DashboardKpiService::class)->buildActionStripForUser(Auth::user()),
+            'pollingInterval' => $this->getPollingInterval(),
         ];
     }
 }

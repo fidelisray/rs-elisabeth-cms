@@ -431,8 +431,24 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
         $enResponse->assertSee('Custom Forms');
         $enResponse->assertSee('Patient Inquiries');
 
-        Livewire::test(DashboardActionStripWidget::class)->assertOk();
-        Livewire::test(DashboardKpiOverviewWidget::class)->assertOk();
-        Livewire::test(DashboardRecentActivityWidget::class)->assertOk();
+        Livewire::test(DashboardActionStripWidget::class)
+            ->assertOk()
+            ->assertSee('wire:poll.60s.visible="$refresh"', false);
+        Livewire::test(DashboardKpiOverviewWidget::class)
+            ->assertOk()
+            ->assertSee('wire:poll.60s.visible="$refresh"', false);
+        Livewire::test(DashboardRecentActivityWidget::class)
+            ->assertOk()
+            ->assertSee('wire:poll.60s.visible="$refresh"', false);
+        Livewire::test(PatientVoiceWorkspaceWidget::class)
+            ->assertOk()
+            ->assertSee('wire:poll.60s.visible="$refresh"', false);
+
+        // Disabling config('dashboard.polling_interval') omits wire:poll cleanly without breaking widgets.
+        config(['dashboard.polling_interval' => '']);
+        Livewire::test(DashboardActionStripWidget::class)->assertOk()->assertDontSee('wire:poll.', false);
+        Livewire::test(DashboardKpiOverviewWidget::class)->assertOk()->assertDontSee('wire:poll.', false);
+        Livewire::test(DashboardRecentActivityWidget::class)->assertOk()->assertDontSee('wire:poll.', false);
+        Livewire::test(PatientVoiceWorkspaceWidget::class)->assertOk()->assertDontSee('wire:poll.', false);
     }
 }

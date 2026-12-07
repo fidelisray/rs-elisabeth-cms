@@ -10,6 +10,7 @@ use App\Filament\Resources\SiteThemes\Pages\EditSiteTheme;
 use App\Filament\Resources\SiteThemes\Pages\ListSiteThemes;
 use App\Filament\Resources\SiteThemes\Schemas\SiteThemeForm;
 use App\Filament\Resources\SiteThemes\Tables\SiteThemesTable;
+use App\Filament\Support\GlobalSearchMeta;
 use App\Models\SiteTheme;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -18,6 +19,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Throwable;
 use UnitEnum;
@@ -35,6 +37,38 @@ class SiteThemeResource extends Resource
     protected static ?string $slug = 'site-themes';
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    protected static int $globalSearchResultsLimit = GlobalSearchMeta::RESULTS_LIMIT;
+
+    protected static ?int $globalSearchSort = 9;
+
+    /**
+     * @return array<string>
+     */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'theme_key'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        if (! $record instanceof SiteTheme) {
+            return [];
+        }
+
+        return [
+            __('Status') => GlobalSearchMeta::siteThemeStatusLabel($record),
+            __('Versi Tema') => filled($record->campaign_version) ? (string) $record->campaign_version : '-',
+        ];
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return GlobalSearchMeta::safeResourceUrl(static::class, $record);
+    }
 
     public static function getNavigationLabel(): string
     {

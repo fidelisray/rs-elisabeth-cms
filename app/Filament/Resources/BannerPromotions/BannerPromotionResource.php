@@ -9,12 +9,14 @@ use App\Filament\Resources\BannerPromotions\Pages\EditBannerPromotion;
 use App\Filament\Resources\BannerPromotions\Pages\ListBannerPromotions;
 use App\Filament\Resources\BannerPromotions\Schemas\BannerPromotionForm;
 use App\Filament\Resources\BannerPromotions\Tables\BannerPromotionsTable;
+use App\Filament\Support\GlobalSearchMeta;
 use App\Models\BannerPromotion;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use LaraZeus\SpatieTranslatable\Resources\Concerns\Translatable;
 
 class BannerPromotionResource extends Resource
@@ -31,6 +33,39 @@ class BannerPromotionResource extends Resource
     protected static ?int $navigationSort = 2;
 
     protected static ?string $recordTitleAttribute = 'title';
+
+    protected static int $globalSearchResultsLimit = GlobalSearchMeta::RESULTS_LIMIT;
+
+    protected static ?int $globalSearchSort = 4;
+
+    /**
+     * @return array<string>
+     */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'slug'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        if (! $record instanceof BannerPromotion) {
+            return [];
+        }
+
+        return GlobalSearchMeta::contentDetails(
+            $record,
+            GlobalSearchMeta::publicationFlagLabel((bool) $record->is_active),
+            ['title', 'slug'],
+        );
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return GlobalSearchMeta::safeResourceUrl(static::class, $record);
+    }
 
     public static function getNavigationLabel(): string
     {

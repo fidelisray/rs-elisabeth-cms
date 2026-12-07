@@ -9,12 +9,14 @@ use App\Filament\Resources\RoomFacilities\Pages\EditRoomFacility;
 use App\Filament\Resources\RoomFacilities\Pages\ListRoomFacilities;
 use App\Filament\Resources\RoomFacilities\Schemas\RoomFacilityForm;
 use App\Filament\Resources\RoomFacilities\Tables\RoomFacilitiesTable;
+use App\Filament\Support\GlobalSearchMeta;
 use App\Models\RoomFacility;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use LaraZeus\SpatieTranslatable\Resources\Concerns\Translatable;
 
 class RoomFacilityResource extends Resource
@@ -34,6 +36,40 @@ class RoomFacilityResource extends Resource
      * Kolom yang digunakan sebagai judul record (untuk breadcrumb & relasi).
      */
     protected static ?string $recordTitleAttribute = 'name';
+
+    protected static int $globalSearchResultsLimit = GlobalSearchMeta::RESULTS_LIMIT;
+
+    protected static ?int $globalSearchSort = 6;
+
+    /**
+     * @return array<string>
+     */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'slug'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        if (! $record instanceof RoomFacility) {
+            return [];
+        }
+
+        return GlobalSearchMeta::contentDetails(
+            $record,
+            GlobalSearchMeta::publicationFlagLabel((bool) $record->is_active),
+            ['name', 'slug', 'tagline', 'description'],
+            ['whatsapp_text'],
+        );
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return GlobalSearchMeta::safeResourceUrl(static::class, $record);
+    }
 
     public static function getNavigationLabel(): string
     {

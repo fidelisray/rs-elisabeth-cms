@@ -9,12 +9,14 @@ use App\Filament\Resources\FacilityServices\Pages\EditFacilityService;
 use App\Filament\Resources\FacilityServices\Pages\ListFacilityServices;
 use App\Filament\Resources\FacilityServices\Schemas\FacilityServiceForm;
 use App\Filament\Resources\FacilityServices\Tables\FacilityServiceTable;
+use App\Filament\Support\GlobalSearchMeta;
 use App\Models\FacilityService;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use LaraZeus\SpatieTranslatable\Resources\Concerns\Translatable;
 
 class FacilityServiceResource extends Resource
@@ -31,6 +33,40 @@ class FacilityServiceResource extends Resource
     protected static ?int $navigationSort = 1;
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    protected static int $globalSearchResultsLimit = GlobalSearchMeta::RESULTS_LIMIT;
+
+    protected static ?int $globalSearchSort = 5;
+
+    /**
+     * @return array<string>
+     */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'slug'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        if (! $record instanceof FacilityService) {
+            return [];
+        }
+
+        return GlobalSearchMeta::contentDetails(
+            $record,
+            GlobalSearchMeta::publicationFlagLabel((bool) $record->is_active),
+            ['name', 'slug', 'short_description', 'description'],
+            ['wa_link_text', 'wa_prefilled_message'],
+        );
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return GlobalSearchMeta::safeResourceUrl(static::class, $record);
+    }
 
     protected static bool $hasTitleCaseModelLabel = false;
 

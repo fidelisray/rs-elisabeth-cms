@@ -50,6 +50,13 @@ class DashboardRecentActivityWidget extends Widget
         $this->showAllModal = false;
     }
 
+    public function getPollingInterval(): ?string
+    {
+        $interval = trim((string) config('dashboard.polling_interval', '60s.visible'));
+
+        return $interval !== '' ? $interval : null;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -62,6 +69,7 @@ class DashboardRecentActivityWidget extends Widget
             'items' => $service->buildRecentActivityForUser($user, 5),
             'allItems' => $this->showAllModal ? $service->buildRecentActivityForUser($user, 20) : [],
             'auditLogsUrl' => $user?->isSuperAdmin() ? AuditLogsPage::getUrl() : null,
+            'pollingInterval' => $this->getPollingInterval(),
         ];
     }
 }

@@ -77,6 +77,13 @@ class PatientVoiceWorkspaceWidget extends Widget
         }
     }
 
+    public function getPollingInterval(): ?string
+    {
+        $interval = trim((string) config('dashboard.polling_interval', '60s.visible'));
+
+        return $interval !== '' ? $interval : null;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -119,6 +126,7 @@ class PatientVoiceWorkspaceWidget extends Widget
             'workspaceTitle' => $workspaceTitle,
             'workspaceSubtitle' => $workspaceSubtitle,
             'currentTab' => $currentTab,
+            'pollingInterval' => $this->getPollingInterval(),
             'activeUnit' => array_key_exists($this->activeUnit, QuestionnaireResponse::TYPES)
                 ? $this->activeUnit
                 : 'igd',

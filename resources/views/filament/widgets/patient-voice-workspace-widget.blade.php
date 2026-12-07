@@ -535,6 +535,9 @@
     <section
         class="rse-ws-root"
         data-rse-patient-voice-workspace
+        @if ($pollingInterval)
+            wire:poll.{{ $pollingInterval }}="$refresh"
+        @endif
         x-data="{
             tabKeys: @js($tabKeys),
             moveTab(currentKey, step) {

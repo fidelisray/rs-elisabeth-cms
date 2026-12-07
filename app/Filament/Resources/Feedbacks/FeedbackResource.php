@@ -8,6 +8,7 @@ use App\Enums\FeedbackSlaStatus;
 use App\Enums\HospitalComplaintUnit;
 use App\Filament\Resources\Feedbacks\Pages\ListFeedbacks;
 use App\Filament\Resources\Feedbacks\Pages\ViewFeedback;
+use App\Filament\Support\GlobalSearchMeta;
 use App\Models\Feedback;
 use BackedEnum;
 use Filament\Actions\ViewAction;
@@ -23,6 +24,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 class FeedbackResource extends Resource
@@ -36,6 +38,51 @@ class FeedbackResource extends Resource
     protected static ?int $navigationSort = 1;
 
     protected static ?string $recordTitleAttribute = 'ticket_number';
+
+    protected static int $globalSearchResultsLimit = GlobalSearchMeta::RESULTS_LIMIT;
+
+    protected static ?int $globalSearchSort = 12;
+
+    /**
+     * Search only by non-PII ticket number so patient names/phones are never exposed in Global Search.
+     *
+     * @return array<string>
+     */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['ticket_number'];
+    }
+
+    /**
+     * @return Builder<Feedback>
+     */
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()
+            ->select(['id', 'ticket_number', 'priority', 'assigned_unit', 'status', 'sla_due_at', 'resolved_at', 'submitted_at']);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        if (! $record instanceof Feedback) {
+            return [];
+        }
+
+        return [
+            __('Prioritas') => $record->priorityEnum()->label(),
+            __('Unit Tujuan') => $record->formattedAssignedUnit() ?? '-',
+            __('Status') => self::statusLabel($record->status),
+            __('Status SLA') => $record->slaStatus()->label(),
+        ];
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return GlobalSearchMeta::safeResourceUrl(static::class, $record);
+    }
 
     protected static bool $hasTitleCaseModelLabel = false;
 
