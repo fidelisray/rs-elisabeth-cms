@@ -56,195 +56,191 @@ test.describe('03 - Feedback, Static Questionnaires, & Custom Questionnaire Disp
         page,
     }) => {
         const errors = attachIntegrationErrorTracker(page);
+        let ticketNumber = '';
 
-        // ============================================================
-        // 1. KRITIK & SARAN (/kritik-dan-saran -> POST /api/v1/cms/feedbacks)
-        // ============================================================
-        await page.goto('/kritik-dan-saran', { waitUntil: 'networkidle' });
-        await expect(page.locator('#patientFeedbackForm')).toBeVisible();
+        await test.step('1. Kritik & Saran (/kritik-dan-saran): validasi kosong, isi lengkap, kirim ke CMS & cek DB', async () => {
+            await page.goto('/kritik-dan-saran', { waitUntil: 'networkidle' });
+            await expect(page.locator('#patientFeedbackForm')).toBeVisible();
 
-        // Uji submit kosong -> validasi client-side menahan form
-        await page.locator('#btnSubmitFeedback').click();
-        await expect(page.locator('#reporterNameError')).not.toHaveText('');
+            await page.locator('#btnSubmitFeedback').click();
+            await expect(page.locator('#reporterNameError')).not.toHaveText('');
 
-        // Isi formulir Kritik & Saran secara lengkap layaknya manusia
-        await page.locator('#reporter_name').fill('Siti Rahmawati Integrasi');
-        await page.locator('#phone_number').fill('081234567890');
-        await page.locator('label.relation-pill-label', { hasText: 'Lainnya' }).click();
-        await expect(page.locator('#relationOtherContainer')).toBeVisible();
-        await page.locator('#relation_other').fill('Keponakan Pasien');
-        await page.locator('#patient_name').fill('Bapak Hendra Integrasi');
+            await page.locator('#reporter_name').fill('Siti Rahmawati Integrasi');
+            await page.locator('#phone_number').fill('081234567890');
+            await page.locator('label.relation-pill-label', { hasText: 'Lainnya' }).click();
+            await expect(page.locator('#relationOtherContainer')).toBeVisible();
+            await page.locator('#relation_other').fill('Keponakan Pasien');
+            await page.locator('#patient_name').fill('Bapak Hendra Integrasi');
 
-        await page
-            .locator('label.category-card-label', { hasText: 'Fasilitas & Sarana Prasarana' })
-            .click();
-        await page
-            .locator('label.category-card-label:has(input[value="Lainnya"])')
-            .click();
-        await expect(page.locator('#categoryOtherContainer')).toBeVisible();
-        await page.locator('#category_other').fill('Petunjuk Arah Gedung');
+            await page
+                .locator('label.category-card-label', { hasText: 'Fasilitas & Sarana Prasarana' })
+                .click();
+            await page
+                .locator('label.category-card-label:has(input[value="Lainnya"])')
+                .click();
+            await expect(page.locator('#categoryOtherContainer')).toBeVisible();
+            await page.locator('#category_other').fill('Petunjuk Arah Gedung');
 
-        await page
-            .locator('#complaint_detail')
-            .fill(
-                'Papan petunjuk arah menuju ruang radiologi di koridor lantai satu kurang terang saat sore hari.',
-            );
-        await page
-            .locator('#expected_solution')
-            .fill('Mohon ditambahkan lampu penerangan dan penanda arah yang lebih kontras.');
+            await page
+                .locator('#complaint_detail')
+                .fill(
+                    'Papan petunjuk arah menuju ruang radiologi di koridor lantai satu kurang terang saat sore hari.',
+                );
+            await page
+                .locator('#expected_solution')
+                .fill('Mohon ditambahkan lampu penerangan dan penanda arah yang lebih kontras.');
 
-        await page.locator('#btnSubmitFeedback').click();
-        await expect(page.locator('.feedback-success-card')).toBeVisible({ timeout: 25_000 });
+            await page.locator('#btnSubmitFeedback').click();
+            await expect(page.locator('.feedback-success-card')).toBeVisible({ timeout: 25_000 });
 
-        const ticketNumber = (
-            (await page.locator('.ticket-number-code').textContent()) ?? ''
-        ).trim();
-        expect(ticketNumber).toMatch(/^FB-\d{8}-[A-Z0-9]+$/);
-        await captureIntegrationScreenshot(page, '05-feedback-submitted-web.png');
+            ticketNumber = (
+                (await page.locator('.ticket-number-code').textContent()) ?? ''
+            ).trim();
+            expect(ticketNumber).toMatch(/^FB-\d{8}-[A-Z0-9]+$/);
+            await captureIntegrationScreenshot(page, '05-feedback-submitted-web.png');
 
-        if (!config.isExternalTarget) {
-            const fbRows = queryCmsSqlite<{ ticket_number: string; status: string }>(
-                'SELECT ticket_number, status FROM feedbacks WHERE ticket_number = ?',
-                [ticketNumber],
-            );
-            expect(fbRows).toHaveLength(1);
-            expect(fbRows[0].status).toBe('baru');
-        }
-
-        // ============================================================
-        // 2. KUESIONER KEPUASAN STATIS (IGD, Rawat Jalan, Rawat Inap)
-        // ============================================================
-        await fillAndSubmitStaticQuestionnaire(
-            page,
-            'rawat-jalan',
-            'Pelayanan poliklinik ramah, mohon pertahankan kecepatan antrean farmasi.',
-        );
-        await fillAndSubmitStaticQuestionnaire(
-            page,
-            'igd',
-            'Penanganan triase IGD cepat dan komunikatif.',
-        );
-        await fillAndSubmitStaticQuestionnaire(
-            page,
-            'rawat-inap',
-            'Kamar bersih, perawat sigap membantu selama rawat inap.',
-        );
-        await captureIntegrationScreenshot(page, '06-questionnaire-submitted-web.png');
-
-        if (!config.isExternalTarget) {
-            const qRows = queryCmsSqlite<{ questionnaire_type: string; total: number }>(
-                'SELECT questionnaire_type, COUNT(*) AS total FROM questionnaire_responses GROUP BY questionnaire_type',
-            );
-            const counts = Object.fromEntries(
-                qRows.map((row) => [row.questionnaire_type, Number(row.total)]),
-            );
-            expect(counts['igd']).toBeGreaterThanOrEqual(1);
-            expect(counts['rawat-jalan']).toBeGreaterThanOrEqual(1);
-            expect(counts['rawat-inap']).toBeGreaterThanOrEqual(1);
-        }
-
-        // ============================================================
-        // 3. CUSTOM QUESTIONNAIRE / DYNAMIC FORM (/formulir -> /formulir/{slug})
-        // ============================================================
-        await page.goto('/formulir', { waitUntil: 'networkidle' });
-        await expect(page.locator('body')).toContainText(
-            'Kuesioner Kustom Layanan Poli Integrasi',
-        );
-
-        // Uji filter katalog Kuesioner & Survei
-        await page.locator('.df-filter-link', { hasText: 'Kuesioner & Survei' }).click();
-        await expect(page).toHaveURL(/\/formulir\?mode=questionnaire$/);
-        await expect(page.locator('body')).toContainText(
-            'Kuesioner Kustom Layanan Poli Integrasi',
-        );
-        await expect(page.locator('body')).not.toContainText('Kotak Aspirasi Digital Integrasi');
-
-        await page
-            .locator('article.df-catalog-card', {
-                hasText: 'Kuesioner Kustom Layanan Poli Integrasi',
-            })
-            .locator('a.df-btn-primary')
-            .click();
-
-        await expect(page).toHaveURL(/\/formulir\/kuesioner-kustom-poli-integrasi$/);
-        await expect(page.locator('#df_input_nama_responden')).toBeVisible();
-
-        // Bagian 1: Teks + Radio pemicu field kondisional
-        await page.locator('#df_input_nama_responden').fill('Rina Kusuma Integrasi');
-        await expect(page.locator('#df_input_catatan_follow_up')).toBeHidden();
-        await page.locator('label.df-choice-option', { hasText: 'Ya, hubungi saya' }).click();
-        await expect(page.locator('#df_input_catatan_follow_up')).toBeVisible();
-        await page
-            .locator('#df_input_catatan_follow_up')
-            .fill('Mohon konfirmasi jadwal kontrol lanjutan poli penyakit dalam.');
-
-        await page.locator('[data-action="next-submit"]').click();
-
-        // Bagian 2: Rating bintang + Unggah berkas lampiran privat (X-Content-SHA256)
-        await expect(page.locator('.df-rating-group')).toBeVisible();
-        await page.locator('.df-rating-label').nth(4).click();
-
-        const samplePngPath = path.join(config.runtimeDir, 'sample-image.png');
-        await page.locator('#df_input_lampiran_bukti').setInputFiles(samplePngPath);
-        await expect(page.locator('.df-upload-item-sub')).toContainText('Siap dikirim', {
-            timeout: 20_000,
+            if (!config.isExternalTarget) {
+                const fbRows = queryCmsSqlite<{ ticket_number: string; status: string }>(
+                    'SELECT ticket_number, status FROM feedbacks WHERE ticket_number = ?',
+                    [ticketNumber],
+                );
+                expect(fbRows).toHaveLength(1);
+                expect(fbRows[0].status).toBe('baru');
+            }
         });
 
-        await page.locator('[data-action="next-submit"]').click();
-        await expect(page.locator('#dynamicFormApp')).toContainText(
-            'Terima Kasih, Jawaban Anda Terkirim',
-            { timeout: 25_000 },
-        );
-        await expect(page.locator('#dynamicFormApp')).toContainText(
-            'Terima kasih, jawaban kuesioner kustom Anda berhasil diterima oleh CMS.',
-        );
-        await captureIntegrationScreenshot(page, '07-dynamic-form-submitted-web.png');
-
-        if (!config.isExternalTarget) {
-            const subRows = queryCmsSqlite<{ id: number; answers: string }>(
-                'SELECT id, answers FROM dynamic_form_submissions ORDER BY id DESC LIMIT 1',
+        await test.step('2. Kuesioner Kepuasan Statis (Rawat Jalan, IGD, Rawat Inap): kirim ke CMS & cek DB', async () => {
+            await fillAndSubmitStaticQuestionnaire(
+                page,
+                'rawat-jalan',
+                'Pelayanan poliklinik ramah, mohon pertahankan kecepatan antrean farmasi.',
             );
-            expect(subRows).toHaveLength(1);
-            expect(subRows[0].answers).toContain('Rina Kusuma Integrasi');
-
-            const uploadRows = queryCmsSqlite<{
-                id: number;
-                submission_id: number | null;
-                attached_at: string | null;
-                storage_path: string | null;
-            }>(
-                'SELECT id, submission_id, attached_at, storage_path FROM dynamic_form_uploads ORDER BY id DESC LIMIT 1',
+            await fillAndSubmitStaticQuestionnaire(
+                page,
+                'igd',
+                'Penanganan triase IGD cepat dan komunikatif.',
             );
-            expect(uploadRows).toHaveLength(1);
-            expect(uploadRows[0].submission_id).toBe(subRows[0].id);
-            expect(uploadRows[0].attached_at).not.toBeNull();
-            expect(uploadRows[0].storage_path ?? '').toContain('dynamic-forms/');
-        }
+            await fillAndSubmitStaticQuestionnaire(
+                page,
+                'rawat-inap',
+                'Kamar bersih, perawat sigap membantu selama rawat inap.',
+            );
+            await captureIntegrationScreenshot(page, '06-questionnaire-submitted-web.png');
 
-        // ============================================================
-        // 4. VERIFIKASI LANGSUNG DI PANEL ADMIN FILAMENT CMS (/admin)
-        // ============================================================
-        await loginToCmsAdmin(page);
-
-        await page.goto(`${config.cmsBaseURL}/admin/feedbacks/feedback`, {
-            waitUntil: 'networkidle',
+            if (!config.isExternalTarget) {
+                const qRows = queryCmsSqlite<{ questionnaire_type: string; total: number }>(
+                    'SELECT questionnaire_type, COUNT(*) AS total FROM questionnaire_responses GROUP BY questionnaire_type',
+                );
+                const counts = Object.fromEntries(
+                    qRows.map((row) => [row.questionnaire_type, Number(row.total)]),
+                );
+                expect(counts['igd']).toBeGreaterThanOrEqual(1);
+                expect(counts['rawat-jalan']).toBeGreaterThanOrEqual(1);
+                expect(counts['rawat-inap']).toBeGreaterThanOrEqual(1);
+            }
         });
-        await expect(page.locator('main')).toContainText(ticketNumber);
-        await captureIntegrationScreenshot(page, '08-cms-admin-received-submissions.png');
 
-        await page.goto(`${config.cmsBaseURL}/admin/questionnaires`, {
-            waitUntil: 'networkidle',
-        });
-        await expect(page.locator('main')).toContainText('Rawat Jalan');
-        await expect(page.locator('main')).toContainText('IGD');
-        await expect(page.locator('main')).toContainText('Rawat Inap');
+        await test.step('3. Formulir Kustom Dinamis (/formulir/{slug}): field kondisional, rating & unggah berkas privat SHA-256', async () => {
+            await page.goto('/formulir', { waitUntil: 'networkidle' });
+            await expect(page.locator('body')).toContainText(
+                'Kuesioner Kustom Layanan Poli Integrasi',
+            );
 
-        await page.goto(`${config.cmsBaseURL}/admin/dynamic-form-submissions`, {
-            waitUntil: 'networkidle',
+            await page.locator('.df-filter-link', { hasText: 'Kuesioner & Survei' }).click();
+            await expect(page).toHaveURL(/\/formulir\?mode=questionnaire$/);
+            await expect(page.locator('body')).toContainText(
+                'Kuesioner Kustom Layanan Poli Integrasi',
+            );
+            await expect(page.locator('body')).not.toContainText(
+                'Kotak Aspirasi Digital Integrasi',
+            );
+
+            await page
+                .locator('article.df-catalog-card', {
+                    hasText: 'Kuesioner Kustom Layanan Poli Integrasi',
+                })
+                .locator('a.df-btn-primary')
+                .click();
+
+            await expect(page).toHaveURL(/\/formulir\/kuesioner-kustom-poli-integrasi$/);
+            await expect(page.locator('#df_input_nama_responden')).toBeVisible();
+
+            // Bagian 1: Teks + Radio pemicu field kondisional
+            await page.locator('#df_input_nama_responden').fill('Rina Kusuma Integrasi');
+            await expect(page.locator('#df_input_catatan_follow_up')).toBeHidden();
+            await page.locator('label.df-choice-option', { hasText: 'Ya, hubungi saya' }).click();
+            await expect(page.locator('#df_input_catatan_follow_up')).toBeVisible();
+            await page
+                .locator('#df_input_catatan_follow_up')
+                .fill('Mohon konfirmasi jadwal kontrol lanjutan poli penyakit dalam.');
+
+            await page.locator('[data-action="next-submit"]').click();
+
+            // Bagian 2: Rating bintang + Unggah berkas lampiran privat (X-Content-SHA256)
+            await expect(page.locator('.df-rating-group')).toBeVisible();
+            await page.locator('.df-rating-label').nth(4).click();
+
+            const samplePngPath = path.join(config.runtimeDir, 'sample-image.png');
+            await page.locator('#df_input_lampiran_bukti').setInputFiles(samplePngPath);
+            await expect(page.locator('.df-upload-item-sub')).toContainText('Siap dikirim', {
+                timeout: 20_000,
+            });
+
+            await page.locator('[data-action="next-submit"]').click();
+            await expect(page.locator('#dynamicFormApp')).toContainText(
+                'Terima Kasih, Jawaban Anda Terkirim',
+                { timeout: 25_000 },
+            );
+            await expect(page.locator('#dynamicFormApp')).toContainText(
+                'Terima kasih, jawaban kuesioner kustom Anda berhasil diterima oleh CMS.',
+            );
+            await captureIntegrationScreenshot(page, '07-dynamic-form-submitted-web.png');
+
+            if (!config.isExternalTarget) {
+                const subRows = queryCmsSqlite<{ id: number; answers: string }>(
+                    'SELECT id, answers FROM dynamic_form_submissions ORDER BY id DESC LIMIT 1',
+                );
+                expect(subRows).toHaveLength(1);
+                expect(subRows[0].answers).toContain('Rina Kusuma Integrasi');
+
+                const uploadRows = queryCmsSqlite<{
+                    id: number;
+                    submission_id: number | null;
+                    attached_at: string | null;
+                    storage_path: string | null;
+                }>(
+                    'SELECT id, submission_id, attached_at, storage_path FROM dynamic_form_uploads ORDER BY id DESC LIMIT 1',
+                );
+                expect(uploadRows).toHaveLength(1);
+                expect(uploadRows[0].submission_id).toBe(subRows[0].id);
+                expect(uploadRows[0].attached_at).not.toBeNull();
+                expect(uploadRows[0].storage_path ?? '').toContain('dynamic-forms/');
+            }
         });
-        await expect(page.locator('main')).toContainText(
-            'Kuesioner Kustom Layanan Poli Integrasi',
-        );
+
+        await test.step('4. Panel Admin Filament CMS (/admin): verifikasi seluruh kiriman masuk & tampil', async () => {
+            await loginToCmsAdmin(page);
+
+            await page.goto(`${config.cmsBaseURL}/admin/feedbacks/feedback`, {
+                waitUntil: 'networkidle',
+            });
+            await expect(page.locator('main')).toContainText(ticketNumber);
+            await captureIntegrationScreenshot(page, '08-cms-admin-received-submissions.png');
+
+            await page.goto(`${config.cmsBaseURL}/admin/questionnaires`, {
+                waitUntil: 'networkidle',
+            });
+            await expect(page.locator('main')).toContainText('Rawat Jalan');
+            await expect(page.locator('main')).toContainText('IGD');
+            await expect(page.locator('main')).toContainText('Rawat Inap');
+
+            await page.goto(`${config.cmsBaseURL}/admin/dynamic-form-submissions`, {
+                waitUntil: 'networkidle',
+            });
+            await expect(page.locator('main')).toContainText(
+                'Kuesioner Kustom Layanan Poli Integrasi',
+            );
+        });
 
         errors.assertZeroErrors();
     });

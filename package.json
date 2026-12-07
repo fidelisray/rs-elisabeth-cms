@@ -6,11 +6,19 @@
         "build": "vite build",
         "dev": "vite",
         "test:e2e": "playwright test",
-        "test:e2e:ui": "playwright test --ui",
-        "test:e2e:headed": "playwright test --headed",
-        "test:e2e:report": "playwright show-report",
+        "test:e2e:ui": "node tests/e2e/support/run-playwright.mjs cms ui",
+        "test:e2e:headed": "node tests/e2e/support/run-playwright.mjs cms headed",
+        "test:e2e:watch": "node tests/e2e/support/run-playwright.mjs cms watch",
+        "test:e2e:record": "node tests/e2e/support/run-playwright.mjs cms record",
+        "test:e2e:debug": "node tests/e2e/support/run-playwright.mjs cms debug",
+        "test:e2e:report": "node tests/e2e/support/run-playwright.mjs cms report",
         "test:e2e:integration": "playwright test -c playwright.integration.config.ts",
-        "test:e2e:integration:headed": "playwright test -c playwright.integration.config.ts --headed"
+        "test:e2e:integration:ui": "node tests/e2e/support/run-playwright.mjs integration ui",
+        "test:e2e:integration:headed": "node tests/e2e/support/run-playwright.mjs integration headed",
+        "test:e2e:integration:watch": "node tests/e2e/support/run-playwright.mjs integration watch",
+        "test:e2e:integration:record": "node tests/e2e/support/run-playwright.mjs integration record",
+        "test:e2e:integration:debug": "node tests/e2e/support/run-playwright.mjs integration debug",
+        "test:e2e:integration:report": "node tests/e2e/support/run-playwright.mjs integration report"
     },
     "devDependencies": {
         "@axe-core/playwright": "^4.14.1",

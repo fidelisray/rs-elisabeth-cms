@@ -272,6 +272,51 @@ export async function assertSingleOrZeroModalOpen(
     }
 }
 
+/**
+ * Menunggu transisi fade-in Bootstrap 5 selesai (_isTransitioning === false) sebelum mengklik
+ * tombol tutup modal agar klik tidak terabaikan saat eksekusi cepat tanpa slowMo.
+ */
+export async function dismissBootstrapModal(
+    page: Page,
+    modalSelector: string,
+    dismissButtonSelector = `${modalSelector} button[data-bs-dismiss="modal"]`,
+): Promise<void> {
+    await expect
+        .poll(
+            async () =>
+                page.evaluate((selector) => {
+                    const el = document.querySelector<HTMLElement>(selector);
+                    if (!el || !el.classList.contains('show')) {
+                        return false;
+                    }
+                    const bsModal = (
+                        window as unknown as {
+                            bootstrap?: {
+                                Modal?: {
+                                    getInstance?: (node: HTMLElement) => {
+                                        _isTransitioning?: boolean;
+                                    } | null;
+                                };
+                            };
+                        }
+                    ).bootstrap?.Modal?.getInstance?.(el);
+
+                    return (
+                        (!bsModal || bsModal._isTransitioning !== true) &&
+                        window.getComputedStyle(el).opacity === '1'
+                    );
+                }, modalSelector),
+            {
+                message: `Waiting for Bootstrap modal ${modalSelector} fade-in transition to settle`,
+                timeout: 5_000,
+            },
+        )
+        .toBe(true);
+
+    await page.locator(dismissButtonSelector).first().click();
+    await expect(page.locator(modalSelector)).toBeHidden();
+}
+
 export async function loginToCmsAdmin(
     page: Page,
     config: IntegrationConfig = getIntegrationConfig(),

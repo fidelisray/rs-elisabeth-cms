@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { getPlaywrightObservationOptions } from '../../e2e/support/observation';
 
 export interface IntegrationConfig {
     isExternalTarget: boolean;
@@ -102,8 +103,8 @@ export function getIntegrationConfig(): IntegrationConfig {
     const runtimeDir = path.resolve(cmsDir, 'tests/e2e-integration/.runtime');
     const screenshotsDir = path.join(runtimeDir, 'screenshots');
 
-    const defaultSlowMo = process.argv.includes('--headed') ? 200 : 0;
-    const slowMo = Number(process.env.PLAYWRIGHT_SLOW_MO ?? String(defaultSlowMo)) || 0;
+    const observation = getPlaywrightObservationOptions(600);
+    const slowMo = observation.slowMo;
 
     return {
         isExternalTarget,
