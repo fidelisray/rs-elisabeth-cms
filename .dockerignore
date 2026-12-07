@@ -69,12 +69,16 @@ phpunit.xml
 .phpunit.result.cache
 .phpunit.cache
 playwright.config.ts
+playwright.integration.config.ts
 tsconfig.playwright.json
 /playwright-report
+/playwright-report-integration
 /test-results
 .env.playwright
 .env.playwright.example
 /database/e2e.sqlite*
+/database/e2e-integration-*.sqlite*
+/storage/framework/e2e-*.php
 
 # --- Documentation & Project Notes ---
 *.md
