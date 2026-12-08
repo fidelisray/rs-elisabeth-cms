@@ -12,11 +12,16 @@ test.describe('SiteTheme Form UX: Side-by-Side Bilingual, 3s Hover Hints & Uploa
 
         await page.goto('/admin/site-themes/create', { waitUntil: 'networkidle' });
 
-        // 1. Pastikan tidak ada placeholder Penghapusan, tab bahasa terpisah, maupun teks teknis lama.
+        // 1. Pastikan tidak ada placeholder Penghapusan, tab bahasa terpisah, tombol CTA, maupun teks teknis lama.
         await expect(page.locator('body')).not.toContainText('Hanya Super Admin yang dapat memulihkannya.');
         await expect(page.locator('body')).not.toContainText('Bawaan preset');
         await expect(page.locator('body')).not.toContainText('reduced motion');
+        await expect(page.locator('body')).not.toContainText('Tombol Aksi Popup');
+        await expect(page.locator('body')).not.toContainText('Tujuan Tombol');
+        await expect(page.locator('body')).not.toContainText('Tautan Tombol');
+        await expect(page.locator('body')).not.toContainText('Teks Tombol');
         await expect(page.locator('#greeting-locale-id')).toHaveCount(0);
+        await expect(page.locator('input[id$="greeting_cta_label.id"], input[id$="greeting_cta_url"]')).toHaveCount(0);
 
         // 2. Pastikan field multibahasa ID dan EN tampil berdampingan (side-by-side) pada desktop.
         const titleIdInput = page.locator('input[id$="greeting_title.id"]').first();
@@ -52,7 +57,7 @@ test.describe('SiteTheme Form UX: Side-by-Side Bilingual, 3s Hover Hints & Uploa
         page.on('request', trackLivewire);
 
         const allHints = page.locator('[data-rse-field-hint="1"]');
-        await expect(allHints).toHaveCount(10);
+        await expect(allHints).toHaveCount(9);
 
         const snowHint = page.locator('[data-rse-field-hint="1"]').filter({
             has: page.locator('button[aria-label="Info: Efek Salju"], button[aria-label="Info: Snowfall Effect"]'),

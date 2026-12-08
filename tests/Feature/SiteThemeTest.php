@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -87,7 +88,6 @@ class SiteThemeTest extends TestCase
                     'id' => 'Selamat Natal 2026',
                     'en' => 'Merry Christmas 2026',
                 ],
-                'greeting_cta_url' => '/promotions',
                 'greeting_frequency_hours' => 24,
             ])
             ->call('create')
@@ -434,10 +434,18 @@ class SiteThemeTest extends TestCase
         $this->assertTrue($schema->getComponentByStatePath('theme_key', withHidden: true)->isLive());
         $this->assertTrue($schema->getComponentByStatePath('greeting_modal_enabled', withHidden: true)->isLive());
 
-        // 3. 10 ikon info hover (delay 3000 ms, tanpa atribut title ganda), placeholder awam, & helper text upload WebP terender
-        $this->assertSame(10, substr_count($html, 'data-rse-field-hint="1"'));
+        // 3. 9 ikon info hover (delay 3000 ms, tanpa atribut title ganda), placeholder awam, tanpa field tombol CTA, & helper text upload WebP terender
+        $this->assertSame(9, substr_count($html, 'data-rse-field-hint="1"'));
         $this->assertStringContainsString('data-rse-hide-delay="3000"', $html);
         $this->assertStringNotContainsString('title="Info:', $html);
+        $this->assertStringNotContainsString('Tombol Aksi Popup', $html);
+        $this->assertStringNotContainsString('Tujuan Tombol', $html);
+        $this->assertStringNotContainsString('Tautan Tombol', $html);
+        $this->assertStringNotContainsString('Teks Tombol', $html);
+        $this->assertNull($schema->getComponentByStatePath('greeting_cta_url', withHidden: true));
+        $this->assertNull($schema->getComponentByStatePath('greeting_cta_label.id', withHidden: true));
+        $this->assertFalse(Schema::hasColumn('site_themes', 'greeting_cta_label'));
+        $this->assertFalse(Schema::hasColumn('site_themes', 'greeting_cta_url'));
         $this->assertStringContainsString('aria-expanded', $html);
         $this->assertStringContainsString('role="note"', $html);
         $this->assertStringContainsString('Contoh: Tema Natal 2026', $html);
@@ -447,7 +455,7 @@ class SiteThemeTest extends TestCase
         $this->assertStringContainsString('Label Atas (Indonesia)', $html);
         $this->assertStringContainsString('Label Atas (English)', $html);
 
-        // 4. Mengisi 5 pasangan field side-by-side ID dan EN menyimpan pasangan dwibahasa secara utuh
+        // 4. Mengisi 4 pasangan field side-by-side ID dan EN menyimpan pasangan dwibahasa secara utuh
         $component
             ->fillForm([
                 'name' => 'Natal Side By Side',
@@ -458,9 +466,7 @@ class SiteThemeTest extends TestCase
                 'greeting_badge' => ['id' => 'Ucapan Natal RS', 'en' => 'RS Christmas Greeting'],
                 'greeting_title' => ['id' => 'Selamat Natal', 'en' => 'Merry Christmas'],
                 'greeting_message' => ['id' => 'Damai sejahtera bagi Anda.', 'en' => 'Peace and joy to you.'],
-                'greeting_cta_label' => ['id' => 'Lihat Promo', 'en' => 'View Promos'],
                 'greeting_artwork_alt' => ['id' => 'Ilustrasi Natal', 'en' => 'Christmas artwork'],
-                'greeting_cta_url' => '/promotions',
                 'greeting_frequency_hours' => 48,
             ])
             ->call('create')
@@ -470,7 +476,6 @@ class SiteThemeTest extends TestCase
         $this->assertSame(['id' => 'Ucapan Natal RS', 'en' => 'RS Christmas Greeting'], $saved->localizedPair('greeting_badge'));
         $this->assertSame(['id' => 'Selamat Natal', 'en' => 'Merry Christmas'], $saved->localizedPair('greeting_title'));
         $this->assertSame(['id' => 'Damai sejahtera bagi Anda.', 'en' => 'Peace and joy to you.'], $saved->localizedPair('greeting_message'));
-        $this->assertSame(['id' => 'Lihat Promo', 'en' => 'View Promos'], $saved->localizedPair('greeting_cta_label'));
         $this->assertSame(['id' => 'Ilustrasi Natal', 'en' => 'Christmas artwork'], $saved->localizedPair('greeting_artwork_alt'));
         $this->assertSame(48, $saved->greeting_frequency_hours);
     }

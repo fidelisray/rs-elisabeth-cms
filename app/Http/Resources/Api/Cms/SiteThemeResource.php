@@ -38,8 +38,6 @@ class SiteThemeResource extends BaseCmsResource
                 'badge' => $this->localizedPair('greeting_badge'),
                 'title' => $this->localizedPair('greeting_title'),
                 'message' => $this->localizedPair('greeting_message'),
-                'cta_label' => $this->localizedPair('greeting_cta_label'),
-                'cta_url' => $this->greeting_cta_url,
                 'artwork_url' => $this->generateImageUrl($this->greeting_artwork_path),
                 'artwork_alt' => $this->localizedPair('greeting_artwork_alt'),
                 'frequency_hours' => (int) $this->greeting_frequency_hours,

@@ -97,8 +97,9 @@ class SiteThemeApiTest extends TestCase
             ->assertJsonPath('data.greeting_modal.badge.en', 'RS Elisabeth Christmas Greeting')
             ->assertJsonPath('data.greeting_modal.title.id', 'Selamat Hari Natal 2026')
             ->assertJsonPath('data.greeting_modal.title.en', 'Merry Christmas 2026')
-            ->assertJsonPath('data.greeting_modal.cta_url', '/promotions')
             ->assertJsonPath('data.greeting_modal.frequency_hours', 48)
+            ->assertJsonMissingPath('data.greeting_modal.cta_label')
+            ->assertJsonMissingPath('data.greeting_modal.cta_url')
             ->assertJsonPath('meta.timezone', 'Asia/Jakarta')
             ->assertJsonPath('meta.next_transition_at', $endsAt->toIso8601String());
 

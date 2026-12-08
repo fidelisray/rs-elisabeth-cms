@@ -36,7 +36,6 @@ class SiteTheme extends Model
         'greeting_badge',
         'greeting_title',
         'greeting_message',
-        'greeting_cta_label',
         'greeting_artwork_alt',
     ];
 
@@ -53,8 +52,6 @@ class SiteTheme extends Model
         'greeting_badge',
         'greeting_title',
         'greeting_message',
-        'greeting_cta_label',
-        'greeting_cta_url',
         'greeting_artwork_path',
         'greeting_artwork_alt',
         'greeting_frequency_hours',
@@ -88,7 +85,6 @@ class SiteTheme extends Model
             'greeting_badge' => 'array',
             'greeting_title' => 'array',
             'greeting_message' => 'array',
-            'greeting_cta_label' => 'array',
             'greeting_artwork_alt' => 'array',
             'greeting_frequency_hours' => 'integer',
             'start_notified_at' => 'datetime',
@@ -375,23 +371,6 @@ class SiteTheme extends Model
         ];
     }
 
-    public static function isValidCtaUrl(?string $value): bool
-    {
-        if ($value === null || trim($value) === '') {
-            return true;
-        }
-
-        $trimmed = trim($value);
-
-        if (str_starts_with($trimmed, '/') && ! str_starts_with($trimmed, '//')) {
-            return true;
-        }
-
-        $scheme = strtolower((string) parse_url($trimmed, PHP_URL_SCHEME));
-
-        return in_array($scheme, ['http', 'https'], true) && filter_var($trimmed, FILTER_VALIDATE_URL) !== false;
-    }
-
     protected static function booted(): void
     {
         static::saving(function (self $model): void {
@@ -413,14 +392,6 @@ class SiteTheme extends Model
             $model->campaign_version = substr($sanitizedVersion, 0, 80);
 
             $model->greeting_frequency_hours = max(1, min(720, (int) ($model->greeting_frequency_hours ?: 24)));
-
-            $ctaUrl = is_string($model->greeting_cta_url) ? trim($model->greeting_cta_url) : null;
-            $model->greeting_cta_url = $ctaUrl !== '' ? $ctaUrl : null;
-            if (! self::isValidCtaUrl($model->greeting_cta_url)) {
-                throw ValidationException::withMessages([
-                    'greeting_cta_url' => __('URL CTA harus berupa path internal (diawali /) atau tautan http/https yang valid.'),
-                ]);
-            }
 
             foreach (self::LOCALIZED_FIELDS as $field) {
                 $pair = self::normalizeLocalizedPairValue($model->getAttribute($field));

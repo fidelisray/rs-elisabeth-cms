@@ -34,8 +34,6 @@ class SiteThemeFactory extends Factory
             'greeting_badge' => null,
             'greeting_title' => null,
             'greeting_message' => null,
-            'greeting_cta_label' => null,
-            'greeting_cta_url' => '/promotions',
             'greeting_artwork_path' => null,
             'greeting_artwork_alt' => null,
             'greeting_frequency_hours' => 24,
@@ -90,11 +88,6 @@ class SiteThemeFactory extends Factory
                 'id' => 'Semoga damai dan sukacita Natal senantiasa menyertai keluarga Anda.',
                 'en' => 'May the peace and joy of Christmas always be with your family.',
             ],
-            'greeting_cta_label' => [
-                'id' => 'Lihat Promo Natal',
-                'en' => 'Explore Christmas Promos',
-            ],
-            'greeting_cta_url' => '/promotions',
             'greeting_artwork_alt' => [
                 'id' => 'Ilustrasi kartu ucapan Natal RS Elisabeth',
                 'en' => 'RS Elisabeth Christmas greeting artwork',
