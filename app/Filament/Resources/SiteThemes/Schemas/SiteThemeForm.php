@@ -64,7 +64,7 @@ class SiteThemeForm
                                 'in' => __('Preset tema yang dipilih belum tersedia untuk diaktifkan.'),
                             ])
                             ->hint(FieldInfoHint::make(
-                                fn (): string => __('Pilih desain tema yang tersedia. Pilihan bertanda Segera Hadir akan aktif setelah aset desainnya siap.'),
+                                fn (): string => __('Pilih desain tema musiman yang tersedia untuk ditampilkan di website publik.'),
                                 fn (): string => __('Preset Tema'),
                             )),
 
@@ -159,11 +159,11 @@ class SiteThemeForm
                     ->columns(3)
                     ->schema([
                         Toggle::make('snow_enabled')
-                            ->label(__('Efek Salju'))
+                            ->label(__('Efek Partikel Musiman'))
                             ->default(true)
                             ->hint(FieldInfoHint::make(
-                                fn (): string => __('Menampilkan efek salju halus di website. Efek ini otomatis berhenti pada perangkat pengunjung yang menonaktifkan animasi.'),
-                                fn (): string => __('Efek Salju'),
+                                fn (): string => __('Menampilkan efek partikel halus sesuai tema aktif (salju, kilau, lampion, lentera, kelopak, atau perayaan). Efek ini otomatis berhenti pada perangkat pengunjung yang menonaktifkan animasi.'),
+                                fn (): string => __('Efek Partikel Musiman'),
                             )),
 
                         Toggle::make('ornaments_enabled')

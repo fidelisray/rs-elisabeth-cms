@@ -1602,5 +1602,9 @@
     "respons": "responses",
     "salah satu": "any",
     "semua": "all",
-    "setelah responden selesai mengisi satu Bagian": "after a respondent completes a Section"
+    "setelah responden selesai mengisi satu Bagian": "after a respondent completes a Section",
+    "Efek Partikel Musiman": "Seasonal Particle Effect",
+    "Partikel": "Particles",
+    "Pilih desain tema musiman yang tersedia untuk ditampilkan di website publik.": "Choose an available seasonal theme design to display on the public website.",
+    "Menampilkan efek partikel halus sesuai tema aktif (salju, kilau, lampion, lentera, kelopak, atau perayaan). Efek ini otomatis berhenti pada perangkat pengunjung yang menonaktifkan animasi.": "Displays a gentle particle effect matching the active theme (snow, sparkle, lantern, dawn petals, or confetti). Automatically pauses for visitors who disable animations on their device."
 }

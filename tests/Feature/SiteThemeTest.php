@@ -122,27 +122,52 @@ class SiteThemeTest extends TestCase
         $this->assertFalse($this->marketing->can('forceDelete', $trashed));
     }
 
-    public function test_unimplemented_preset_is_rejected_by_form_and_model_guard(): void
+    public function test_all_six_presets_are_implemented_while_invalid_theme_key_is_rejected(): void
     {
         $this->actingAs($this->superAdmin);
 
+        $this->assertSame(SiteThemePreset::allValues(), SiteThemePreset::implementedValues());
+        foreach (SiteThemePreset::cases() as $preset) {
+            $this->assertTrue($preset->isImplemented());
+            $this->assertStringNotContainsString('Segera Hadir', $preset->dropdownLabel());
+        }
+
+        // Valid new preset (Ramadan) succeeds via Filament and is served by public API
         Livewire::test(CreateSiteTheme::class)
             ->fillForm([
-                'name' => 'Ramadan Belum Siap',
+                'name' => 'Ramadan 2027 - Deep Emerald',
                 'theme_key' => SiteThemePreset::Ramadan->value,
                 'campaign_version' => 'ramadan-2027-v1',
+                'is_active' => true,
+                'snow_enabled' => true,
+                'ornaments_enabled' => true,
+                'greeting_modal_enabled' => true,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->withHmac()
+            ->getJson('/api/v1/cms/site-theme')
+            ->assertOk()
+            ->assertJsonPath('data.theme_key', SiteThemePreset::Ramadan->value)
+            ->assertJsonPath('data.campaign_version', 'ramadan-2027-v1');
+
+        // Unknown theme_key is still rejected by Filament form and model guard
+        Livewire::test(CreateSiteTheme::class)
+            ->fillForm([
+                'name' => 'Preset Tidak Dikenal',
+                'theme_key' => 'unknown_holiday',
+                'campaign_version' => 'unknown-2027-v1',
                 'is_active' => false,
             ])
             ->call('create')
             ->assertHasFormErrors(['theme_key']);
 
-        $this->assertSame(0, SiteTheme::count());
-
         $this->expectException(ValidationException::class);
         SiteTheme::create([
             'name' => 'Bypass Preset Guard',
-            'theme_key' => SiteThemePreset::NewYear->value,
-            'campaign_version' => 'new_year-2027-v1',
+            'theme_key' => 'unknown_holiday',
+            'campaign_version' => 'unknown-2027-v2',
             'is_active' => false,
         ]);
     }

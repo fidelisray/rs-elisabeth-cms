@@ -18,8 +18,12 @@ enum SiteThemePreset: string
     public function isImplemented(): bool
     {
         return match ($this) {
-            self::Christmas => true,
-            default => false,
+            self::Christmas,
+            self::NewYear,
+            self::LunarNewYear,
+            self::Ramadan,
+            self::Easter,
+            self::Independence => true,
         };
     }
 

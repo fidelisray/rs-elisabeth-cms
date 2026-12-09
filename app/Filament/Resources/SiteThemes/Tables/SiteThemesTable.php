@@ -74,7 +74,7 @@ class SiteThemesTable
                     ->state(function (SiteTheme $record): string {
                         $enabled = [];
                         if ($record->snow_enabled) {
-                            $enabled[] = __('Salju');
+                            $enabled[] = __('Partikel');
                         }
                         if ($record->ornaments_enabled) {
                             $enabled[] = __('Ornamen');

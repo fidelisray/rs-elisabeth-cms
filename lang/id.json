@@ -1602,5 +1602,9 @@
     "respons": "respons",
     "salah satu": "salah satu",
     "semua": "semua",
-    "setelah responden selesai mengisi satu Bagian": "setelah responden selesai mengisi satu Bagian"
+    "setelah responden selesai mengisi satu Bagian": "setelah responden selesai mengisi satu Bagian",
+    "Efek Partikel Musiman": "Efek Partikel Musiman",
+    "Partikel": "Partikel",
+    "Pilih desain tema musiman yang tersedia untuk ditampilkan di website publik.": "Pilih desain tema musiman yang tersedia untuk ditampilkan di website publik.",
+    "Menampilkan efek partikel halus sesuai tema aktif (salju, kilau, lampion, lentera, kelopak, atau perayaan). Efek ini otomatis berhenti pada perangkat pengunjung yang menonaktifkan animasi.": "Menampilkan efek partikel halus sesuai tema aktif (salju, kilau, lampion, lentera, kelopak, atau perayaan). Efek ini otomatis berhenti pada perangkat pengunjung yang menonaktifkan animasi."
 }
