@@ -91,9 +91,13 @@ class GlobalSearchTest extends TestCase
             'service_unit_name' => 'Poliklinik Jantung Terpadu',
             'is_active' => true,
             'bio' => ['id' => 'Bio ID', 'en' => 'Bio EN'],
-            'location' => ['id' => 'Lokasi ID', 'en' => 'Location EN'],
-            'experience' => ['id' => 'Pengalaman ID', 'en' => 'Experience EN'],
-            'education' => ['id' => 'Pendidikan ID', 'en' => 'Education EN'],
+            'specializations' => [
+                ['name' => ['id' => 'Intervensi Koroner', 'en' => 'Coronary Intervention']],
+            ],
+            'education' => [
+                ['degree' => null, 'institution' => ['id' => 'Pendidikan ID', 'en' => 'Education EN'], 'year' => null],
+            ],
+            'certifications' => null,
         ]);
 
         $this->actingAs($this->superAdmin);
@@ -105,7 +109,7 @@ class GlobalSearchTest extends TestCase
             ->assertSee('dr. Santoso Jantung, Sp.JP')
             ->assertSee('Spesialisasi')
             ->assertSee('Poliklinik Jantung Terpadu')
-            ->assertSee('ID 4/4 · EN 4/4');
+            ->assertSee('ID 3/3 · EN 3/3');
 
         // Search news by title & verify Status + Bilingual completeness details.
         Livewire::test(GlobalSearch::class)

@@ -19,13 +19,13 @@ class ListDoctors extends ListRecords
     {
         return [
             Action::make('syncMedin')
-                ->label(__('Sinkronisasi API Internal RS'))
+                ->label(__('Sinkronisasi Data Dokter'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('primary')
                 ->visible(fn (): bool => auth()->user()?->can('Update:Doctor') ?? false)
                 ->requiresConfirmation()
                 ->modalHeading(__('Sinkronisasi Data Dokter dari SIMRS'))
-                ->modalDescription(__('Sistem akan menarik data dokter terbaru dari API internal RS. Data profil marketing yang sudah Anda isi (Bio, Lokasi, Pengalaman, Pendidikan) dijamin aman dan tidak akan tertimpa.'))
+                ->modalDescription(__('Sistem akan menarik data dokter terbaru dari API internal RS. Data profil marketing yang sudah Anda isi (Biografi, Fokus Keahlian, Riwayat Pendidikan, Sertifikat & Penghargaan) dijamin aman dan tidak akan tertimpa.'))
                 ->modalSubmitActionLabel(__('Mulai Sinkronisasi'))
                 ->action(function (DoctorSyncService $syncService) {
                     $result = $syncService->syncFromMedInfras();

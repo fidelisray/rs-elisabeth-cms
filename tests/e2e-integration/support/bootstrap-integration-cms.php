@@ -341,17 +341,23 @@ Doctor::create([
         'id' => 'Dokter spesialis penyakit dalam dengan fokus penanganan diabetes dan metabolisme di RS St. Elisabeth Semarang.',
         'en' => 'Internal medicine specialist focusing on diabetes and metabolic care at St. Elisabeth Hospital Semarang.',
     ],
-    'location' => [
-        'id' => 'Poliklinik Penyakit Dalam Lantai 2',
-        'en' => 'Internal Medicine Clinic, 2nd Floor',
-    ],
-    'experience' => [
-        'id' => '12 tahun praktik klinis penyakit dalam',
-        'en' => '12 years of internal medicine clinical practice',
+    'specializations' => [
+        ['name' => ['id' => 'Diabetes & Endokrinologi', 'en' => 'Diabetes & Endocrinology']],
+        ['name' => ['id' => 'Penyakit Metabolik', 'en' => 'Metabolic Disorders']],
     ],
     'education' => [
-        'id' => 'Spesialis Penyakit Dalam - Universitas Diponegoro',
-        'en' => 'Internal Medicine Specialist - Diponegoro University',
+        [
+            'degree' => ['id' => 'Spesialis Penyakit Dalam (Sp.PD)', 'en' => 'Internal Medicine Specialist'],
+            'institution' => ['id' => 'Universitas Diponegoro', 'en' => 'Diponegoro University'],
+            'year' => '2015',
+        ],
+    ],
+    'certifications' => [
+        [
+            'title' => ['id' => 'Fellowship Endokrinologi Klinis', 'en' => 'Clinical Endocrinology Fellowship'],
+            'issuer' => ['id' => 'PAPDI', 'en' => 'Indonesian Society of Internal Medicine'],
+            'year' => '2020',
+        ],
     ],
     'is_active' => true,
 ]);
@@ -363,9 +369,9 @@ Doctor::create([
     'specialty_name' => 'Jantung dan Pembuluh Darah',
     'service_unit_name' => 'Klinik Jantung',
     'bio' => null,
-    'location' => null,
-    'experience' => null,
+    'specializations' => null,
     'education' => null,
+    'certifications' => null,
     'is_active' => true,
 ]);
 

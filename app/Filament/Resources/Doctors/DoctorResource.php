@@ -56,7 +56,7 @@ class DoctorResource extends Resource
         return [
             __('Spesialisasi') => filled($record->specialty_name) ? (string) $record->specialty_name : '-',
             __('Poliklinik') => filled($record->service_unit_name) ? (string) $record->service_unit_name : '-',
-            __('Kelengkapan Profil') => "ID {$stats['id_filled']}/4 · EN {$stats['en_filled']}/4",
+            __('Kelengkapan Profil') => "ID {$stats['id_filled']}/3 · EN {$stats['en_filled']}/3",
         ];
     }
 

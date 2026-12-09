@@ -35,7 +35,7 @@ test.describe('02 - Doctor Profile CMS API Connection & Graceful Fallback on CMS
             await expect(listContainer).not.toContainText('dr. Nonaktif Integrasi, Sp.PD');
         });
 
-        await test.step('2. Modal Cek Profil memuat bio lengkap dokter langsung dari API CMS', async () => {
+        await test.step('2. Modal Cek Profil memuat bio, fokus keahlian, riwayat pendidikan, dan sertifikat langsung dari API CMS', async () => {
             const mariaCard = page.locator('.doctor-card-item', {
                 hasText: 'dr. Maria Elisabeth Integrasi, Sp.PD',
             });
@@ -48,6 +48,15 @@ test.describe('02 - Doctor Profile CMS API Connection & Graceful Fallback on CMS
             await expect(page.locator('#doctor-profile-bio')).toContainText(
                 'fokus penanganan diabetes dan metabolisme di RS St. Elisabeth Semarang',
             );
+            await expect(page.locator('#doctor-profile-specializations')).toContainText(
+                'Diabetes & Endokrinologi',
+            );
+            await expect(page.locator('#doctor-profile-education')).toContainText(
+                'Universitas Diponegoro',
+            );
+            await expect(page.locator('#doctor-profile-certifications')).toContainText(
+                'Fellowship Endokrinologi Klinis',
+            );
             await expect(page.locator('#doctor-profile-status')).toBeHidden();
             await captureIntegrationScreenshot(page, '03-doctor-profile-cms-live.png');
 
@@ -55,13 +64,14 @@ test.describe('02 - Doctor Profile CMS API Connection & Graceful Fallback on CMS
             await expect(detailModal).toBeHidden();
         });
 
-        await test.step('3. Modal Cek Profil dokter tanpa bio menampilkan empty state bersih', async () => {
+        await test.step('3. Modal Cek Profil dokter tanpa data profil menampilkan empty state tunggal yang bersih', async () => {
             const yosefCard = page.locator('.doctor-card-item', {
                 hasText: 'dr. Yosef Pratama Integrasi, Sp.JP',
             });
             await yosefCard.locator('.btn-cek-profil').click();
             await expect(detailModal).toBeVisible();
-            await expect(page.locator('#doctor-profile-bio')).toHaveText('Informasi belum diisi.');
+            await expect(page.locator('#doctor-profile-status')).toHaveText('Informasi profil dokter belum tersedia.');
+            await expect(page.locator('#doctor-profile-sections')).toBeHidden();
             await detailModal.locator('.close-btn').click();
             await expect(detailModal).toBeHidden();
         });
@@ -97,7 +107,7 @@ test.describe('02 - Doctor Profile CMS API Connection & Graceful Fallback on CMS
             await expect(page.locator('#doctor-profile-status')).toContainText(
                 'Profil belum dapat dimuat. Silakan coba lagi nanti.',
             );
-            await expect(page.locator('#doctor-profile-bio')).toHaveText('Informasi belum diisi.');
+            await expect(page.locator('#doctor-profile-sections')).toBeHidden();
             await captureIntegrationScreenshot(page, '04-doctor-profile-cms-fallback-503.png');
 
             // Pastikan tab Jadwal di modal tetap berfungsi normal meskipun API profil CMS sedang gagal

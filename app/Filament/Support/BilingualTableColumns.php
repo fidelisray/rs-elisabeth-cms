@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Support;
 
 use App\Models\Doctor;
+use App\Support\DoctorProfileContent;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 
@@ -66,7 +67,8 @@ final class BilingualTableColumns
     }
 
     /**
-     * Kolom badge progres 4 field marketing bilingual (ID x/4 · EN y/4) pada tabel Dokter.
+     * Kolom badge progres 3 blok profil inti bilingual (ID x/3 · EN y/3) pada tabel Dokter.
+     * Sertifikat & Penghargaan bersifat opsional dan tidak mengurangi kelengkapan.
      */
     public static function doctorBilingualProgress(): TextColumn
     {
@@ -77,12 +79,12 @@ final class BilingualTableColumns
             ->getStateUsing(function (Doctor $record): string {
                 $stats = self::evaluateDoctorProfile($record);
 
-                return "ID {$stats['id_filled']}/4 · EN {$stats['en_filled']}/4";
+                return "ID {$stats['id_filled']}/3 · EN {$stats['en_filled']}/3";
             })
             ->color(function (Doctor $record): string {
                 $stats = self::evaluateDoctorProfile($record);
 
-                if ($stats['id_filled'] === 4 && $stats['en_filled'] === 4) {
+                if ($stats['id_filled'] === 3 && $stats['en_filled'] === 3) {
                     return 'success';
                 }
 
@@ -95,8 +97,8 @@ final class BilingualTableColumns
             ->tooltip(function (Doctor $record): string {
                 $stats = self::evaluateDoctorProfile($record);
 
-                if ($stats['id_filled'] === 4 && $stats['en_filled'] === 4) {
-                    return __('Profil 4 data marketing lengkap (ID & EN)');
+                if ($stats['id_filled'] === 3 && $stats['en_filled'] === 3) {
+                    return __('Profil inti dokter lengkap (ID & EN)');
                 }
 
                 $parts = [];
@@ -107,7 +109,7 @@ final class BilingualTableColumns
                     $parts[] = 'EN: '.implode(', ', $stats['missing_en']);
                 }
 
-                return __('Belum lengkap — :details', ['details' => implode(' · ', $parts)]);
+                return __('Belum lengkap: :details', ['details' => implode(' · ', $parts)]);
             });
     }
 
@@ -154,20 +156,25 @@ final class BilingualTableColumns
      */
     public static function evaluateDoctorProfile(Doctor $record): array
     {
-        $fields = ['bio', 'location', 'experience', 'education'];
+        $checks = [
+            'bio' => static fn (string $locale): bool => self::hasTranslatedText($record, 'bio', $locale),
+            'specializations' => static fn (string $locale): bool => DoctorProfileContent::hasFilledEntries($record->specializations, $locale, 'name'),
+            'education' => static fn (string $locale): bool => DoctorProfileContent::hasFilledEntries($record->education, $locale, 'institution'),
+        ];
+
         $idFilled = 0;
         $enFilled = 0;
         $missingId = [];
         $missingEn = [];
 
-        foreach ($fields as $field) {
-            if (self::hasTranslatedText($record, $field, 'id')) {
+        foreach ($checks as $field => $evaluator) {
+            if ($evaluator('id')) {
                 $idFilled++;
             } else {
                 $missingId[] = self::fieldLabel($field);
             }
 
-            if (self::hasTranslatedText($record, $field, 'en')) {
+            if ($evaluator('en')) {
                 $enFilled++;
             } else {
                 $missingEn[] = self::fieldLabel($field);
@@ -225,9 +232,9 @@ final class BilingualTableColumns
             'wa_link_text' => __('Label Tombol WhatsApp'),
             'wa_prefilled_message', 'whatsapp_text' => __('Pesan Otomatis WhatsApp'),
             'bio' => __('Bio'),
-            'location' => __('Lokasi'),
-            'experience' => __('Pengalaman'),
+            'specializations' => __('Fokus Keahlian'),
             'education' => __('Pendidikan'),
+            'certifications' => __('Sertifikat & Penghargaan'),
             default => $field,
         };
     }

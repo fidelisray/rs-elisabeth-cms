@@ -434,16 +434,20 @@ class QaDataIntegrityAndDurabilityTest extends TestCase
                 && ! str_contains($serialized, 'SUPER_SECRET_WEBHOOK_KEY');
         });
 
-        // 3. SIMRS MedInfras resilience: HTTP 500 & JSON korup tidak menghapus dokter atau 4 field marketing
+        // 3. SIMRS MedInfras resilience: HTTP 500 & JSON korup tidak menghapus dokter atau data marketing
         $existingDoctor = Doctor::create([
             'paramedic_code' => 'DOC-RESILIENT-01',
             'name' => 'dr. Resilien, Sp.JP',
             'specialty_code' => 'JP',
             'specialty_name' => 'Jantung',
             'bio' => ['id' => 'Profil dokter ID', 'en' => 'Doctor bio EN'],
-            'location' => ['id' => 'Gedung A', 'en' => 'Building A'],
-            'experience' => ['id' => '10 tahun', 'en' => '10 years'],
-            'education' => ['id' => 'FK Undip', 'en' => 'Undip Medical'],
+            'specializations' => [
+                ['name' => ['id' => 'Kardiologi Klinis', 'en' => 'Clinical Cardiology']],
+            ],
+            'education' => [
+                ['degree' => null, 'institution' => ['id' => 'FK Undip', 'en' => 'Undip Medical'], 'year' => null],
+            ],
+            'certifications' => null,
             'is_active' => true,
         ]);
 
@@ -466,7 +470,7 @@ class QaDataIntegrityAndDurabilityTest extends TestCase
         $this->assertTrue($existingDoctor->is_active);
         $this->assertSame('Profil dokter ID', $existingDoctor->getTranslation('bio', 'id', false));
         $this->assertSame('Doctor bio EN', $existingDoctor->getTranslation('bio', 'en', false));
-        $this->assertSame('FK Undip', $existingDoctor->getTranslation('education', 'id', false));
+        $this->assertSame('FK Undip', $existingDoctor->education[0]['institution']['id']);
 
         // 4. Scheduler durability: ketiga command terjadwal wajib withoutOverlapping dan onOneServer
         $events = collect(app(Schedule::class)->events());

@@ -98,9 +98,13 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
             'service_unit_name' => 'Poliklinik Penyakit Dalam',
             'is_active' => true,
             'bio' => ['id' => 'Bio ID', 'en' => 'Bio EN'],
-            'location' => ['id' => 'Lokasi ID', 'en' => 'Location EN'],
-            'experience' => ['id' => 'Pengalaman ID', 'en' => 'Experience EN'],
-            'education' => ['id' => 'Pendidikan ID', 'en' => 'Education EN'],
+            'specializations' => [
+                ['name' => ['id' => 'Endokrinologi', 'en' => 'Endocrinology']],
+            ],
+            'education' => [
+                ['degree' => null, 'institution' => ['id' => 'Pendidikan ID', 'en' => 'Education EN'], 'year' => null],
+            ],
+            'certifications' => null,
         ]);
         Doctor::create([
             'paramedic_code' => 'KPI-DOC-002',
@@ -110,9 +114,9 @@ class DashboardKpiAndPatientVoiceTest extends TestCase
             'service_unit_name' => 'Poliklinik Penyakit Dalam',
             'is_active' => true,
             'bio' => null,
-            'location' => null,
-            'experience' => null,
+            'specializations' => null,
             'education' => null,
+            'certifications' => null,
         ]);
 
         CrmLead::create([

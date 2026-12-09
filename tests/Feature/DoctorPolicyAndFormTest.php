@@ -148,9 +148,23 @@ class DoctorPolicyAndFormTest extends TestCase
             'specialty_name' => 'Spesialis Anak',
             'service_unit_name' => 'Poliklinik Anak',
             'bio' => ['id' => 'Biografi ID', 'en' => 'Biography EN'],
-            'location' => ['id' => 'Semarang', 'en' => 'Semarang City'],
-            'experience' => ['id' => '5 Tahun', 'en' => '5 Years'],
-            'education' => ['id' => 'Universitas Diponegoro', 'en' => 'Stanford University'],
+            'specializations' => [
+                ['name' => ['id' => 'Tumbuh Kembang Anak', 'en' => 'Child Development']],
+            ],
+            'education' => [
+                [
+                    'degree' => ['id' => 'Spesialis Anak', 'en' => 'Pediatrics Specialist'],
+                    'institution' => ['id' => 'Universitas Diponegoro', 'en' => 'Diponegoro University'],
+                    'year' => '2016',
+                ],
+            ],
+            'certifications' => [
+                [
+                    'title' => ['id' => 'Penghargaan Dokter Teladan', 'en' => 'Excellence Award'],
+                    'issuer' => ['id' => 'IDAI', 'en' => 'Indonesian Pediatric Society'],
+                    'year' => '2022',
+                ],
+            ],
             'is_active' => true,
         ]);
 
@@ -161,13 +175,7 @@ class DoctorPolicyAndFormTest extends TestCase
                 'specialty_name' => 'Spesialis Anak',
                 'service_unit_name' => 'Poliklinik Anak',
                 'bio.id' => 'Biografi ID',
-                'location.id' => 'Semarang',
-                'experience.id' => '5 Tahun',
-                'education.id' => 'Universitas Diponegoro',
                 'bio.en' => 'Biography EN',
-                'location.en' => 'Semarang City',
-                'experience.en' => '5 Years',
-                'education.en' => 'Stanford University',
             ]);
     }
 
@@ -246,9 +254,18 @@ class DoctorPolicyAndFormTest extends TestCase
             'specialty_name' => 'Umum',
             'is_active' => true,
             'bio' => ['id' => 'Bio ID', 'en' => 'Bio EN'],
-            'location' => ['id' => 'Loc ID', 'en' => 'Loc EN'],
-            'experience' => ['id' => 'Exp ID', 'en' => 'Exp EN'],
-            'education' => ['id' => 'Edu ID', 'en' => 'Edu EN'],
+            'specializations' => [
+                ['name' => ['id' => 'Kardiologi Klinis', 'en' => 'Clinical Cardiology']],
+            ],
+            'education' => [
+                [
+                    'degree' => null,
+                    'institution' => ['id' => 'Universitas Diponegoro', 'en' => 'Diponegoro University'],
+                    'year' => '2018',
+                ],
+            ],
+            // Certifications sengaja null: tetap harus dihitung lengkap.
+            'certifications' => null,
         ]);
 
         $partialDoctor = Doctor::create([
@@ -257,8 +274,6 @@ class DoctorPolicyAndFormTest extends TestCase
             'specialty_code' => 'SP-01',
             'specialty_name' => 'Umum',
             'is_active' => true,
-            // Satu field bilingual terisi, tiga field lain masih NULL. Terjemahan
-            // satu bahasa tidak sah pada PostgreSQL dan bukan fixture profil parsial.
             'bio' => ['id' => 'Bio ID', 'en' => 'Bio EN'],
         ]);
 

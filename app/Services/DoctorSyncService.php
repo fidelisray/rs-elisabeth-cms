@@ -17,7 +17,7 @@ class DoctorSyncService
 
     /**
      * Melakukan sinkronisasi data master dokter dari API internal RS ke tabel doctors.
-     * Menjaga agar 4 field konten marketing yang telah diedit TIDAK pernah tertimpa.
+     * Menjaga agar data profil marketing (bio, specializations, education, certifications) TIDAK pernah tertimpa.
      *
      * @return array{created: int, updated: int, unchanged: int, total: int, status: string, failed_specialties: array, excluded_specialties: array}
      */
@@ -103,7 +103,7 @@ class DoctorSyncService
                     $doctor = Doctor::withTrashed()->where('paramedic_code', $paramedicCode)->first();
 
                     if ($doctor) {
-                        // Hanya perbarui data master resmi dari SIMRS (TIDAK menyentuh bio, location, experience, education)
+                        // Hanya perbarui data master resmi dari SIMRS (TIDAK menyentuh bio, specializations, education, certifications)
                         $doctor->name = $data['name'];
                         $doctor->specialty_code = $data['specialty_code'];
                         $doctor->specialty_name = $data['specialty_name'];

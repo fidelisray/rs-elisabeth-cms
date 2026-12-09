@@ -97,7 +97,7 @@ class DashboardKpiService
         return $this->doctorStatsCache = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, static function (): array {
             $activeDoctors = Doctor::query()
                 ->where('is_active', true)
-                ->select(['id', 'bio', 'location', 'experience', 'education'])
+                ->select(['id', 'bio', 'specializations', 'education'])
                 ->get();
 
             $totalActive = $activeDoctors->count();

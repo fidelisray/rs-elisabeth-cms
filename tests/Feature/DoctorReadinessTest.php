@@ -71,24 +71,36 @@ class DoctorReadinessTest extends TestCase
         ]);
         (new DoctorSyncService($api))->syncFromMedInfras();
         $doctor = Doctor::where('paramedic_code', 'NEW-1')->firstOrFail();
-        foreach ($doctor->translatable as $field) {
+        foreach (['bio', 'specializations', 'education', 'certifications'] as $field) {
             $this->assertNull($doctor->getRawOriginal($field));
         }
         $this->assertFalse($doctor->is_profile_complete);
     }
 
-    public function test_profile_requires_all_marketing_fields_in_both_languages(): void
+    public function test_profile_requires_all_core_marketing_fields_in_both_languages_with_optional_certifications(): void
     {
         $doctor = new Doctor;
-        foreach ($doctor->translatable as $field) {
-            $doctor->setTranslation($field, 'id', 'Konten');
-        }
+        $doctor->setTranslation('bio', 'id', 'Konten');
+        $doctor->specializations = [
+            ['name' => ['id' => 'Bedah Umum', 'en' => '']],
+        ];
+        $doctor->education = [
+            ['degree' => null, 'institution' => ['id' => 'FK Undip', 'en' => ''], 'year' => null],
+        ];
         $this->assertFalse($doctor->is_profile_complete);
-        foreach ($doctor->translatable as $field) {
-            $doctor->setTranslation($field, 'en', 'Content');
-        }
+
+        $doctor->setTranslation('bio', 'en', 'Content');
+        $doctor->specializations = [
+            ['name' => ['id' => 'Bedah Umum', 'en' => 'General Surgery']],
+        ];
+        $doctor->education = [
+            ['degree' => null, 'institution' => ['id' => 'FK Undip', 'en' => 'Diponegoro University'], 'year' => null],
+        ];
         $this->assertTrue($doctor->is_profile_complete);
-        $doctor->setTranslation('education', 'en', '<p>&nbsp;</p>');
+
+        $doctor->education = [
+            ['degree' => null, 'institution' => ['id' => 'FK Undip', 'en' => '<p>&nbsp;</p>'], 'year' => null],
+        ];
         $this->assertFalse($doctor->is_profile_complete);
     }
 }

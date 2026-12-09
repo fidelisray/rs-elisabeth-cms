@@ -118,9 +118,9 @@ class BilingualTableIndicatorTest extends TestCase
             'service_unit_name' => 'Poli Dalam',
             'is_active' => true,
             'bio' => null,
-            'location' => null,
-            'experience' => null,
+            'specializations' => null,
             'education' => null,
+            'certifications' => null,
         ]);
         $partialDoctor = Doctor::create([
             'paramedic_code' => 'IND-DOC-002',
@@ -130,9 +130,11 @@ class BilingualTableIndicatorTest extends TestCase
             'service_unit_name' => 'Poli Dalam',
             'is_active' => true,
             'bio' => ['id' => 'Bio ID', 'en' => 'Bio EN'],
-            'location' => ['id' => 'Poli A', 'en' => 'Clinic A'],
-            'experience' => null,
+            'specializations' => [
+                ['name' => ['id' => 'Endokrinologi', 'en' => 'Endocrinology']],
+            ],
             'education' => null,
+            'certifications' => null,
         ]);
         $fullDoctor = Doctor::create([
             'paramedic_code' => 'IND-DOC-003',
@@ -142,32 +144,42 @@ class BilingualTableIndicatorTest extends TestCase
             'service_unit_name' => 'Poli Dalam',
             'is_active' => true,
             'bio' => ['id' => 'Bio ID', 'en' => 'Bio EN'],
-            'location' => ['id' => 'Poli B', 'en' => 'Clinic B'],
-            'experience' => ['id' => '10 tahun', 'en' => '10 years'],
-            'education' => ['id' => 'FK Undip', 'en' => 'Undip Med'],
+            'specializations' => [
+                ['name' => ['id' => 'Diabetes & Metabolik', 'en' => 'Diabetes & Metabolic Care']],
+            ],
+            'education' => [
+                [
+                    'degree' => ['id' => 'Spesialis Penyakit Dalam', 'en' => 'Internal Medicine Specialist'],
+                    'institution' => ['id' => 'FK Undip', 'en' => 'Undip Med'],
+                    'year' => '2015',
+                ],
+            ],
+            'certifications' => null,
         ]);
 
-        // Cek evaluasi parsial valid DB (2/4) dan defensif in-memory asimetris (2/4 vs 1/4)
+        // Cek evaluasi parsial valid DB (2/3) dan defensif in-memory asimetris (2/3 vs 1/3)
         $partialStats = BilingualTableColumns::evaluateDoctorProfile($partialDoctor);
         $this->assertSame(2, $partialStats['id_filled']);
         $this->assertSame(2, $partialStats['en_filled']);
-        $this->assertCount(2, $partialStats['missing_id']);
-        $this->assertCount(2, $partialStats['missing_en']);
+        $this->assertCount(1, $partialStats['missing_id']);
+        $this->assertCount(1, $partialStats['missing_en']);
 
         $asymmetricDoctor = new Doctor([
             'bio' => ['id' => 'Bio ID', 'en' => 'Bio EN'],
-            'location' => ['id' => 'Poli A', 'en' => ''],
+            'specializations' => [
+                ['name' => ['id' => 'Endokrinologi', 'en' => '']],
+            ],
         ]);
         $asymmetricStats = BilingualTableColumns::evaluateDoctorProfile($asymmetricDoctor);
         $this->assertSame(2, $asymmetricStats['id_filled']);
         $this->assertSame(1, $asymmetricStats['en_filled']);
-        $this->assertCount(3, $asymmetricStats['missing_en']);
+        $this->assertCount(2, $asymmetricStats['missing_en']);
 
         Livewire::test(ListDoctors::class)
             ->assertCanSeeTableRecords([$emptyDoctor, $partialDoctor, $fullDoctor])
-            ->assertSee('ID 0/4 · EN 0/4')
-            ->assertSee('ID 2/4 · EN 2/4')
-            ->assertSee('ID 4/4 · EN 4/4');
+            ->assertSee('ID 0/3 · EN 0/3')
+            ->assertSee('ID 2/3 · EN 2/3')
+            ->assertSee('ID 3/3 · EN 3/3');
     }
 
     public function test_click_through_filters_work_for_articles_promotions_and_feedback(): void
