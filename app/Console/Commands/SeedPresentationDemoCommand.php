@@ -16,7 +16,9 @@ class SeedPresentationDemoCommand extends Command
      */
     protected $signature = 'demo:presentation-seed
                             {--allow-production : Izinkan eksekusi pada APP_ENV=production (khusus server pre-production presentasi)}
-                            {--refresh : Bersihkan (soft-delete) data demo lama terlebih dahulu lalu isi ulang data segar hingga hari ini}';
+                            {--refresh : Bersihkan (soft-delete) data demo lama terlebih dahulu lalu isi ulang data segar hingga hari ini}
+                            {--all : Sekaligus isi 8 modul konten CMS (Banner, Artikel, Berita, Promo, Fasilitas, Kamar, Perpustakaan Online, Dynamic Forms)}
+                            {--no-webhook : Lewati pengiriman webhook pembatalan cache ke Web Frontend saat menggunakan --all}';
 
     /**
      * @var string
@@ -91,7 +93,21 @@ class SeedPresentationDemoCommand extends Command
             ],
         );
 
-        $this->line('Untuk membersihkan seluruh data simulasi pasca-presentasi, jalankan: php artisan demo:presentation-clear'.($allowProduction ? ' --allow-production' : ''));
+        $this->line('Untuk membersihkan seluruh data simulasi pasca-presentasi, jalankan: php artisan demo:presentation-clear'.($allowProduction ? ' --allow-production' : '').($this->option('all') ? ' --all' : ''));
+
+        if ((bool) $this->option('all')) {
+            $this->newLine();
+
+            $cmsExitCode = $this->call('demo:cms-content-seed', array_filter([
+                '--allow-production' => $allowProduction,
+                '--refresh' => $refresh,
+                '--no-webhook' => (bool) $this->option('no-webhook'),
+            ]));
+
+            if ($cmsExitCode !== self::SUCCESS) {
+                return $cmsExitCode;
+            }
+        }
 
         return self::SUCCESS;
     }
