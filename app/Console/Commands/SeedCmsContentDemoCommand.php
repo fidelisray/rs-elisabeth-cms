@@ -121,7 +121,7 @@ class SeedCmsContentDemoCommand extends Command
         }
 
         $clearCmd = 'php artisan demo:cms-content-clear'.($allowProduction ? ' --allow-production' : '');
-        $this->line("Untuk membersihkan konten demo CMS pasca-presentasi, jalankan: {$clearCmd} (tambahkan --purge-media bila ingin menghapus aset demo-presentation/* dari media disk).");
+        $this->line("Untuk membersihkan konten demo CMS pasca-presentasi, jalankan: {$clearCmd} (tambahkan --purge-media bila ingin menghapus aset {modul}/demo-presentation/* dari media disk).");
 
         return self::SUCCESS;
     }

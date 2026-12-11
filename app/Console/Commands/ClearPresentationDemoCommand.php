@@ -16,7 +16,7 @@ class ClearPresentationDemoCommand extends Command
     protected $signature = 'demo:presentation-clear
                             {--allow-production : Izinkan eksekusi pada APP_ENV=production (khusus server pre-production presentasi)}
                             {--all : Sekaligus bersihkan data demo pada 8 modul konten CMS}
-                            {--purge-media : Hapus berkas media demo-presentation/* dari media disk (hanya berlaku bersama --all)}
+                            {--purge-media : Hapus berkas media demo {modul}/demo-presentation/* dari media disk (hanya berlaku bersama --all)}
                             {--no-webhook : Lewati pengiriman webhook pembatalan cache ke Web Frontend saat menggunakan --all}';
 
     /**

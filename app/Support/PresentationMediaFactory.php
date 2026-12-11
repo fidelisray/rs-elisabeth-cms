@@ -8,18 +8,36 @@ use App\Services\Export\ExecutivePdfWriter;
 use Barryvdh\DomPDF\Facade\Pdf;
 use GdImage;
 use Illuminate\Support\Facades\Storage;
+use InvalidArgumentException;
 use RuntimeException;
 
 /**
  * Factory media terisolasi untuk data demo presentasi manajemen CMS.
  *
- * Seluruh aset disimpan pada prefix khusus `demo-presentation/*` di disk
- * `config('filesystems.media_disk')` agar tidak pernah bercampur atau
- * menghapus media produksi maupun unggahan asli pengguna.
+ * Seluruh aset disimpan pada sub-prefix `{modul}/demo-presentation/*` di dalam
+ * 7 direktori publik resmi yang sudah masuk allow-list MinIO Bucket Policy
+ * (`banners`, `articles`, `news`, `promotions`, `facility_services`,
+ * `room_facilities`, `online-libraries`) sehingga langsung dapat diakses publik
+ * (HTTP 200) tanpa mengubah Bucket Policy dan tanpa bercampur dengan unggahan asli.
  */
 class PresentationMediaFactory
 {
     public const STORAGE_PREFIX = 'demo-presentation';
+
+    /**
+     * Daftar 7 direktori modul publik resmi yang diizinkan MinIO Bucket Policy.
+     *
+     * @var list<string>
+     */
+    public const PUBLIC_MODULE_FOLDERS = [
+        'banners',
+        'articles',
+        'news',
+        'promotions',
+        'facility_services',
+        'room_facilities',
+        'online-libraries',
+    ];
 
     public const FIXTURE_BASE_PATH = 'database/seeders/assets/cms-presentation';
 
@@ -72,6 +90,30 @@ class PresentationMediaFactory
     ];
 
     /**
+     * Daftar seluruh sub-prefix media demo yang valid di dalam 7 direktori publik.
+     *
+     * @return list<string>
+     */
+    public static function allPresentationPrefixes(): array
+    {
+        return array_map(
+            static fn (string $folder): string => $folder.'/'.self::STORAGE_PREFIX,
+            self::PUBLIC_MODULE_FOLDERS,
+        );
+    }
+
+    public static function isPresentationMediaPath(string $path): bool
+    {
+        foreach (self::allPresentationPrefixes() as $prefix) {
+            if (str_starts_with($path, $prefix.'/')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Pastikan berkas WebP tersedia di MEDIA_DISK dengan memprioritaskan fixture
      * lokal terkurasi dan fallback otomatis ke generator editorial GD.
      *
@@ -92,9 +134,18 @@ class PresentationMediaFactory
         array $cardSpec = [],
         bool $forceOverwrite = false,
     ): string {
+        $normalizedFolder = trim($moduleFolder, '/');
+        if (! in_array($normalizedFolder, self::PUBLIC_MODULE_FOLDERS, true)) {
+            throw new InvalidArgumentException(
+                "Direktori media demo [{$normalizedFolder}] tidak termasuk allow-list publik MinIO: "
+                .implode(', ', self::PUBLIC_MODULE_FOLDERS)
+            );
+        }
+
         $normalizedFile = str_ends_with(strtolower($fileName), '.webp') ? $fileName : $fileName.'.webp';
-        $targetPath = self::STORAGE_PREFIX.'/'.trim($moduleFolder, '/').'/'.$normalizedFile;
-        $disk = Storage::disk($this->mediaDiskName());
+        $targetPath = $normalizedFolder.'/'.self::STORAGE_PREFIX.'/'.$normalizedFile;
+        $diskName = $this->mediaDiskName();
+        $disk = Storage::disk($diskName);
 
         if (! $forceOverwrite && $disk->exists($targetPath)) {
             return $targetPath;
@@ -117,7 +168,13 @@ class PresentationMediaFactory
             $bytes = self::$generatedWebpCache[$cacheKey] ??= $this->generateEditorialWebp($cardSpec);
         }
 
-        $disk->put($targetPath, $bytes);
+        $written = $disk->put($targetPath, $bytes, ['ContentType' => 'image/webp']);
+        if ($written !== true) {
+            throw new RuntimeException(
+                "Gagal mengunggah aset WebP demo ke disk [{$diskName}] pada path [{$targetPath}]. "
+                .'Periksa koneksi endpoint MinIO/S3, kredensial, dan izin bucket.'
+            );
+        }
 
         return $targetPath;
     }
@@ -147,8 +204,9 @@ class PresentationMediaFactory
         bool $forceOverwrite = false,
     ): array {
         $safeSlug = trim(strtolower((string) preg_replace('/[^a-zA-Z0-9_-]+/', '-', $slug)), '-');
-        $targetPath = self::STORAGE_PREFIX.'/online-libraries/'.$safeSlug.'.pdf';
-        $disk = Storage::disk($this->mediaDiskName());
+        $targetPath = 'online-libraries/'.self::STORAGE_PREFIX.'/'.$safeSlug.'.pdf';
+        $diskName = $this->mediaDiskName();
+        $disk = Storage::disk($diskName);
 
         if (! $forceOverwrite && $disk->exists($targetPath)) {
             return [
@@ -204,7 +262,13 @@ class PresentationMediaFactory
         }
 
         $pdfBytes = self::$generatedPdfCache[$cacheKey];
-        $disk->put($targetPath, $pdfBytes);
+        $written = $disk->put($targetPath, $pdfBytes, ['ContentType' => 'application/pdf']);
+        if ($written !== true) {
+            throw new RuntimeException(
+                "Gagal mengunggah dokumen PDF demo ke disk [{$diskName}] pada path [{$targetPath}]. "
+                .'Periksa koneksi endpoint MinIO/S3, kredensial, dan izin bucket.'
+            );
+        }
 
         return [
             'file_path' => $targetPath,
@@ -214,27 +278,31 @@ class PresentationMediaFactory
     }
 
     /**
-     * Hapus seluruh objek media demo yang berada di bawah prefix `demo-presentation/*`
-     * tanpa pernah menyentuh direktori unggahan reguler.
+     * Hapus seluruh objek media demo pada sub-prefix `{modul}/demo-presentation/*`
+     * serta sisa prefix legacy `demo-presentation/*` tanpa pernah menyentuh
+     * file unggahan asli pengguna.
      */
     public function purgePresentationMedia(): int
     {
         $disk = Storage::disk($this->mediaDiskName());
-        $files = $disk->allFiles(self::STORAGE_PREFIX);
+        $prefixes = [...self::allPresentationPrefixes(), self::STORAGE_PREFIX];
+        $purged = 0;
 
-        if ($files === []) {
-            return 0;
+        foreach ($prefixes as $prefix) {
+            $files = $disk->allFiles($prefix);
+            if ($files !== []) {
+                $disk->delete($files);
+                $purged += count($files);
+            }
+
+            try {
+                $disk->deleteDirectory($prefix);
+            } catch (\Throwable) {
+                // Abaikan bila driver object storage tidak memerlukan penghapusan folder virtual.
+            }
         }
 
-        $disk->delete($files);
-
-        try {
-            $disk->deleteDirectory(self::STORAGE_PREFIX);
-        } catch (\Throwable) {
-            // Abaikan bila driver object storage tidak memerlukan penghapusan folder virtual.
-        }
-
-        return count($files);
+        return $purged;
     }
 
     /**

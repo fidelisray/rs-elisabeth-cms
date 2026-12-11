@@ -43,7 +43,8 @@ use Throwable;
  *
  * TIDAK didaftarkan di DatabaseSeeder.php. Seluruh baris ditandai
  * `created_by = PresentationDemoSeeder::DEMO_MARKER` dan media diisolasi pada
- * prefix `demo-presentation/*` di disk `config('filesystems.media_disk')`.
+ * sub-prefix `{modul}/demo-presentation/*` di disk `config('filesystems.media_disk')`
+ * agar langsung lolos MinIO Bucket Policy publik tanpa bercampur dengan media asli.
  */
 class CmsContentDemoSeeder extends Seeder
 {
@@ -227,7 +228,7 @@ class CmsContentDemoSeeder extends Seeder
     /**
      * Soft-delete khusus konten demo bertanda DEMO_MARKER tanpa menyentuh konten
      * asli dan tetap mematuhi HardDeleteGuard. Pembersihan berkas media di
-     * `demo-presentation/*` bersifat opt-in melalui $purgeMedia.
+     * `{modul}/demo-presentation/*` bersifat opt-in melalui $purgeMedia.
      *
      * @return array{
      *     deleted: array{
@@ -1906,7 +1907,7 @@ class CmsContentDemoSeeder extends Seeder
 
         $count = 0;
         foreach ($items as $index => $item) {
-            $imagePath = $media->ensureWebpAsset('room-facilities', $item['file'], $item['fixture'], [
+            $imagePath = $media->ensureWebpAsset('room_facilities', $item['file'], $item['fixture'], [
                 'width' => 1280,
                 'height' => 720,
                 'theme' => $item['theme'],

@@ -72,7 +72,7 @@ class CmsContentDemoSeederTest extends TestCase
         $this->assertSame(36, DynamicFormSubmission::query()->where('created_by', CmsContentDemoSeeder::DEMO_MARKER)->count());
         $this->assertGreaterThan(100, DynamicFormSubmissionAnswer::query()->count());
 
-        // 2. Verifikasi seluruh media gambar adalah WebP valid terisolasi di demo-presentation/*
+        // 2. Verifikasi seluruh media gambar adalah WebP valid terisolasi di {modul}/demo-presentation/* (lolos MinIO Bucket Policy)
         $disk = Storage::disk('media-test');
         $imagePaths = collect([
             BannerPromotion::query()->pluck('image_path'),
@@ -86,7 +86,10 @@ class CmsContentDemoSeederTest extends TestCase
         $this->assertSame(39, $imagePaths->count());
 
         foreach ($imagePaths as $path) {
-            $this->assertStringStartsWith(PresentationMediaFactory::STORAGE_PREFIX.'/', $path);
+            $this->assertTrue(
+                PresentationMediaFactory::isPresentationMediaPath($path),
+                "Path media demo harus berada di bawah allow-list publik {modul}/demo-presentation/*: {$path}"
+            );
             $this->assertTrue($disk->exists($path), "Media WebP tidak ditemukan di disk: {$path}");
 
             $bytes = (string) $disk->get($path);
@@ -94,9 +97,14 @@ class CmsContentDemoSeederTest extends TestCase
             $this->assertSame('WEBP', substr($bytes, 8, 4), "Header WEBP tidak valid untuk {$path}");
         }
 
-        // 3. Verifikasi seluruh berkas Online Library adalah PDF asli DomPDF (%PDF-)
+        // Pastikan kamar rawat inap memakai prefix resmi room_facilities (garis bawah), bukan room-facilities
+        foreach (RoomFacility::query()->pluck('image_path') as $roomPath) {
+            $this->assertStringStartsWith('room_facilities/'.PresentationMediaFactory::STORAGE_PREFIX.'/', (string) $roomPath);
+        }
+
+        // 3. Verifikasi seluruh berkas Online Library adalah PDF asli DomPDF (%PDF-) di online-libraries/demo-presentation/*
         foreach (OnlineLibrary::query()->get() as $library) {
-            $this->assertStringStartsWith(PresentationMediaFactory::STORAGE_PREFIX.'/online-libraries/', (string) $library->file_path);
+            $this->assertStringStartsWith('online-libraries/'.PresentationMediaFactory::STORAGE_PREFIX.'/', (string) $library->file_path);
             $this->assertTrue($disk->exists((string) $library->file_path));
             $pdfBytes = (string) $disk->get((string) $library->file_path);
             $this->assertStringStartsWith('%PDF-', $pdfBytes);
@@ -157,11 +165,12 @@ class CmsContentDemoSeederTest extends TestCase
     public function test_cms_content_demo_seeder_is_idempotent_on_repeated_runs(): void
     {
         $this->artisan('demo:cms-content-seed', ['--no-webhook' => true])->assertSuccessful();
-        $firstMediaCount = count(Storage::disk('media-test')->allFiles(PresentationMediaFactory::STORAGE_PREFIX));
+        $firstMediaCount = $this->countAllDemoMediaFiles();
 
         $this->artisan('demo:cms-content-seed', ['--no-webhook' => true])->assertSuccessful();
-        $secondMediaCount = count(Storage::disk('media-test')->allFiles(PresentationMediaFactory::STORAGE_PREFIX));
+        $secondMediaCount = $this->countAllDemoMediaFiles();
 
+        $this->assertSame(45, $firstMediaCount);
         $this->assertSame($firstMediaCount, $secondMediaCount);
         $this->assertSame(4, BannerPromotion::query()->count());
         $this->assertSame(8, Article::query()->count());
@@ -178,6 +187,8 @@ class CmsContentDemoSeederTest extends TestCase
     {
         $disk = Storage::disk('media-test');
         $disk->put('articles/real-upload.webp', 'RIFF0000WEBP');
+        // Simulasikan sisa folder legacy top-level demo-presentation/* dari versi sebelumnya
+        $disk->put('demo-presentation/banners/legacy-banner.webp', 'RIFF0000WEBP');
 
         $realArticle = Article::factory()->create([
             'slug' => [
@@ -224,7 +235,7 @@ class CmsContentDemoSeederTest extends TestCase
         $this->assertSame(0, DynamicFormSubmission::query()->count());
         $this->assertNotSoftDeleted($realArticle);
         $this->assertNotSoftDeleted($realForm);
-        $this->assertNotEmpty($disk->allFiles(PresentationMediaFactory::STORAGE_PREFIX));
+        $this->assertSame(45, $this->countAllDemoMediaFiles());
         $this->assertTrue($disk->exists('articles/real-upload.webp'));
 
         // Re-seed pasca-clear memulihkan baris demo lama tanpa duplikasi trashed ataupun bentrok unique slug
@@ -238,8 +249,9 @@ class CmsContentDemoSeederTest extends TestCase
         $this->assertSame(9, Article::withTrashed()->count());
         $this->assertSame(36, DynamicFormSubmission::withTrashed()->count());
 
-        // Clear dengan --purge-media menghapus hanya prefix demo-presentation/* dan mempertahankan unggahan asli
+        // Clear dengan --purge-media menghapus sub-prefix {modul}/demo-presentation/* + sisa legacy, mempertahankan unggahan asli
         $this->artisan('demo:cms-content-clear', ['--purge-media' => true, '--no-webhook' => true])->assertSuccessful();
+        $this->assertSame(0, $this->countAllDemoMediaFiles());
         $this->assertSame([], $disk->allFiles(PresentationMediaFactory::STORAGE_PREFIX));
         $this->assertTrue($disk->exists('articles/real-upload.webp'));
     }
@@ -324,6 +336,28 @@ class CmsContentDemoSeederTest extends TestCase
         $this->assertSame(0, OnlineLibrary::query()->count());
         $this->assertSame(0, DynamicForm::query()->count());
         $this->assertSame(0, DynamicFormSubmission::query()->count());
-        $this->assertSame([], Storage::disk('media-test')->allFiles(PresentationMediaFactory::STORAGE_PREFIX));
+        $this->assertSame(0, $this->countAllDemoMediaFiles());
+    }
+
+    public function test_media_factory_rejects_folders_outside_minio_public_allow_list(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        app(PresentationMediaFactory::class)->ensureWebpAsset(
+            moduleFolder: 'room-facilities',
+            fileName: 'invalid.webp',
+        );
+    }
+
+    private function countAllDemoMediaFiles(): int
+    {
+        $disk = Storage::disk('media-test');
+        $total = 0;
+
+        foreach (PresentationMediaFactory::allPresentationPrefixes() as $prefix) {
+            $total += count($disk->allFiles($prefix));
+        }
+
+        return $total;
     }
 }

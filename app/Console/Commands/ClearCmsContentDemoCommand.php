@@ -15,7 +15,7 @@ class ClearCmsContentDemoCommand extends Command
      */
     protected $signature = 'demo:cms-content-clear
                             {--allow-production : Izinkan eksekusi pada APP_ENV=production (khusus server pre-production presentasi)}
-                            {--purge-media : Hapus seluruh objek media demo pada prefix demo-presentation/* di MEDIA_DISK}
+                            {--purge-media : Hapus seluruh objek media demo pada sub-prefix {modul}/demo-presentation/* (serta sisa prefix lama demo-presentation/*) di MEDIA_DISK}
                             {--no-webhook : Lewati pengiriman webhook pembatalan cache ke Web Frontend (mode offline)}';
 
     /**
@@ -63,7 +63,7 @@ class ClearCmsContentDemoCommand extends Command
 
         if ($purgeMedia) {
             $this->info(sprintf(
-                'Pembersihan media (--purge-media): %d berkas pada prefix demo-presentation/* telah dihapus dari media disk.',
+                'Pembersihan media (--purge-media): %d berkas pada sub-prefix {modul}/demo-presentation/* telah dihapus dari media disk.',
                 $result['purged_media_files'],
             ));
         }
