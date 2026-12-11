@@ -35,6 +35,7 @@ class PermissionSeeder extends Seeder
         'Article',
         'News',
         'Promotion',
+        'PromotionCategory',
         'BannerPromotion',
         'FacilityService',
         'RoomFacility',

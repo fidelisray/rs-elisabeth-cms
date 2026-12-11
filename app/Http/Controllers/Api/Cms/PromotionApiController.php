@@ -24,21 +24,28 @@ class PromotionApiController extends Controller
     public function index()
     {
         $page = PageParameter::from(request());
+        $perPage = min(max((int) request()->query('per_page', 12), 1), 50);
         $locale = app()->getLocale();
 
         // Tanggal hari ini ikut di cache key: tanpa itu, promo yang berakhir atau baru
         // mulai pada pergantian hari tetap salah tampil sampai TTL cache habis, karena
         // pergantian tanggal tidak memicu event model apa pun.
         $today = Promotion::today();
+        $cacheKey = ApiCacheInvalidator::pageKeyForModule('promotions', $page, $locale, $today).'_pp_'.$perPage;
 
-        $promotions = Cache::remember(ApiCacheInvalidator::pageKeyForModule('promotions', $page, $locale, $today), now()->addHours(2), function () use ($today, $page) {
+        $promotions = Cache::remember($cacheKey, now()->addHours(2), function () use ($today, $page, $perPage) {
             return Promotion::query()
+                ->with(['category'])
                 ->activeOn($today)
+                ->orderByDesc('is_featured')
                 ->latest()
-                ->paginate(12, ['*'], 'page', $page);
+                ->paginate($perPage, ['*'], 'page', $page);
         });
 
         $pagination = (clone $promotions)->withPath(request()->url())->appends('lang', $locale);
+        if ($perPage !== 12) {
+            $pagination->appends('per_page', $perPage);
+        }
 
         return PromotionResource::collection($pagination);
     }
@@ -58,7 +65,7 @@ class PromotionApiController extends Controller
     {
         // Filter tanggal yang sama dengan daftar, supaya promo yang sudah lewat atau belum mulai
         // tidak bisa diakses langsung lewat ID maupun slug.
-        $query = Promotion::query()->activeOn();
+        $query = Promotion::query()->with(['category'])->activeOn();
 
         // Identifier numerik tetap lookup by ID; slug harus cocok dengan locale request.
         if (is_numeric($identifier)) {

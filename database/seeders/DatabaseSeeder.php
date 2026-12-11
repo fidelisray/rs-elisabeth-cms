@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             PermissionSeeder::class,
             CrmLeadTopicSeeder::class,
+            PromotionCategorySeeder::class,
         ]);
     }
 }

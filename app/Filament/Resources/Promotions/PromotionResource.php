@@ -16,6 +16,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use LaraZeus\SpatieTranslatable\Resources\Concerns\Translatable;
 
@@ -80,6 +81,14 @@ class PromotionResource extends Resource
     public static function getPluralModelLabel(): string
     {
         return __('Promosi');
+    }
+
+    /**
+     * @return Builder<Promotion>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with(['category:id,name,slug']);
     }
 
     public static function form(Schema $schema): Schema

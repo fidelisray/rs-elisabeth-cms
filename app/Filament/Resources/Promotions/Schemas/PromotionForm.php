@@ -3,11 +3,14 @@
 namespace App\Filament\Resources\Promotions\Schemas;
 
 use App\Filament\Support\WebpUploadFieldHelper;
+use App\Models\PromotionCategory;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -111,6 +114,90 @@ class PromotionForm
                             ->columnSpanFull(),
                     ]),
 
+                Section::make(__('Kategori & Rincian Harga Paket'))
+                    ->description(__('Tentukan kategori layanan untuk filter di website serta rincian harga paket bila tersedia.'))
+                    ->columnSpanFull()
+                    ->schema([
+                        Select::make('promotion_category_id')
+                            ->label(__('Kategori Promosi'))
+                            ->options(fn (): array => PromotionCategory::query()
+                                ->activeOrdered()
+                                ->get()
+                                ->mapWithKeys(fn (PromotionCategory $category): array => [$category->id => $category->displayLabel('id')])
+                                ->all())
+                            ->searchable()
+                            ->preload()
+                            ->nullable()
+                            ->placeholder(__('Pilih kategori layanan (opsional)'))
+                            ->helperText(__('Kategori dipakai sebagai chip filter dan label pada kartu promo di website.'))
+                            ->createOptionForm([
+                                TextInput::make('name_id')
+                                    ->label(__('Nama Kategori (Indonesia)'))
+                                    ->required()
+                                    ->maxLength(150)
+                                    ->live(onBlur: true)
+                                    ->afterStateUpdated(function (Set $set, Get $get, ?string $state): void {
+                                        if (empty($get('slug')) && filled($state)) {
+                                            $set('slug', Str::slug($state));
+                                        }
+                                    }),
+                                TextInput::make('name_en')
+                                    ->label(__('Nama Kategori (English)'))
+                                    ->maxLength(150),
+                                TextInput::make('slug')
+                                    ->label(__('Slug / Kode Kategori'))
+                                    ->required()
+                                    ->maxLength(120)
+                                    ->unique(table: 'promotion_categories', column: 'slug')
+                                    ->alphaDash(),
+                            ])
+                            ->createOptionUsing(function (array $data): int {
+                                $nameId = trim((string) ($data['name_id'] ?? ''));
+                                $nameEn = trim((string) ($data['name_en'] ?? ''));
+
+                                $category = PromotionCategory::query()->create([
+                                    'name' => [
+                                        'id' => $nameId,
+                                        'en' => $nameEn !== '' ? $nameEn : $nameId,
+                                    ],
+                                    'slug' => Str::slug((string) ($data['slug'] ?? $nameId)),
+                                    'sort_order' => ((int) PromotionCategory::query()->max('sort_order')) + 1,
+                                    'is_active' => true,
+                                ]);
+
+                                return (int) $category->id;
+                            })
+                            ->columnSpanFull(),
+
+                        Repeater::make('price_items')
+                            ->label(__('Rincian Harga Paket (Opsional)'))
+                            ->helperText(__('Maksimal 3 item pertama ditampilkan pada baris harga kartu Promo Unggulan; seluruh item tampil pada halaman detail. Kosongkan bila tidak menampilkan harga.'))
+                            ->defaultItems(0)
+                            ->addActionLabel(__('Tambah Item Harga'))
+                            ->reorderableWithButtons()
+                            ->collapsible()
+                            ->columns(3)
+                            ->schema([
+                                TextInput::make('label_id')
+                                    ->label(__('Nama Varian (Indonesia)'))
+                                    ->placeholder(__('Contoh: Influenza 4-Strain'))
+                                    ->required()
+                                    ->maxLength(120),
+
+                                TextInput::make('label_en')
+                                    ->label(__('Nama Varian (English)'))
+                                    ->placeholder(__('Opsional, fallback ke ID'))
+                                    ->maxLength(120),
+
+                                TextInput::make('price')
+                                    ->label(__('Harga'))
+                                    ->placeholder(__('Contoh: Rp350.000'))
+                                    ->required()
+                                    ->maxLength(60),
+                            ])
+                            ->columnSpanFull(),
+                    ]),
+
                 Section::make(__('Periode & Poster Promosi'))
                     ->columnSpanFull()
                     ->columns(2)
@@ -172,6 +259,12 @@ class PromotionForm
                             ->label(__('Aktif dan Tampilkan di halaman website'))
                             ->default(false)
                             ->helperText(__('Non-aktifkan untuk menyembunyikan promosi ini dari halaman website tanpa menghapus datanya'))
+                            ->columnSpanFull(),
+
+                        Toggle::make('is_featured')
+                            ->label(__('Jadikan Promo Unggulan'))
+                            ->default(false)
+                            ->helperText(__('Ditampilkan sebagai kartu sorotan utama di bagian atas halaman Promosi. Menyalakan opsi ini akan otomatis menggantikan promo unggulan sebelumnya.'))
                             ->columnSpanFull(),
                     ]),
             ]);

@@ -6,6 +6,7 @@ use App\Filament\Support\AccessibleTableColumns;
 use App\Filament\Support\BilingualTableColumns;
 use App\Filament\Support\ContentTrashActions;
 use App\Models\Promotion;
+use App\Models\PromotionCategory;
 use App\Support\TranslatedContentOrder;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -13,6 +14,7 @@ use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,6 +39,18 @@ class PromotionsTable
                     ->label(__('Identifier'))
                     ->sortable(query: TranslatedContentOrder::column('slug'))
                     ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('category.name')
+                    ->label(__('Kategori'))
+                    ->badge()
+                    ->color('info')
+                    ->state(fn (Promotion $record): string => $record->category?->displayLabel('id') ?? __('Tanpa Kategori')),
+
+                IconColumn::make('is_featured')
+                    ->label(__('Unggulan'))
+                    ->boolean()
+                    ->trueColor('warning')
+                    ->falseColor('gray'),
 
                 TextColumn::make('start_date')
                     ->label(__('Mulai'))
@@ -67,6 +81,19 @@ class PromotionsTable
             ])
             ->filters([
                 ContentTrashActions::trashedFilter(),
+                SelectFilter::make('promotion_category_id')
+                    ->label(__('Kategori Promosi'))
+                    ->options(fn (): array => PromotionCategory::query()
+                        ->orderBy('sort_order')
+                        ->orderBy('id')
+                        ->get()
+                        ->mapWithKeys(fn (PromotionCategory $category): array => [$category->id => $category->displayLabel('id')])
+                        ->all()),
+                TernaryFilter::make('is_featured')
+                    ->label(__('Promo Unggulan'))
+                    ->trueLabel(__('Unggulan'))
+                    ->falseLabel(__('Reguler'))
+                    ->placeholder(__('Semua')),
                 TernaryFilter::make('is_active')
                     ->label(__('Status Publikasi'))
                     ->trueLabel(__('Aktif / Tayang'))

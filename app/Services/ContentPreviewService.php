@@ -325,7 +325,12 @@ class ContentPreviewService
         /** @var class-string<Model> $modelClass */
         $modelClass = self::MODULES[$module]['model'];
 
-        return $modelClass::query()->find($id);
+        $query = $modelClass::query();
+        if ($module === 'promotions') {
+            $query->with(['category']);
+        }
+
+        return $query->find($id);
     }
 
     public function makeResource(string $module, Model $record): JsonResource
