@@ -18,6 +18,8 @@ class StoreQuestionnaireApiRequest extends FormRequest
 
     public const PAYMENTS = ['Tunai', 'BPJS Kesehatan', 'Asuransi', 'Jaminan Perusahaan'];
 
+    public const SOURCES = ['qr_barcode', 'web_public'];
+
     public function authorize(): bool
     {
         return true;
@@ -47,7 +49,7 @@ class StoreQuestionnaireApiRequest extends FormRequest
                 ? ['required', 'string', 'min:3', 'max:3000']
                 : ['nullable', 'string', 'max:3000'],
             'locale' => ['nullable', 'string', 'in:id,en'],
-            'source' => ['nullable', 'string', 'in:qr_barcode'],
+            'source' => ['nullable', 'string', Rule::in(self::SOURCES)],
             'submitted_at' => ['nullable', 'date'],
         ];
 

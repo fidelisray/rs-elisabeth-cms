@@ -8,6 +8,7 @@ use App\Exceptions\ExportAbortedException;
 use Illuminate\Support\Facades\RateLimiter;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\XLSX\Options as XlsxOptions;
 use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -121,6 +122,35 @@ class SpreadsheetExportWriter
                 }
             }
 
+            $writer->close();
+        } catch (Throwable $e) {
+            @unlink($xlsxPath);
+
+            throw $e;
+        }
+
+        return response()->download($xlsxPath, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Bangun workbook XLSX terkustomisasi (merge cell, formula aktif, format angka, lebar kolom).
+     *
+     * @param  callable(XlsxWriter, XlsxOptions): void  $builder
+     */
+    public function downloadStyledWorkbook(string $filename, callable $builder): BinaryFileResponse
+    {
+        $tmpFile = tempnam(sys_get_temp_dir(), 'rse_export_xlsx_');
+        $xlsxPath = $tmpFile.'.xlsx';
+        @unlink($tmpFile);
+
+        $options = new XlsxOptions;
+        $writer = new XlsxWriter($options);
+
+        try {
+            $writer->openToFile($xlsxPath);
+            $builder($writer, $options);
             $writer->close();
         } catch (Throwable $e) {
             @unlink($xlsxPath);

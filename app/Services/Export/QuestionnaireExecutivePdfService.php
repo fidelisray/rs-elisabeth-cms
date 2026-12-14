@@ -10,6 +10,7 @@ use App\Models\QuestionnaireResponse;
 use App\Models\User;
 use App\Services\FeedbackService;
 use App\Services\QuestionnaireAnalyticsService;
+use App\Services\QuestionnaireMonthlyMatrixService;
 use App\Support\QuestionnaireDefinition;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -17,13 +18,9 @@ use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Laporan Eksekutif PDF Kepuasan Pasien per Unit Layanan (0 PII).
- *
- * ATURAN KEAMANAN:
- * - Membutuhkan permission Export:QuestionnaireResponse (via QuestionnaireResponsePolicy::export).
- * - Kolom teks bebas `suggestions` tidak pernah dibaca atau ditampilkan di PDF eksekutif
- *   guna mencegah kebocoran tidak sengaja identitas pasien.
- * - Seluruh label pertanyaan dan unit layanan baku Bahasa Indonesia untuk STARKES/SNARS.
+ * Laporan Eksekutif PDF Kepuasan Pasien (0 PII):
+ * - Mode 1 (A4 Portrait): Laporan Eksekutif Periode (Bagian 1-4 + Bagian 5 rincian 45 butir per 13 dimensi & Likert 1-4).
+ * - Mode 2 (A4 Landscape): Laporan Matriks Capaian Tahunan (Jan-Des) format Departemen Marketing.
  */
 class QuestionnaireExecutivePdfService
 {
@@ -31,9 +28,12 @@ class QuestionnaireExecutivePdfService
         private readonly ExecutivePdfWriter $pdfWriter,
         private readonly ExecutivePdfPeriodResolver $periodResolver,
         private readonly ExecutivePdfSvgChartBuilder $chartBuilder,
+        private readonly QuestionnaireMonthlyMatrixService $matrixService,
     ) {}
 
     /**
+     * Mode 1: Unduh Laporan Eksekutif Periode (A4 Portrait).
+     *
      * @param  Builder<QuestionnaireResponse>  $tableFilteredQuery
      * @param  array<string, mixed>  $safeTableFilters
      *
@@ -84,11 +84,119 @@ class QuestionnaireExecutivePdfService
         $unitSlug = $normalizedUnit ?? 'semua-unit';
         $filename = 'laporan-kepuasan-pasien-'.$unitSlug.'-'.$now->format('Ymd-His').'.pdf';
 
-        return $this->pdfWriter->download('pdf.questionnaire-executive-report', $reportData, $filename);
+        return $this->pdfWriter->download('pdf.questionnaire-executive-report', $reportData, $filename, 'portrait');
     }
 
     /**
-     * Susun payload agregat non-PII (juga digunakan untuk inspeksi konten teruji tanpa PII).
+     * Mode 2: Unduh Laporan Matriks Capaian Tahunan Jan-Des (A4 Landscape, 0 PII).
+     *
+     * @throws ExportAbortedException
+     */
+    public function exportAnnualMatrix(
+        int $year,
+        User $actor,
+        ?string $selectedUnit = null,
+        ?string $sourceFilter = null,
+        bool $includeBaseline = true,
+        bool $includeSignature = true,
+        ?Carbon $referenceNow = null,
+    ): StreamedResponse {
+        Gate::forUser($actor)->authorize('export', QuestionnaireResponse::class);
+
+        $reportData = $this->buildAnnualMatrixData(
+            year: $year,
+            actor: $actor,
+            selectedUnit: $selectedUnit,
+            sourceFilter: $sourceFilter,
+            includeBaseline: $includeBaseline,
+            includeSignature: $includeSignature,
+            referenceNow: $referenceNow,
+        );
+
+        $matrix = $reportData['matrix'];
+        $guardCount = ! empty($matrix['summary']['has_any_data'])
+            ? max(1, (int) $matrix['summary']['total_live_responses'])
+            : 0;
+        $this->pdfWriter->enforceGuards($actor->id, $guardCount);
+
+        $normalizedUnit = $this->normalizeUnit($selectedUnit);
+        $normalizedSource = QuestionnaireMonthlyMatrixService::normalizeSource($sourceFilter);
+
+        AuditLog::record('report.exported', null, [
+            'module' => 'questionnaires',
+            'format' => 'pdf',
+            'report_type' => 'annual_matrix',
+            'year' => $year,
+            'row_count' => (int) $matrix['summary']['total_live_responses'],
+            'include_baseline' => $includeBaseline && $normalizedSource === 'all',
+            'include_signature' => $includeSignature,
+            'filters' => array_filter([
+                'questionnaire_type' => $normalizedUnit,
+                'source' => $normalizedSource !== 'all' ? $normalizedSource : null,
+            ], static fn ($v): bool => $v !== null),
+        ]);
+
+        $timezone = (string) config('app.timezone', 'Asia/Jakarta');
+        $now = ($referenceNow ? $referenceNow->copy() : now())->timezone($timezone);
+        $unitSlug = $normalizedUnit ?? 'semua-unit';
+        $filename = "laporan-matriks-kepuasan-{$year}-{$unitSlug}-".$now->format('Ymd-His').'.pdf';
+
+        return $this->pdfWriter->download('pdf.questionnaire-annual-matrix-report', $reportData, $filename, 'landscape');
+    }
+
+    /**
+     * Susun payload agregat non-PII untuk Mode 2 (Laporan Matriks Tahunan Landscape).
+     *
+     * @return array<string, mixed>
+     */
+    public function buildAnnualMatrixData(
+        int $year,
+        User $actor,
+        ?string $selectedUnit = null,
+        ?string $sourceFilter = null,
+        bool $includeBaseline = true,
+        bool $includeSignature = true,
+        ?Carbon $referenceNow = null,
+    ): array {
+        Gate::forUser($actor)->authorize('export', QuestionnaireResponse::class);
+
+        $timezone = (string) config('app.timezone', 'Asia/Jakarta');
+        $now = ($referenceNow ? $referenceNow->copy() : now())->timezone($timezone);
+        $normalizedUnit = $this->normalizeUnit($selectedUnit);
+        $normalizedSource = QuestionnaireMonthlyMatrixService::normalizeSource($sourceFilter);
+
+        $matrix = $this->matrixService->buildAnnualReport(
+            year: $year,
+            unit: $normalizedUnit,
+            source: $normalizedSource,
+            includeBaseline: $includeBaseline,
+        );
+
+        $unitScopeText = $normalizedUnit !== null
+            ? 'Unit Layanan: '.QuestionnaireResponse::TYPES[$normalizedUnit]
+            : 'Seluruh Unit Layanan (Rawat Jalan, Rawat Inap, IGD)';
+
+        $sourceText = match ($normalizedSource) {
+            'qr_barcode' => 'Kanal: Kode QR',
+            'web_public' => 'Kanal: Website Langsung',
+            default => 'Kanal: Semua Kanal (QR & Website)',
+        };
+
+        return [
+            'documentTitle' => "Laporan Matriks Capaian Kepuasan Pasien Tahun {$year}",
+            'documentSubtitle' => 'Rekap Bulanan Respon Positif (%) per Unit & 13 Dimensi Pelayanan (Agregat Tanpa Data Pribadi)',
+            'periodLabel' => "Januari s.d. Desember {$year} (WIB)",
+            'scopeDescription' => "{$unitScopeText} | {$sourceText}",
+            'printedAtLabel' => ExecutivePdfPeriodResolver::formatDateTimeBaku($now),
+            'printedDateOnly' => ExecutivePdfPeriodResolver::formatDateBaku($now),
+            'printedBy' => $actor->name ?: $actor->email,
+            'includeSignature' => $includeSignature,
+            'matrix' => $matrix,
+        ];
+    }
+
+    /**
+     * Susun payload agregat non-PII untuk Mode 1 (Laporan Eksekutif Periode Portrait).
      *
      * @param  Builder<QuestionnaireResponse>  $tableFilteredQuery
      * @param  array<string, mixed>  $safeTableFilters
@@ -194,6 +302,8 @@ class QuestionnaireExecutivePdfService
         $totalResponses = 0;
         $totalPositiveAnswers = 0;
         $totalAnswers = 0;
+        $grandScoreSum = 0;
+        $grandScoredTotal = 0;
 
         $unitStats = [];
         foreach (QuestionnaireAnalyticsService::UNIT_ORDER as $unitKey) {
@@ -203,6 +313,9 @@ class QuestionnaireExecutivePdfService
                 'count' => 0,
                 'positive' => 0,
                 'total' => 0,
+                'score_sum' => 0,
+                'scored_total' => 0,
+                'scale_counts' => [1 => 0, 2 => 0, 3 => 0, 4 => 0],
                 'aspects' => [],
             ];
         }
@@ -220,7 +333,6 @@ class QuestionnaireExecutivePdfService
             $pos = (int) $response->positive_answers_count;
             $tot = (int) $response->total_answers_count;
 
-            // Fallback bila kolom precomputed belum terisi pada data lama
             if ($tot === 0 && is_array($response->ratings) && $response->ratings !== []) {
                 foreach ($response->ratings as $scale) {
                     $tot++;
@@ -242,11 +354,31 @@ class QuestionnaireExecutivePdfService
                 foreach ((array) ($response->ratings ?? []) as $code => $scale) {
                     $codeKey = (string) $code;
                     if (! isset($unitStats[$unitKey]['aspects'][$codeKey])) {
-                        $unitStats[$unitKey]['aspects'][$codeKey] = ['positive' => 0, 'total' => 0];
+                        $unitStats[$unitKey]['aspects'][$codeKey] = [
+                            'positive' => 0,
+                            'total' => 0,
+                            'score_sum' => 0,
+                            'scored_total' => 0,
+                            'counts' => [1 => 0, 2 => 0, 3 => 0, 4 => 0],
+                        ];
                     }
                     $unitStats[$unitKey]['aspects'][$codeKey]['total']++;
                     if (in_array($scale, FeedbackService::POSITIVE_SCALES, true)) {
                         $unitStats[$unitKey]['aspects'][$codeKey]['positive']++;
+                    }
+
+                    $score = QuestionnaireDefinition::scoreForAnswer($scale);
+                    if ($score !== null) {
+                        $unitStats[$unitKey]['aspects'][$codeKey]['counts'][$score]++;
+                        $unitStats[$unitKey]['aspects'][$codeKey]['score_sum'] += $score;
+                        $unitStats[$unitKey]['aspects'][$codeKey]['scored_total']++;
+
+                        $unitStats[$unitKey]['scale_counts'][$score]++;
+                        $unitStats[$unitKey]['score_sum'] += $score;
+                        $unitStats[$unitKey]['scored_total']++;
+
+                        $grandScoreSum += $score;
+                        $grandScoredTotal++;
                     }
                 }
             }
@@ -271,6 +403,7 @@ class QuestionnaireExecutivePdfService
         }
 
         $overallPercent = $totalAnswers > 0 ? (int) round(($totalPositiveAnswers / $totalAnswers) * 100) : null;
+        $overallAverageScore = $grandScoredTotal > 0 ? round($grandScoreSum / $grandScoredTotal, 2) : null;
         $targetPercent = $this->resolveTargetPercent();
 
         $visibleUnitKeys = $normalizedUnit !== null
@@ -287,16 +420,21 @@ class QuestionnaireExecutivePdfService
         $unitChartItems = [];
         $activeUnits = [];
         $unitAspects = [];
+        $unitQuestionDetails = [];
 
         foreach ($visibleUnitKeys as $unitKey) {
             $stat = $unitStats[$unitKey];
             $pct = $stat['total'] > 0 ? (int) round(($stat['positive'] / $stat['total']) * 100) : null;
+            $unitAvg = $stat['scored_total'] > 0 ? round($stat['score_sum'] / $stat['scored_total'], 2) : null;
+            $unitAvgLabel = $unitAvg !== null ? $this->formatIndonesianDecimal($unitAvg) : null;
 
             $unitRows[] = [
                 'key' => $unitKey,
                 'label' => $stat['label'],
                 'count' => $stat['count'],
                 'percent' => $pct,
+                'average_score' => $unitAvg,
+                'average_label' => $unitAvgLabel,
             ];
 
             $unitChartItems[] = [
@@ -316,9 +454,14 @@ class QuestionnaireExecutivePdfService
                     'unit_label' => $stat['label'],
                     'count' => $stat['count'],
                     'percent' => $pct,
+                    'average_score' => $unitAvg,
+                    'average_label' => $unitAvgLabel,
                     'breakdown' => $this->buildAspectHighlights($stat['aspects']),
                 ];
             }
+
+            // Bagian 5 menyertakan seluruh unit terlihat (termasuk n=0 dengan status kosong eksplisit).
+            $unitQuestionDetails[] = $this->buildUnitQuestionDetails($unitKey, $stat, $pct, $unitAvg, $unitAvgLabel);
         }
 
         $bestUnit = null;
@@ -354,6 +497,8 @@ class QuestionnaireExecutivePdfService
             'kpi' => [
                 'total_responses' => $totalResponses,
                 'overall_percent' => $overallPercent,
+                'overall_average_score' => $overallAverageScore,
+                'overall_average_label' => $overallAverageScore !== null ? $this->formatIndonesianDecimal($overallAverageScore) : null,
                 'target_percent' => $targetPercent,
                 'best_unit' => $bestUnit,
                 'lowest_unit' => $lowestUnit,
@@ -372,7 +517,171 @@ class QuestionnaireExecutivePdfService
                 'gender' => $this->formatDemographicRows($byGender, $totalResponses),
             ],
             'unitAspects' => $unitAspects,
+            'unitQuestionDetails' => $unitQuestionDetails,
         ];
+    }
+
+    /**
+     * Susun rincian seluruh butir pertanyaan per unit dikelompokkan dalam 13 dimensi resmi.
+     *
+     * @param  array<string, mixed>  $stat
+     * @return array<string, mixed>
+     */
+    private function buildUnitQuestionDetails(
+        string $unitKey,
+        array $stat,
+        ?int $unitPercent,
+        ?float $unitAverage,
+        ?string $unitAverageLabel,
+    ): array {
+        $aspects = (array) $stat['aspects'];
+        $seenCodes = [];
+        $dimensions = [];
+        $flatQuestions = [];
+        $number = 0;
+
+        foreach (QuestionnaireDefinition::dimensionsForUnit($unitKey) as $dim) {
+            $dimQuestions = [];
+            foreach ($dim['items'] as $itemDef) {
+                $number++;
+                $code = $itemDef['code'];
+                $seenCodes[$code] = true;
+                $row = $this->formatDetailQuestionRow(
+                    number: $number,
+                    code: $code,
+                    label: $itemDef['statement'],
+                    scaleType: $itemDef['scale'],
+                    aspectStat: $aspects[$code] ?? null,
+                );
+                $dimQuestions[] = $row;
+                $flatQuestions[] = $row;
+            }
+
+            $dimensions[] = [
+                'key' => $dim['key'],
+                'label' => $dim['label'],
+                'questions' => $dimQuestions,
+            ];
+        }
+
+        // Sertakan kode historis tambahan (jika ada pada data lama) agar nol data terbuang.
+        $extraQuestions = [];
+        foreach ($aspects as $code => $aspectStat) {
+            if (isset($seenCodes[$code])) {
+                continue;
+            }
+            $number++;
+            $row = $this->formatDetailQuestionRow(
+                number: $number,
+                code: (string) $code,
+                label: QuestionnaireDefinition::label((string) $code),
+                scaleType: 'legacy',
+                aspectStat: $aspectStat,
+            );
+            $extraQuestions[] = $row;
+            $flatQuestions[] = $row;
+        }
+        if ($extraQuestions !== []) {
+            $dimensions[] = [
+                'key' => 'legacy_other',
+                'label' => 'Butir Tambahan / Historis',
+                'questions' => $extraQuestions,
+            ];
+        }
+
+        $unitScoredTotal = (int) $stat['scored_total'];
+        $summaryCounts = [];
+        for ($score = 1; $score <= 4; $score++) {
+            $cnt = (int) ($stat['scale_counts'][$score] ?? 0);
+            $summaryCounts[$score] = [
+                'count' => $cnt,
+                'percent' => $unitScoredTotal > 0 ? (int) round(($cnt / $unitScoredTotal) * 100) : 0,
+            ];
+        }
+
+        return [
+            'key' => $unitKey,
+            'label' => $stat['label'],
+            'report_header' => QuestionnaireDefinition::UNIT_REPORT_HEADERS[$unitKey] ?? strtoupper($unitKey),
+            'question_count' => count(QuestionnaireDefinition::QUESTIONS[$unitKey] ?? []),
+            'count' => (int) $stat['count'],
+            'percent' => $unitPercent,
+            'average_score' => $unitAverage,
+            'average_label' => $unitAverageLabel,
+            'is_empty' => (int) $stat['count'] === 0,
+            'dimensions' => $dimensions,
+            'questions' => $flatQuestions,
+            'summary_row' => [
+                'total_answers' => $unitScoredTotal,
+                'counts' => $summaryCounts,
+                'average_score' => $unitAverage,
+                'average_label' => $unitAverageLabel ?? '-',
+                'positive_percent' => $unitPercent,
+                'tone' => $this->toneForAverage($unitAverage),
+            ],
+        ];
+    }
+
+    /**
+     * @param  array{positive: int, total: int, score_sum: int, scored_total: int, counts: array<int, int>}|null  $aspectStat
+     * @return array<string, mixed>
+     */
+    private function formatDetailQuestionRow(
+        int $number,
+        string $code,
+        string $label,
+        string $scaleType,
+        ?array $aspectStat,
+    ): array {
+        $total = (int) ($aspectStat['total'] ?? 0);
+        $positive = (int) ($aspectStat['positive'] ?? 0);
+        $scoredTotal = (int) ($aspectStat['scored_total'] ?? 0);
+        $scoreSum = (int) ($aspectStat['score_sum'] ?? 0);
+        $rawCounts = $aspectStat['counts'] ?? [1 => 0, 2 => 0, 3 => 0, 4 => 0];
+
+        $counts = [];
+        for ($score = 1; $score <= 4; $score++) {
+            $cnt = (int) ($rawCounts[$score] ?? 0);
+            $counts[$score] = [
+                'count' => $cnt,
+                'percent' => $scoredTotal > 0 ? (int) round(($cnt / $scoredTotal) * 100) : 0,
+            ];
+        }
+
+        $avg = $scoredTotal > 0 ? round($scoreSum / $scoredTotal, 2) : null;
+        $posPct = $total > 0 ? (int) round(($positive / $total) * 100) : null;
+
+        return [
+            'number' => $number,
+            'code' => $code,
+            'label' => $label,
+            'scale_type' => $scaleType,
+            'total' => $total,
+            'counts' => $counts,
+            'average_score' => $avg,
+            'average_label' => $avg !== null ? $this->formatIndonesianDecimal($avg) : '-',
+            'positive_percent' => $posPct,
+            'tone' => $this->toneForAverage($avg),
+        ];
+    }
+
+    private function toneForAverage(?float $average): string
+    {
+        if ($average === null) {
+            return 'muted';
+        }
+
+        return match (true) {
+            $average >= 3.25 => 'ok',
+            $average >= 2.50 => 'neutral',
+            $average >= 1.75 => 'warn',
+            default => 'danger',
+        };
+    }
+
+    private function formatIndonesianDecimal(float $value): string
+    {
+        return number_format($value, 2, ',', '');
     }
 
     /**

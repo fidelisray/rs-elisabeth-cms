@@ -253,4 +253,51 @@ class FeedbackQuestionnaireApiTest extends TestCase
         $questionnaire->delete();
         $this->assertSoftDeleted('questionnaire_responses', ['id' => $questionnaire->id]);
     }
+
+    public function test_questionnaire_schema_endpoint_returns_all_45_items_and_13_dimensions(): void
+    {
+        $this->getJson('/api/v1/cms/questionnaires/schema')->assertStatus(401);
+
+        $response = $this->withHmac()->getJson('/api/v1/cms/questionnaires/schema');
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonStructure([
+                'success',
+                'data' => [
+                    'version_hash',
+                    'scales',
+                    'demographics',
+                    'allowed_sources',
+                    'units' => ['rawat-jalan', 'rawat-inap', 'igd'],
+                ],
+            ]);
+
+        $data = $response->json('data');
+        $this->assertContains('qr_barcode', $data['allowed_sources']);
+        $this->assertContains('web_public', $data['allowed_sources']);
+        $this->assertCount(11, $data['units']['rawat-jalan']['questions']);
+        $this->assertCount(19, $data['units']['rawat-inap']['questions']);
+        $this->assertCount(15, $data['units']['igd']['questions']);
+
+        $totalDimensions = count($data['units']['rawat-jalan']['dimensions'])
+            + count($data['units']['rawat-inap']['dimensions'])
+            + count($data['units']['igd']['dimensions']);
+        $this->assertSame(13, $totalDimensions);
+    }
+
+    public function test_questionnaire_accepts_web_public_source_and_normalizes_submitted_at_to_wib(): void
+    {
+        // 2026-08-31T18:30:00Z = 2026-09-01 01:30:00 WIB (cut-off bulan September).
+        $response = $this->signedPost('/api/v1/cms/questionnaires/rawat-jalan', $this->questionnairePayload([
+            'source' => 'web_public',
+            'submitted_at' => '2026-08-31T18:30:00Z',
+        ], 'rawat-jalan'));
+
+        $response->assertCreated()->assertJsonPath('success', true);
+
+        $stored = QuestionnaireResponse::query()->latest('id')->firstOrFail();
+        $this->assertSame('web_public', $stored->source);
+        $this->assertSame('2026-09-01 01:30:00', $stored->submitted_at?->format('Y-m-d H:i:s'));
+    }
 }

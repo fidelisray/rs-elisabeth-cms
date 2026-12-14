@@ -45,23 +45,7 @@ class QuestionnaireResponsePresenter
 
     public static function scoreForAnswer(mixed $answer): ?int
     {
-        if (! is_string($answer)) {
-            return null;
-        }
-
-        $trimmed = trim($answer);
-        if ($trimmed === '') {
-            return null;
-        }
-
-        foreach (QuestionnaireDefinition::SCALES as $scaleLabels) {
-            $index = array_search($trimmed, $scaleLabels, true);
-            if ($index !== false) {
-                return (int) $index + 1;
-            }
-        }
-
-        return null;
+        return QuestionnaireDefinition::scoreForAnswer($answer);
     }
 
     public static function toneForScore(?int $score): string

@@ -44,18 +44,19 @@ class ExecutivePdfWriter
     }
 
     /**
-     * Render Blade view menjadi bytes PDF A4 Portrait yang siap diunduh atau diverifikasi.
+     * Render Blade view menjadi bytes PDF A4 (portrait atau landscape) yang siap diunduh atau diverifikasi.
      *
      * @param  array<string, mixed>  $data
      */
-    public function renderPdfBytes(string $view, array $data): string
+    public function renderPdfBytes(string $view, array $data, string $orientation = 'portrait'): string
     {
+        $normalizedOrientation = $orientation === 'landscape' ? 'landscape' : 'portrait';
         $payload = array_merge($data, [
             'logoDataUri' => $this->resolveHospitalLogoDataUri(),
         ]);
 
         $pdf = Pdf::loadView($view, $payload)
-            ->setPaper('a4', 'portrait')
+            ->setPaper('a4', $normalizedOrientation)
             ->setOptions([
                 'defaultFont' => 'DejaVu Sans',
                 'isRemoteEnabled' => false,
@@ -95,9 +96,9 @@ class ExecutivePdfWriter
     /**
      * @param  array<string, mixed>  $data
      */
-    public function download(string $view, array $data, string $filename): StreamedResponse
+    public function download(string $view, array $data, string $filename, string $orientation = 'portrait'): StreamedResponse
     {
-        $bytes = $this->renderPdfBytes($view, $data);
+        $bytes = $this->renderPdfBytes($view, $data, $orientation);
 
         return response()->streamDownload(static function () use ($bytes): void {
             echo $bytes;

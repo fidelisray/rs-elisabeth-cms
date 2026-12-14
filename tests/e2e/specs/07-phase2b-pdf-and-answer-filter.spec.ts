@@ -27,7 +27,7 @@ test.describe('Phase 2B: Module Executive PDF Reports & Dynamic Form Answer-Valu
             await page.keyboard.press('Escape');
             await expect(feedbackModal).toBeHidden();
 
-            // 2. Kuesioner Kepuasan: tombol Laporan PDF tampil dan membuka modal periode & tanda tangan.
+            // 2. Kuesioner Kepuasan: tombol Laporan PDF tampil dan membuka modal dua mode PDF (Portrait & Landscape).
             await page.goto('/admin/questionnaires', { waitUntil: 'networkidle' });
             const questPdfBtn = page.getByRole('button', { name: /Laporan PDF|PDF Report/i }).first();
             await expect(questPdfBtn).toBeVisible();
@@ -35,10 +35,54 @@ test.describe('Phase 2B: Module Executive PDF Reports & Dynamic Form Answer-Valu
 
             const questModal = page.locator('.fi-modal-window').last();
             await expect(questModal).toBeVisible();
+            await expect(questModal).toContainText(/Mode Laporan PDF|PDF Report Mode/i);
             await expect(questModal).toContainText(/Periode Laporan|Report Period/i);
             await expect(questModal).toContainText(/Komite Mutu|Quality Committee/i);
             await page.keyboard.press('Escape');
             await expect(questModal).toBeHidden();
+
+            // 3. Halaman Analisa Bulanan (/admin/questionnaires/analytics): 3 tab, WCAG AA Light/Dark, & 390px mobile zero overflow.
+            await page.goto('/admin/questionnaires/analytics', { waitUntil: 'networkidle' });
+            await expect(page.locator('[data-rse-questionnaire-analytics]')).toBeVisible();
+            await expect(page.locator('[data-rse-analytics-tab="matrix"]')).toHaveAttribute('aria-selected', 'true');
+            await expect(page.locator('[data-rse-matrix-unit="rawat-jalan"]')).toBeVisible();
+
+            // Uji perpindahan tab Demografi & Skor Likert serta Tinjauan Saran Pasien.
+            await page.locator('[data-rse-analytics-tab="demographics"]').click();
+            await expect(page.locator('[data-rse-analytics-tab="demographics"]')).toHaveAttribute('aria-selected', 'true');
+            await page.locator('[data-rse-analytics-tab="suggestions"]').click();
+            await expect(page.locator('[data-rse-analytics-tab="suggestions"]')).toHaveAttribute('aria-selected', 'true');
+            await page.locator('[data-rse-analytics-tab="matrix"]').click();
+            await expect(page.locator('[data-rse-analytics-tab="matrix"]')).toHaveAttribute('aria-selected', 'true');
+
+            // WCAG AA Light & Dark Mode
+            await auditWcagAA(page, 'Questionnaire Monthly Analytics Light');
+            await page.evaluate(() => {
+                localStorage.setItem('theme', 'dark');
+            });
+            await page.reload({ waitUntil: 'networkidle' });
+            await expect
+                .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
+                .toBe(true);
+            await auditWcagAA(page, 'Questionnaire Monthly Analytics Dark');
+
+            // Reflow mobile 390x844 tanpa horizontal overflow di level halaman (tabel scroll internal di .rse-ma-scroll)
+            await page.evaluate(() => {
+                localStorage.setItem('theme', 'light');
+            });
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.reload({ waitUntil: 'networkidle' });
+
+            const analyticsOverflow = await page.evaluate(() => ({
+                scrollWidth: document.documentElement.scrollWidth,
+                innerWidth: window.innerWidth,
+            }));
+            expect(
+                analyticsOverflow.scrollWidth,
+                `Horizontal overflow on /admin/questionnaires/analytics at 390px (${analyticsOverflow.scrollWidth} > ${analyticsOverflow.innerWidth})`,
+            ).toBeLessThanOrEqual(analyticsOverflow.innerWidth + 2);
+
+            await page.setViewportSize({ width: 1280, height: 900 });
 
             errors.assertZeroErrors();
         });

@@ -361,7 +361,7 @@ class AuditedExportsTest extends TestCase
             $this->addToAssertionCount(1);
         }
 
-        // 2. Super Admin — Semua Layanan (XLSX) -> 3 worksheet terpisah (IGD, Rawat Jalan, Rawat Inap).
+        // 2. Super Admin — Semua Layanan (XLSX) -> 1 workbook 5 sheet (Matriks Bulanan, Demografi & Likert, IGD, Rawat Jalan, Rawat Inap).
         $this->actingAs($this->superAdmin);
 
         $allUnitsXlsx = app(QuestionnaireExportService::class)->export(
@@ -370,10 +370,13 @@ class AuditedExportsTest extends TestCase
             'xlsx',
             null,
             ['has_search_query' => false],
+            2026,
         );
 
         $sheets = $this->readXlsxSheets($allUnitsXlsx);
-        $this->assertSame(['IGD', 'Rawat Jalan', 'Rawat Inap'], array_keys($sheets));
+        $this->assertSame(['Matriks Bulanan', 'Demografi & Likert', 'IGD', 'Rawat Jalan', 'Rawat Inap'], array_keys($sheets));
+        $this->assertNotEmpty($sheets['Matriks Bulanan']);
+        $this->assertNotEmpty($sheets['Demografi & Likert']);
 
         // IGD: 7 kolom dasar + 15 pertanyaan + 1 Saran = 23 kolom; Skor Kepuasan (%) = integer 100.
         $this->assertCount(2, $sheets['IGD']);
@@ -424,9 +427,10 @@ class AuditedExportsTest extends TestCase
                 'xlsx',
                 'igd',
                 ['questionnaire_type' => 'igd'],
+                2026,
             )
         );
-        $this->assertSame(['IGD'], array_keys($singleUnitSheets));
+        $this->assertSame(['Matriks Bulanan', 'Demografi & Likert', 'IGD'], array_keys($singleUnitSheets));
         $this->assertCount(23, $singleUnitSheets['IGD'][0]);
 
         $auditLog = AuditLog::where('action', 'report.exported')

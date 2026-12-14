@@ -7,6 +7,7 @@ use App\Models\Concerns\TracksAuditUsers;
 use App\Services\DashboardKpiService;
 use App\Services\FeedbackService;
 use App\Services\QuestionnaireAnalyticsService;
+use App\Services\QuestionnaireMonthlyMatrixService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -84,6 +85,7 @@ class QuestionnaireResponse extends Model
 
         $invalidate = static function (): void {
             QuestionnaireAnalyticsService::invalidateCache();
+            QuestionnaireMonthlyMatrixService::invalidateCache();
             DashboardKpiService::invalidateCache();
         };
 

@@ -11,6 +11,7 @@ use App\Filament\Resources\Feedbacks\Pages\ListFeedbacks;
 use App\Filament\Resources\Questionnaires\Pages\ListQuestionnaires;
 use App\Models\AuditLog;
 use App\Models\Feedback;
+use App\Models\QuestionnaireMonthlyBaseline;
 use App\Models\QuestionnaireResponse;
 use App\Models\User;
 use App\Services\Export\ExecutivePdfPeriodResolver;
@@ -391,12 +392,19 @@ class ExecutivePdfReportTest extends TestCase
 
         $this->assertSame(2, $data['kpi']['total_responses']);
         $this->assertSame(85, $data['kpi']['target_percent']);
+        $this->assertNotNull($data['kpi']['overall_average_score']);
         $this->assertSame('Rawat Jalan', $data['kpi']['best_unit']['label']);
         $this->assertSame('IGD', $data['kpi']['lowest_unit']['label']);
         $this->assertSame('Harian', $data['trendGranularityLabel']);
         $this->assertCount(2, $data['unitAspects']);
+        $this->assertCount(3, $data['unitQuestionDetails']);
         $this->assertStringStartsWith('data:image/svg+xml;base64,', $data['unitChartSvg']);
         $this->assertStringStartsWith('data:image/svg+xml;base64,', $data['trendChartSvg']);
+
+        // Rawat Inap tidak memiliki responden pada periode ini -> tetap muncul di Bagian 5 dengan status kosong eksplisit.
+        $ranapDetail = collect($data['unitQuestionDetails'])->firstWhere('key', 'rawat-inap');
+        $this->assertNotNull($ranapDetail);
+        $this->assertTrue($ranapDetail['is_empty']);
 
         $writer = app(ExecutivePdfWriter::class);
         $html = view('pdf.questionnaire-executive-report', array_merge($data, [
@@ -406,6 +414,9 @@ class ExecutivePdfReportTest extends TestCase
         $this->assertStringNotContainsString('SARAN_BEBAS_PASIEN_08123456789', $html);
         $this->assertStringNotContainsString('SARAN_RAWAT_JALAN_RAHASIA_999', $html);
         $this->assertStringContainsString('Target Mutu RS: 85%', $html);
+        $this->assertStringContainsString('5. Rincian Seluruh Butir Pertanyaan per Unit Layanan', $html);
+        $this->assertStringContainsString('Total / Rata-rata Unit', $html);
+        $this->assertStringContainsString('Belum ada responden pada unit Rawat Inap untuk periode laporan ini (n = 0).', $html);
 
         $response = $service->export(
             tableFilteredQuery: QuestionnaireResponse::query(),
@@ -446,5 +457,95 @@ class ExecutivePdfReportTest extends TestCase
         $this->actingAs($this->marketing);
         Livewire::test(ListFeedbacks::class)->assertActionHidden('exportPdf');
         Livewire::test(ListQuestionnaires::class)->assertActionHidden('exportPdf');
+    }
+
+    public function test_questionnaire_annual_matrix_landscape_pdf_enforces_rbac_renders_14_columns_and_zero_pii(): void
+    {
+        $now = Carbon::parse('2026-11-20 10:00:00', 'Asia/Jakarta');
+
+        $rjRatings = [];
+        foreach (QuestionnaireDefinition::QUESTIONS['rawat-jalan'] as $code => $scaleKey) {
+            $rjRatings[$code] = QuestionnaireDefinition::SCALES[$scaleKey][3];
+        }
+
+        QuestionnaireResponse::create([
+            'questionnaire_type' => 'rawat-jalan',
+            'age_group' => '15 - 64 tahun',
+            'gender' => 'Perempuan',
+            'payment_method' => 'BPJS Kesehatan',
+            'ratings' => $rjRatings,
+            'suggestions' => 'SARAN_RAHASIA_MATRIKS_LANDSCAPE_081234',
+            'locale' => 'id',
+            'source' => 'web_public',
+            'submitted_at' => '2026-06-15 10:00:00',
+        ]);
+
+        QuestionnaireMonthlyBaseline::create([
+            'year' => 2026,
+            'month' => 1,
+            'questionnaire_type' => 'rawat-jalan',
+            'question_code' => 'waiting_room_comfort',
+            'positive_percent' => 92.50,
+            'respondent_count' => 40,
+            'positive_count' => 37,
+            'source_note' => 'test_seed',
+        ]);
+
+        $service = app(QuestionnaireExecutivePdfService::class);
+
+        try {
+            $service->exportAnnualMatrix(2026, $this->marketing);
+            $this->fail('Expected AuthorizationException for user without Export:QuestionnaireResponse.');
+        } catch (AuthorizationException) {
+            $this->addToAssertionCount(1);
+        }
+
+        $this->actingAs($this->superAdmin);
+        $data = $service->buildAnnualMatrixData(
+            year: 2026,
+            actor: $this->superAdmin,
+            selectedUnit: 'rawat-jalan',
+            sourceFilter: 'all',
+            includeBaseline: true,
+            includeSignature: true,
+            referenceNow: $now,
+        );
+
+        $writer = app(ExecutivePdfWriter::class);
+        $html = view('pdf.questionnaire-annual-matrix-report', array_merge($data, [
+            'logoDataUri' => $writer->resolveHospitalLogoDataUri(),
+        ]))->render();
+
+        $this->assertStringContainsString('PERNYATAAN', $html);
+        $this->assertStringContainsString('RATA-RATA', $html);
+        $this->assertStringContainsString('Jumlah Responden (n)', $html);
+        $this->assertStringContainsString('[B]', $html);
+        $this->assertStringContainsString('92,5%', $html);
+        $this->assertStringNotContainsString('SARAN_RAHASIA_MATRIKS_LANDSCAPE_081234', $html);
+
+        $response = $service->exportAnnualMatrix(
+            year: 2026,
+            actor: $this->superAdmin,
+            selectedUnit: 'rawat-jalan',
+            sourceFilter: 'all',
+            includeBaseline: true,
+            includeSignature: true,
+            referenceNow: $now,
+        );
+
+        $this->assertInstanceOf(StreamedResponse::class, $response);
+        $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('laporan-matriks-kepuasan-2026-rawat-jalan-', (string) $response->headers->get('Content-Disposition'));
+
+        ob_start();
+        $response->sendContent();
+        $pdfBytes = (string) ob_get_clean();
+
+        $this->assertStringStartsWith('%PDF-', $pdfBytes);
+        $this->assertGreaterThan(1500, strlen($pdfBytes));
+
+        $audit = AuditLog::query()->where('action', 'report.exported')->latest('id')->firstOrFail();
+        $this->assertSame('annual_matrix', $audit->metadata['report_type'] ?? null);
+        $this->assertSame(2026, $audit->metadata['year'] ?? null);
     }
 }

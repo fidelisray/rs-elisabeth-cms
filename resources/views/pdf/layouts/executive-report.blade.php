@@ -204,7 +204,17 @@
         }
 
         .rse-badge-warn {
-            color: #b45309;
+            color: #92400e;
+            font-weight: bold;
+        }
+
+        .rse-badge-danger {
+            color: #9f1239;
+            font-weight: bold;
+        }
+
+        .rse-badge-neutral {
+            color: #0f172a;
             font-weight: bold;
         }
 
@@ -253,8 +263,213 @@
         }
 
         .rse-muted {
-            color: #64748b;
+            color: #475569;
             font-size: 8pt;
+        }
+
+        /* Bagian 5 Portrait: Rincian seluruh butir per unit & 13 dimensi */
+        .rse-unit-sheet {
+            page-break-before: always;
+        }
+
+        .rse-unit-banner {
+            background-color: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-left: 3px solid #095988;
+            padding: 6px 9px;
+            margin-bottom: 8px;
+        }
+
+        .rse-unit-banner-title {
+            font-size: 9.5pt;
+            font-weight: bold;
+            color: #0f172a;
+            margin: 0 0 2px 0;
+        }
+
+        .rse-unit-banner-meta {
+            font-size: 7.5pt;
+            color: #334155;
+            margin: 0;
+        }
+
+        .rse-detail-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 7.5pt;
+            margin-bottom: 8px;
+        }
+
+        .rse-detail-table thead {
+            display: table-header-group;
+        }
+
+        .rse-detail-table tbody tr {
+            page-break-inside: avoid;
+        }
+
+        .rse-detail-table th {
+            background-color: #f1f5f9;
+            color: #334155;
+            font-weight: bold;
+            text-align: left;
+            padding: 4px 5px;
+            border: 1px solid #cbd5e1;
+            line-height: 1.3;
+        }
+
+        .rse-detail-table td {
+            padding: 4px 5px;
+            border: 1px solid #e2e8f0;
+            vertical-align: top;
+            line-height: 1.35;
+        }
+
+        .rse-dim-row td {
+            background-color: #f8fafc;
+            color: #0f172a;
+            font-weight: bold;
+            font-size: 7.5pt;
+            padding: 4px 6px;
+            border-top: 1px solid #cbd5e1;
+            border-bottom: 1px solid #cbd5e1;
+        }
+
+        .rse-detail-summary-row td {
+            background-color: #f1f5f9;
+            color: #0f172a;
+            font-weight: bold;
+            border-top: 1.5px solid #94a3b8;
+        }
+
+        .rse-score-cell {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .rse-score-pct {
+            color: #475569;
+            font-size: 6.8pt;
+        }
+
+        .rse-empty-unit-box {
+            border: 1px solid #cbd5e1;
+            background-color: #f8fafc;
+            padding: 12px 14px;
+            color: #334155;
+            font-size: 8.5pt;
+            margin-bottom: 10px;
+        }
+
+        .rse-scale-legend {
+            font-size: 7pt;
+            color: #475569;
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 5px 8px;
+            margin-top: 4px;
+        }
+
+        /* Mode 2 Landscape: Matriks Capaian Tahunan 14 kolom monokrom */
+        .rse-matrix-unit {
+            margin-bottom: 12px;
+        }
+
+        .rse-matrix-unit--break {
+            page-break-before: always;
+        }
+
+        .rse-matrix-pdf-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 7pt;
+            table-layout: fixed;
+        }
+
+        .rse-matrix-pdf-table thead {
+            display: table-header-group;
+        }
+
+        .rse-matrix-pdf-table tbody tr {
+            page-break-inside: avoid;
+        }
+
+        .rse-matrix-pdf-table th,
+        .rse-matrix-pdf-table td {
+            border: 1px solid #cbd5e1;
+            padding: 3px 4px;
+            vertical-align: middle;
+            line-height: 1.25;
+        }
+
+        .rse-matrix-unit-header th {
+            background-color: #d0cece;
+            color: #0f172a;
+            font-size: 8pt;
+            font-weight: bold;
+            text-align: left;
+            padding: 5px 6px;
+        }
+
+        .rse-matrix-col-header th {
+            background-color: #e2e8f0;
+            color: #0f172a;
+            font-weight: bold;
+            text-align: center;
+            font-size: 6.8pt;
+        }
+
+        .rse-matrix-col-header th.rse-matrix-stmt-col {
+            text-align: left;
+            width: 35%;
+        }
+
+        .rse-matrix-n-row td {
+            background-color: #f8fafc;
+            color: #334155;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .rse-matrix-n-row td:first-child {
+            text-align: left;
+        }
+
+        .rse-matrix-dim-row td {
+            background-color: #f1f5f9;
+            color: #0f172a;
+            font-weight: bold;
+            text-align: left;
+        }
+
+        .rse-matrix-val {
+            text-align: right;
+            white-space: nowrap;
+            color: #0f172a;
+        }
+
+        .rse-matrix-empty {
+            text-align: center;
+            color: #475569;
+        }
+
+        .rse-matrix-avg-row td {
+            background-color: #e2e8f0;
+            color: #0f172a;
+            font-weight: bold;
+            border-top: 1.5px solid #64748b;
+        }
+
+        .rse-matrix-tag {
+            font-size: 5.8pt;
+            font-weight: normal;
+            color: #334155;
+        }
+
+        .rse-matrix-footnote {
+            font-size: 7pt;
+            color: #475569;
+            margin: 5px 0 0 0;
         }
     </style>
 </head>

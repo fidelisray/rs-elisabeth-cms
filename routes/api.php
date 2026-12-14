@@ -59,7 +59,8 @@ Route::prefix('v1/cms')
         // Kritik dan saran pasien (Web Frontend, POST). Body ikut ditandatangani HMAC.
         Route::post('/feedbacks', [FeedbackApiController::class, 'store']);
 
-        // Kuesioner kepuasan pasien. Jenis kuesioner dari URL: igd, rawat-jalan, rawat-inap.
+        // Kuesioner kepuasan pasien. Skema read-only (SSOT) & pengiriman per jenis unit.
+        Route::get('/questionnaires/schema', [QuestionnaireApiController::class, 'schema']);
         Route::post('/questionnaires/{type}', [QuestionnaireApiController::class, 'store'])
             ->where('type', 'igd|rawat-jalan|rawat-inap');
 

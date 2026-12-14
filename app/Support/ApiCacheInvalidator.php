@@ -37,6 +37,7 @@ class ApiCacheInvalidator
         'dynamic_forms' => 'rs_web_cms_api_dynamic_forms',
         'site_themes' => 'rs_web_cms_api_site_themes',
         'lead_topics' => 'rs_web_cms_api_lead_topics',
+        'questionnaires' => 'rs_web_cms_api_questionnaires',
     ];
 
     private const PAGINATED_MODULES = ['news', 'articles', 'promotions', 'online_libraries'];

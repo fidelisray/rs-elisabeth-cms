@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Questionnaires;
 
 use App\Enums\AdminNavigationGroup;
 use App\Filament\Resources\Questionnaires\Pages\ListQuestionnaires;
+use App\Filament\Resources\Questionnaires\Pages\ManageQuestionnaireAnalytics;
 use App\Filament\Resources\Questionnaires\Pages\ViewQuestionnaire;
 use App\Filament\Resources\Questionnaires\Support\QuestionnaireResponsePresenter;
 use App\Models\QuestionnaireResponse;
@@ -56,9 +57,25 @@ class QuestionnaireResource extends Resource
             TextColumn::make('age_group')->label(__('Usia')),
             TextColumn::make('gender')->label(__('Jenis kelamin')),
             TextColumn::make('payment_method')->label(__('Cara bayar')),
+            TextColumn::make('source')
+                ->label(__('Kanal'))
+                ->badge()
+                ->color(fn (?string $state): string => $state === 'web_public' ? 'info' : 'primary')
+                ->formatStateUsing(fn (?string $state): string => match ($state) {
+                    'web_public' => __('Website'),
+                    'qr_barcode' => __('Kode QR'),
+                    default => filled($state) ? (string) $state : '-',
+                })
+                ->toggleable(),
             TextColumn::make('submitted_at')->label(__('Dikirim'))->dateTime('d M Y H:i')->sortable(),
         ])->filters([
             SelectFilter::make('questionnaire_type')->label(__('Layanan'))->options(QuestionnaireResponse::TYPES),
+            SelectFilter::make('source')
+                ->label(__('Kanal Pengisian'))
+                ->options(fn (): array => [
+                    'qr_barcode' => __('Kode QR'),
+                    'web_public' => __('Website'),
+                ]),
             Filter::make('submitted_at')
                 ->label(__('Rentang Tanggal Kirim'))
                 ->schema([
@@ -152,6 +169,18 @@ class QuestionnaireResource extends Resource
                                             ->placeholder('-')
                                             ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
 
+                                        TextEntry::make('source')
+                                            ->label(__('Kanal'))
+                                            ->badge()
+                                            ->color(fn (?string $state): string => $state === 'web_public' ? 'info' : 'primary')
+                                            ->inlineLabel()
+                                            ->formatStateUsing(fn (?string $state): string => match ($state) {
+                                                'web_public' => __('Website'),
+                                                'qr_barcode' => __('Kode QR'),
+                                                default => filled($state) ? (string) $state : '-',
+                                            })
+                                            ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
+
                                         TextEntry::make('locale')
                                             ->label(__('Bahasa'))
                                             ->inlineLabel()
@@ -171,6 +200,10 @@ class QuestionnaireResource extends Resource
 
     public static function getPages(): array
     {
-        return ['index' => ListQuestionnaires::route('/'), 'view' => ViewQuestionnaire::route('/{record}')];
+        return [
+            'index' => ListQuestionnaires::route('/'),
+            'analytics' => ManageQuestionnaireAnalytics::route('/analytics'),
+            'view' => ViewQuestionnaire::route('/{record}'),
+        ];
     }
 }
