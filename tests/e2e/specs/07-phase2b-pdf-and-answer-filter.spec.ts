@@ -10,6 +10,7 @@ test.describe('Phase 2B: Module Executive PDF Reports & Dynamic Form Answer-Valu
 
         test('opens Executive PDF modal cleanly on Feedback & Questionnaires and enforces zero console errors', async ({ page }) => {
             test.skip(config.isExternalTarget, 'Phase 2B isolated fixture assertions only run in isolated E2E mode.');
+            test.setTimeout(90_000);
 
             const errors = attachErrorTracker(page);
 
@@ -56,6 +57,10 @@ test.describe('Phase 2B: Module Executive PDF Reports & Dynamic Form Answer-Valu
             await expect(page.locator('[data-rse-analytics-tab="matrix"]')).toHaveAttribute('aria-selected', 'true');
 
             // WCAG AA Light & Dark Mode
+            await page.evaluate(() => {
+                localStorage.setItem('theme', 'light');
+            });
+            await page.reload({ waitUntil: 'networkidle' });
             await auditWcagAA(page, 'Questionnaire Monthly Analytics Light');
             await page.evaluate(() => {
                 localStorage.setItem('theme', 'dark');
@@ -84,6 +89,99 @@ test.describe('Phase 2B: Module Executive PDF Reports & Dynamic Form Answer-Valu
 
             await page.setViewportSize({ width: 1280, height: 900 });
 
+            errors.assertZeroErrors();
+        });
+
+        test('renders Dual-Mode Category Chart (Per Dimensi & Per Periode) with WCAG AA Light/Dark and zero mobile 390px overflow', async ({ page }) => {
+            test.skip(config.isExternalTarget, 'Dual-Mode Category Chart assertions require isolated E2E fixture data.');
+
+            const errors = attachErrorTracker(page);
+
+            await page.goto('/admin/questionnaires', { waitUntil: 'networkidle' });
+
+            const trendChart = page.locator('[data-rse-satisfaction-chart="resource"]');
+            const categoryChart = page.locator('[data-rse-category-chart]');
+            await expect(trendChart).toBeVisible();
+            await expect(categoryChart).toBeVisible();
+
+            const trendBox = await trendChart.boundingBox();
+            const categoryBox = await categoryChart.boundingBox();
+            expect(trendBox).not.toBeNull();
+            expect(categoryBox).not.toBeNull();
+            expect((categoryBox?.y ?? 0) > (trendBox?.y ?? 0)).toBe(true);
+
+            // Ubah filter di grafik atas -> grafik kategori otomatis tersinkron.
+            await trendChart.locator('[data-rse-chart-period="month"]').click();
+            await expect(categoryChart).toHaveAttribute('data-rse-cat-active-period', 'month', { timeout: 10_000 });
+            await trendChart.locator('[data-rse-chart-unit="rawat-jalan"]').click();
+            await expect(categoryChart).toHaveAttribute('data-rse-cat-active-unit', 'rawat-jalan', { timeout: 10_000 });
+
+            // Kontrol mandiri di grafik kategori: kembalikan ke Semua Layanan + ubah urutan ke Skor Terendah.
+            await categoryChart.locator('[data-rse-cat-unit="all"]').click();
+            await expect(categoryChart).toHaveAttribute('data-rse-cat-active-unit', 'all', { timeout: 10_000 });
+            await categoryChart.locator('[data-rse-cat-sort="lowest_first"]').click();
+            await expect(categoryChart).toHaveAttribute('data-rse-cat-active-sort', 'lowest_first', { timeout: 10_000 });
+
+            // Uji Mode Ganda: beralih ke Per Periode -> sub-filter Minggu & dropdown Dimensi tampil rapi.
+            await categoryChart.locator('[data-rse-cat-mode-btn="period"]').click();
+            await expect(categoryChart).toHaveAttribute('data-rse-cat-view-mode', 'period', { timeout: 10_000 });
+            await categoryChart.locator('[data-rse-cat-period="week"]').click();
+            await expect(categoryChart).toHaveAttribute('data-rse-cat-active-period', 'week', { timeout: 10_000 });
+            await expect(categoryChart.locator('[data-rse-cat-subfilter]')).toBeVisible();
+            await expect(categoryChart.locator('[data-rse-cat-dimension-select]')).toBeVisible();
+
+            // Audit WCAG AA Dark Mode (default tema panel) pada Mode Per Periode & Per Dimensi.
+            await auditWcagAA(page, 'Questionnaires Category Chart Period Dark');
+            await categoryChart.locator('[data-rse-cat-mode-btn="dimensions"]').click();
+            await expect(categoryChart).toHaveAttribute('data-rse-cat-view-mode', 'dimensions', { timeout: 10_000 });
+            await auditWcagAA(page, 'Questionnaires Category Chart Dimensions Dark');
+
+            // Beralih ke Light Mode dan audit WCAG AA untuk kedua mode (Per Dimensi & Per Periode).
+            await page.evaluate(() => {
+                localStorage.setItem('theme', 'light');
+            });
+            await page.reload({ waitUntil: 'networkidle' });
+            await expect
+                .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
+                .toBe(false);
+            await auditWcagAA(page, 'Questionnaires Category Chart Dimensions Light');
+
+            const lightCatChart = page.locator('[data-rse-category-chart]');
+            await lightCatChart.locator('[data-rse-cat-mode-btn="period"]').click();
+            await expect(lightCatChart).toHaveAttribute('data-rse-cat-view-mode', 'period', { timeout: 10_000 });
+            await lightCatChart.locator('[data-rse-cat-period="week"]').click();
+            await expect(lightCatChart).toHaveAttribute('data-rse-cat-active-period', 'week', { timeout: 10_000 });
+            await auditWcagAA(page, 'Questionnaires Category Chart Period Light');
+
+            // Audit 0 horizontal overflow di mobile 390x844 pada kedua mode (Per Dimensi & Per Periode).
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.reload({ waitUntil: 'networkidle' });
+
+            const listMobileOverflow = await page.evaluate(() => ({
+                scrollWidth: document.documentElement.scrollWidth,
+                innerWidth: window.innerWidth,
+            }));
+            expect(
+                listMobileOverflow.scrollWidth,
+                `Horizontal overflow on /admin/questionnaires (Per Dimensi) at 390px (${listMobileOverflow.scrollWidth} > ${listMobileOverflow.innerWidth})`,
+            ).toBeLessThanOrEqual(listMobileOverflow.innerWidth + 2);
+
+            const mobileCatChart = page.locator('[data-rse-category-chart]');
+            await mobileCatChart.locator('[data-rse-cat-mode-btn="period"]').click();
+            await expect(mobileCatChart).toHaveAttribute('data-rse-cat-view-mode', 'period', { timeout: 10_000 });
+            await mobileCatChart.locator('[data-rse-cat-period="week"]').click();
+            await expect(mobileCatChart).toHaveAttribute('data-rse-cat-active-period', 'week', { timeout: 10_000 });
+
+            const periodMobileOverflow = await page.evaluate(() => ({
+                scrollWidth: document.documentElement.scrollWidth,
+                innerWidth: window.innerWidth,
+            }));
+            expect(
+                periodMobileOverflow.scrollWidth,
+                `Horizontal overflow on /admin/questionnaires (Per Periode) at 390px (${periodMobileOverflow.scrollWidth} > ${periodMobileOverflow.innerWidth})`,
+            ).toBeLessThanOrEqual(periodMobileOverflow.innerWidth + 2);
+
+            await page.setViewportSize({ width: 1280, height: 900 });
             errors.assertZeroErrors();
         });
 

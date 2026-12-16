@@ -22,6 +22,7 @@ use App\Filament\Widgets\DashboardRecentActivityWidget;
 use App\Filament\Widgets\DynamicFeedbackOverviewWidget;
 use App\Filament\Widgets\FeedbackSectionWidget;
 use App\Filament\Widgets\PatientVoiceWorkspaceWidget;
+use App\Filament\Widgets\QuestionnaireCategoryChartWidget;
 use App\Filament\Widgets\QuestionnaireSatisfactionChartWidget;
 use App\Filament\Widgets\QuestionnaireSectionWidget;
 use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource as VendorRoleResource;
@@ -161,6 +162,7 @@ return [
             PatientVoiceWorkspaceWidget::class,
             DashboardQuestionnaireSatisfactionChartWidget::class,
             QuestionnaireSatisfactionChartWidget::class,
+            QuestionnaireCategoryChartWidget::class,
             FeedbackSectionWidget::class,
             QuestionnaireSectionWidget::class,
             DynamicFeedbackOverviewWidget::class,

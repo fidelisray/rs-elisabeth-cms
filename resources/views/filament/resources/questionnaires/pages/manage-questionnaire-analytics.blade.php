@@ -204,6 +204,11 @@
             -webkit-overflow-scrolling: touch;
         }
 
+        .rse-ma-scroll:focus-visible {
+            outline: 2px solid var(--rse-brand-focus);
+            outline-offset: -2px;
+        }
+
         /* Matriks Bulanan Monokrom Institusional (0 warna kondisional per sel) */
         .rse-ma-table {
             width: 100%;
@@ -593,7 +598,7 @@
                                 </span>
                             </div>
 
-                            <div class="rse-ma-scroll">
+                            <div class="rse-ma-scroll" tabindex="0" role="region" aria-label="{{ $unitBlock['report_header'] }}">
                                 <table class="rse-ma-table">
                                     <thead>
                                         <tr>
@@ -735,7 +740,7 @@
                                     </span>
                                 </div>
 
-                                <div class="rse-ma-scroll">
+                                <div class="rse-ma-scroll" tabindex="0" role="region" aria-label="{{ $unitBlock['label'] }}">
                                     <table class="rse-ma-table" style="min-width: 780px;">
                                         <thead>
                                             <tr>

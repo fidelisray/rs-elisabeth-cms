@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Questionnaires\Pages;
 
 use App\Exceptions\ExportAbortedException;
 use App\Filament\Resources\Questionnaires\QuestionnaireResource;
+use App\Filament\Widgets\QuestionnaireCategoryChartWidget;
 use App\Filament\Widgets\QuestionnaireSatisfactionChartWidget;
 use App\Models\QuestionnaireResponse;
 use App\Models\User;
@@ -41,6 +42,7 @@ class ListQuestionnaires extends ListRecords
     {
         return [
             QuestionnaireSatisfactionChartWidget::class,
+            QuestionnaireCategoryChartWidget::class,
         ];
     }
 

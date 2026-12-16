@@ -87,6 +87,10 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
         $this->period = QuestionnaireAnalyticsService::normalizePeriod($period);
         $this->cachedData = null;
         $this->trendCache = null;
+
+        if ($this->analyticsContext() === 'resource') {
+            $this->dispatch('rse-questionnaire-analytics-filter-changed', period: $this->period, unit: $this->unit);
+        }
     }
 
     public function setUnit(string $unit): void
@@ -98,6 +102,10 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
         $this->unit = QuestionnaireAnalyticsService::normalizeUnit($unit);
         $this->cachedData = null;
         $this->trendCache = null;
+
+        if ($this->analyticsContext() === 'resource') {
+            $this->dispatch('rse-questionnaire-analytics-filter-changed', period: $this->period, unit: $this->unit);
+        }
     }
 
     public function refreshNow(): void
@@ -106,6 +114,10 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
         $this->cachedData = null;
         $this->trendCache = null;
         $this->dataChecksum = null;
+
+        if ($this->analyticsContext() === 'resource') {
+            $this->dispatch('rse-questionnaire-analytics-refresh');
+        }
     }
 
     public function openQrModal(): void
