@@ -110,6 +110,18 @@ test.describe('Phase 2B: Module Executive PDF Reports & Dynamic Form Answer-Valu
             expect(categoryBox).not.toBeNull();
             expect((categoryBox?.y ?? 0) > (trendBox?.y ?? 0)).toBe(true);
 
+            // Pada default Per Dimensi + Harian: bar parameter & banner Cakupan Data langsung tampil, preset Hari ini berfungsi.
+            await expect(categoryChart.locator('[data-rse-cat-subfilter]')).toBeVisible();
+            const scopeBanner = categoryChart.locator('[data-rse-cat-scope-banner]');
+            await expect(scopeBanner).toBeVisible();
+            await expect(scopeBanner).toContainText(/Cakupan Data|Data Scope/i);
+
+            const todayPresetBtn = categoryChart.locator('[data-rse-cat-day-preset="today"]');
+            await expect(todayPresetBtn).toBeVisible();
+            await todayPresetBtn.click();
+            await expect(todayPresetBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+            await expect(scopeBanner).toContainText(/1 hari, Hari ini|1 day, Today/i);
+
             // Ubah filter di grafik atas -> grafik kategori otomatis tersinkron.
             await trendChart.locator('[data-rse-chart-period="month"]').click();
             await expect(categoryChart).toHaveAttribute('data-rse-cat-active-period', 'month', { timeout: 10_000 });

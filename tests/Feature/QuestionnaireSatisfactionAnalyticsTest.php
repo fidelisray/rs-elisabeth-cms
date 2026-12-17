@@ -519,14 +519,62 @@ class QuestionnaireSatisfactionAnalyticsTest extends TestCase
         $this->assertSame(['2022', '2023', '2024', '2025', '2026'], array_column($yearData['buckets'], 'short_label'));
         $this->assertSame(100, $yearData['buckets'][3]['positive_percent']); // 2025
 
-        // 6. Filter Hari: 7H (grouped) vs 30H (combined).
+        // 6. Filter Hari: Hari ini (1H), 7H (grouped), dan 30H (combined) + label periode deskriptif.
+        $this->assertSame(['day' => 'Hari', 'week' => 'Minggu', 'month' => 'Bulan', 'year' => 'Tahun'], QuestionnaireAnalyticsService::periodOptions());
+        $this->assertSame(['day' => 'Harian', 'week' => 'Mingguan', 'month' => 'Bulanan', 'year' => 'Tahunan'], QuestionnaireAnalyticsService::categoryPeriodOptions());
+
+        // Tambah respons hari ini (2026-12-14) dan kemarin (2026-12-13) untuk menguji preset "Hari ini".
+        QuestionnaireResponse::factory()->create([
+            'questionnaire_type' => 'rawat-jalan',
+            'ratings' => $rjHigh,
+            'submitted_at' => Carbon::parse('2026-12-14 09:30:00', 'Asia/Jakarta'),
+        ]);
+        QuestionnaireResponse::factory()->create([
+            'questionnaire_type' => 'rawat-jalan',
+            'ratings' => $rjLowCare,
+            'submitted_at' => Carbon::parse('2026-12-13 15:00:00', 'Asia/Jakarta'),
+        ]);
+
+        $todayPeriod = $service->buildPeriodBreakdown('day', 'all', 'all', ['day_today_only' => true], $now);
+        $this->assertCount(1, $todayPeriod['buckets']);
+        $this->assertSame('grouped', $todayPeriod['bar_mode']);
+        $this->assertSame(1, $todayPeriod['summary']['total_responses']);
+        $this->assertSame(11, $todayPeriod['summary']['total_answers']);
+        $this->assertSame('14 Des 2026', $todayPeriod['summary']['date_range_label']);
+        $this->assertSame('1 hari, Hari ini', $todayPeriod['summary']['scope_duration_label']);
+        $this->assertSame(100, $todayPeriod['buckets'][0]['positive_percent']);
+
+        $todayCategory = $service->buildCategoryBreakdown('day', 'all', 'resource', 'default', $now, false, ['day_today_only' => true]);
+        $this->assertSame(1, $todayCategory['summary']['total_responses']);
+        $this->assertSame(11, $todayCategory['summary']['total_answers']);
+        $this->assertSame('14 Des 2026', $todayCategory['summary']['date_range_label']);
+        $this->assertSame('1 hari, Hari ini', $todayCategory['summary']['scope_duration_label']);
+
         $day7 = $service->buildPeriodBreakdown('day', 'all', 'all', ['day_weeks' => 1, 'day_months' => 0], $now);
         $this->assertSame('grouped', $day7['bar_mode']);
         $this->assertCount(7, $day7['buckets']);
+        $this->assertSame(2, $day7['summary']['total_responses']);
+        $this->assertSame('8 - 14 Des 2026', $day7['summary']['date_range_label']);
+        $this->assertSame('7 hari terakhir', $day7['summary']['scope_duration_label']);
 
         $day30 = $service->buildPeriodBreakdown('day', 'all', 'all', ['day_weeks' => 0, 'day_months' => 1], $now);
         $this->assertSame('combined', $day30['bar_mode']);
         $this->assertCount(30, $day30['buckets']);
+        $this->assertSame('15 Nov - 14 Des 2026', $day30['summary']['date_range_label']);
+        $this->assertSame('30 hari terakhir', $day30['summary']['scope_duration_label']);
+
+        $this->assertSame('1 Okt - 31 Des 2026', $weekMulti['summary']['date_range_label']);
+        $this->assertSame('16 pekan kalender, Senin-Minggu', $weekMulti['summary']['scope_duration_label']);
+        $this->assertSame('1 Jan - 31 Des 2026', $monthData['summary']['date_range_label']);
+        $this->assertSame('12 bulan kalender', $monthData['summary']['scope_duration_label']);
+        $this->assertSame('1 Jan 2022 - 31 Des 2026', $yearData['summary']['date_range_label']);
+        $this->assertSame('5 tahun kalender', $yearData['summary']['scope_duration_label']);
+
+        // Verifikasi format rentang tanggal WIB dalam Bahasa Inggris (locale = en).
+        app()->setLocale('en');
+        $day30En = $service->buildPeriodBreakdown('day', 'all', 'all', ['day_weeks' => 0, 'day_months' => 1], $now);
+        $this->assertSame('15 Nov - 14 Dec 2026', $day30En['summary']['date_range_label']);
+        app()->setLocale('id');
 
         // 7. Filter Dimensi spesifik (rawat-jalan:care_quality) -> Nov M3 menjadi 0% & mode combined.
         $dimFiltered = $service->buildPeriodBreakdown(
@@ -541,22 +589,36 @@ class QuestionnaireSatisfactionAnalyticsTest extends TestCase
         $this->assertSame(0, $dimFiltered['buckets'][7]['positive_percent']);
         $this->assertSame('all', QuestionnaireAnalyticsService::normalizeDimension('rawat-jalan:care_quality', 'igd'));
 
-        // 8. Verifikasi Livewire Mode Ganda, Dormant Target (null vs 80), dan 0 PII.
+        // 8. Verifikasi Livewire Mode Ganda, Bar Parameter selalu tampil, Banner Cakupan, Preset Hari ini, Warna Violet Gabungan, Dormant Target, dan 0 PII.
         $this->actingAs($this->superAdmin);
         config(['questionnaire_analytics.target_satisfaction_percent' => null]);
 
         Livewire::test(QuestionnaireCategoryChartWidget::class)
             ->assertSet('viewMode', 'dimensions')
-            ->assertDontSee('data-rse-cat-subfilter', false)
+            ->assertSet('dayOnlyToday', false)
+            ->assertSee('data-rse-cat-subfilter', false)
+            ->assertSee('data-rse-cat-scope-banner', false)
+            ->assertSee('Cakupan Data')
+            ->assertSee('Harian')
+            ->assertSee('Hari ini')
             ->assertDontSee('Di bawah target')
             ->assertDontSee('Target Mutu SPM')
             ->assertDontSee('SARAN-PERIODE-TIDAK-BOLEH-BOCOR')
-            ->call('setViewMode', 'period')
-            ->assertSet('viewMode', 'period')
-            ->assertSee('data-rse-cat-subfilter', false)
+            ->call('applyDayToday')
+            ->assertSet('dayOnlyToday', true)
+            ->assertSee('1 hari, Hari ini')
             ->call('applyDayPreset', 1, 0)
+            ->assertSet('dayOnlyToday', false)
             ->assertSet('dayWeeks', 1)
             ->assertSet('dayMonths', 0)
+            ->call('applyDayToday')
+            ->call('syncFromTrendFilters', 'day', 'all')
+            ->assertSet('dayOnlyToday', false)
+            ->call('setViewMode', 'period')
+            ->assertSet('viewMode', 'period')
+            ->call('applyDayPreset', 0, 1)
+            ->assertSee('#6D28D9', false)
+            ->assertSee('rse-cc-legend-swatch--combined', false)
             ->call('setPeriod', 'week')
             ->set('weekYear', 2026)
             ->set('weekStartMonth', 10)

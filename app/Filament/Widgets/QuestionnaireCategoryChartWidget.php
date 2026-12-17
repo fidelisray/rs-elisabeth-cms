@@ -37,6 +37,8 @@ class QuestionnaireCategoryChartWidget extends ChartWidget
 
     public int $dayMonths = 1;
 
+    public bool $dayOnlyToday = false;
+
     public int $weekYear = 2026;
 
     public int $weekStartMonth = 10;
@@ -113,6 +115,9 @@ class QuestionnaireCategoryChartWidget extends ChartWidget
         $this->period = QuestionnaireAnalyticsService::normalizePeriod($period);
         $this->unit = QuestionnaireAnalyticsService::normalizeUnit($unit);
         $this->dimension = QuestionnaireAnalyticsService::normalizeDimension($this->dimension, $this->unit);
+        if ($this->period === 'day') {
+            $this->dayOnlyToday = false;
+        }
         $this->resetWidgetCaches();
     }
 
@@ -147,11 +152,18 @@ class QuestionnaireCategoryChartWidget extends ChartWidget
         $this->resetWidgetCaches();
     }
 
+    public function applyDayToday(): void
+    {
+        $this->dayOnlyToday = true;
+        $this->resetWidgetCaches();
+    }
+
     public function applyDayPreset(int $weeks, int $months): void
     {
         $normalized = QuestionnaireAnalyticsService::normalizeDayWindow($weeks, $months);
         $this->dayWeeks = $normalized['weeks'];
         $this->dayMonths = $normalized['months'];
+        $this->dayOnlyToday = false;
         $this->resetWidgetCaches();
     }
 
@@ -160,6 +172,7 @@ class QuestionnaireCategoryChartWidget extends ChartWidget
         $normalized = QuestionnaireAnalyticsService::normalizeDayWindow($this->dayWeeks, $this->dayMonths);
         $this->dayWeeks = $normalized['weeks'];
         $this->dayMonths = $normalized['months'];
+        $this->dayOnlyToday = false;
         $this->resetWidgetCaches();
     }
 
@@ -168,6 +181,7 @@ class QuestionnaireCategoryChartWidget extends ChartWidget
         $normalized = QuestionnaireAnalyticsService::normalizeDayWindow($this->dayWeeks, $this->dayMonths);
         $this->dayWeeks = $normalized['weeks'];
         $this->dayMonths = $normalized['months'];
+        $this->dayOnlyToday = false;
         $this->resetWidgetCaches();
     }
 
@@ -228,15 +242,11 @@ class QuestionnaireCategoryChartWidget extends ChartWidget
 
     public function shouldShowSubFilterBar(): bool
     {
-        if ($this->viewMode === 'period') {
-            return true;
-        }
-
-        return in_array($this->period, ['week', 'month'], true);
+        return true;
     }
 
     /**
-     * @return array<string, int>
+     * @return array<string, int|bool>
      */
     public function calendarOptions(): array
     {
@@ -245,6 +255,7 @@ class QuestionnaireCategoryChartWidget extends ChartWidget
         return [
             'day_weeks' => $dayWindow['weeks'],
             'day_months' => $dayWindow['months'],
+            'day_today_only' => $this->dayOnlyToday,
             'week_year' => $this->weekYear,
             'week_start_month' => $this->weekStartMonth,
             'week_end_month' => max($this->weekStartMonth, $this->weekEndMonth),
@@ -672,8 +683,8 @@ class QuestionnaireCategoryChartWidget extends ChartWidget
         $fills = [];
         $belowFlags = [];
         $baseColor = $effectiveUnitKey === 'all'
-            ? '#0D9488'
-            : ($unitLightColors[$effectiveUnitKey] ?? '#0D9488');
+            ? '#6D28D9'
+            : ($unitLightColors[$effectiveUnitKey] ?? '#6D28D9');
 
         foreach ($buckets as $bucket) {
             $val = $bucket['positive_percent'];
@@ -894,25 +905,36 @@ class QuestionnaireCategoryChartWidget extends ChartWidget
         rsort($availableYears);
 
         $dayWindow = QuestionnaireAnalyticsService::normalizeDayWindow($this->dayWeeks, $this->dayMonths);
-        $activePreset = match (true) {
-            $dayWindow['weeks'] === 1 && $dayWindow['months'] === 0 => '7d',
-            $dayWindow['weeks'] === 2 && $dayWindow['months'] === 0 => '14d',
-            $dayWindow['weeks'] === 0 && $dayWindow['months'] === 1 => '30d',
-            default => null,
-        };
+        $activePreset = $this->dayOnlyToday
+            ? 'today'
+            : match (true) {
+                $dayWindow['weeks'] === 1 && $dayWindow['months'] === 0 => '7d',
+                $dayWindow['weeks'] === 2 && $dayWindow['months'] === 0 => '14d',
+                $dayWindow['weeks'] === 0 && $dayWindow['months'] === 1 => '30d',
+                default => null,
+            };
+
+        $unitOptions = QuestionnaireAnalyticsService::unitOptions();
+        $dimensionOptions = QuestionnaireAnalyticsService::dimensionOptions($this->unit);
+        $activeDimensionLabel = $this->dimension !== 'all'
+            ? (string) (($periodBreakdown['dimension_label'] ?? null) ?: $dimensionOptions['all_label'])
+            : (string) $dimensionOptions['all_label'];
 
         return [
             'viewMode' => $this->viewMode,
             'activeData' => $activeData,
             'breakdown' => $breakdown,
             'periodBreakdown' => $periodBreakdown,
-            'periodOptions' => QuestionnaireAnalyticsService::periodOptions(),
-            'unitOptions' => QuestionnaireAnalyticsService::unitOptions(),
+            'periodOptions' => QuestionnaireAnalyticsService::categoryPeriodOptions(),
+            'unitOptions' => $unitOptions,
             'sortOptions' => QuestionnaireAnalyticsService::categorySortOptions(),
             'viewModeOptions' => QuestionnaireAnalyticsService::viewModeOptions(),
             'monthOptions' => QuestionnaireAnalyticsService::monthOptions(),
             'availableYears' => $availableYears,
-            'dimensionOptions' => QuestionnaireAnalyticsService::dimensionOptions($this->unit),
+            'dimensionOptions' => $dimensionOptions,
+            'activeUnitLabel' => $unitOptions[$this->unit] ?? __('Semua Layanan'),
+            'activeDimensionLabel' => $activeDimensionLabel,
+            'dayOnlyToday' => $this->dayOnlyToday,
             'showSubFilterBar' => $this->shouldShowSubFilterBar(),
             'activeDayPreset' => $activePreset,
             'canvasHeight' => $this->getCanvasHeight(),

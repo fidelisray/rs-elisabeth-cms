@@ -20,6 +20,7 @@
         $this->dimension,
         (string) $this->dayWeeks,
         (string) $this->dayMonths,
+        $this->dayOnlyToday ? 'today' : 'range',
         (string) $this->weekYear,
         (string) $this->weekStartMonth,
         (string) $this->weekEndMonth,
@@ -29,7 +30,16 @@
         $targetPercent === null ? 'notarget' : (string) $targetPercent,
     ]);
 
-    $chartAccessibleLabel = trim($heading.'. '.$summary['period_label'].'. '.(
+    $dateRangeLabel = (string) ($summary['date_range_label'] ?? $summary['period_label']);
+    $scopeDurationLabel = (string) ($summary['scope_duration_label'] ?? $summary['period_label']);
+    $statusPeriodText = ($this->period === 'day' && $dayOnlyToday)
+        ? $dateRangeLabel.' ('.__('Hari ini').')'
+        : $dateRangeLabel;
+    $thousandsSep = app()->getLocale() === 'en' ? ',' : '.';
+    $formattedTotalAnswers = number_format((int) ($summary['total_answers'] ?? 0), 0, ',', $thousandsSep);
+    $formattedTotalResponses = number_format((int) $summary['total_responses'], 0, ',', $thousandsSep);
+
+    $chartAccessibleLabel = trim($heading.'. '.$dateRangeLabel.'. '.(
         $summary['overall_percent'] !== null
             ? __('Skor Positif :percent% dari :count respons.', ['percent' => $summary['overall_percent'], 'count' => $summary['total_responses']])
             : __('Belum ada respons kuesioner pada periode ini')
@@ -41,7 +51,7 @@
     $lowestGap = $isLowestBelowTarget ? ($targetPercent - (int) $lowestItem['percent']) : null;
     $activeUnitsCount = (int) ($summary['active_units_count'] ?? 0);
 
-    $wireTargets = 'setViewMode,setPeriod,setUnit,setSortOrder,applyDayPreset,dayWeeks,dayMonths,weekYear,weekStartMonth,weekEndMonth,selectedYear,dimension,refreshNow,syncFromTrendFilters,handleTrendRefresh';
+    $wireTargets = 'setViewMode,setPeriod,setUnit,setSortOrder,applyDayToday,applyDayPreset,dayWeeks,dayMonths,weekYear,weekStartMonth,weekEndMonth,selectedYear,dimension,refreshNow,syncFromTrendFilters,handleTrendRefresh';
 @endphp
 
 <x-filament-widgets::widget class="fi-wi-chart" style="height: 100%;">
@@ -161,7 +171,7 @@
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 8px 12px;
+            gap: 8px;
             padding: 6px 8px;
             border-radius: 12px;
             border: 1px solid var(--rse-slate-border);
@@ -172,7 +182,7 @@
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
             min-width: 0;
         }
 
@@ -199,12 +209,12 @@
             justify-content: center;
             gap: 6px;
             min-height: 44px;
-            padding: 4px 11px;
+            padding: 4px 8.5px;
             border-radius: 8px;
             border: 1px solid transparent;
             background-color: transparent;
             color: var(--rse-slate-text-secondary);
-            font-size: 0.78125rem;
+            font-size: 0.75rem;
             font-weight: 600;
             line-height: 1.15;
             white-space: nowrap;
@@ -252,12 +262,12 @@
             align-items: center;
             justify-content: center;
             min-height: 44px;
-            padding: 4px 12px;
+            padding: 4px 9px;
             border-radius: 8px;
             border: 1px solid transparent;
             background-color: transparent;
             color: var(--rse-slate-text-secondary);
-            font-size: 0.78125rem;
+            font-size: 0.75rem;
             font-weight: 600;
             line-height: 1.15;
             white-space: nowrap;
@@ -381,6 +391,61 @@
             color: var(--rse-slate-text);
             font-size: 0.8125rem;
             font-weight: 600;
+        }
+
+        /* Tier 1D: Data Scope & Formula Info Callout */
+        .rse-cc-scope-banner {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            background-color: var(--rse-page-bg);
+            border: 1px solid var(--rse-slate-border);
+            border-left: 3.5px solid var(--rse-brand-accent);
+            min-width: 0;
+        }
+
+        .dark .rse-cc-scope-banner {
+            background-color: #0f1a2d;
+            border-color: var(--rse-slate-border);
+            border-left-color: var(--rse-brand-accent);
+        }
+
+        .rse-cc-scope-icon {
+            color: var(--rse-brand-link-teal);
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .rse-cc-scope-body {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
+        }
+
+        .rse-cc-scope-line1 {
+            margin: 0;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            line-height: 1.45;
+            color: var(--rse-slate-text);
+            word-break: break-word;
+        }
+
+        .rse-cc-scope-tag {
+            color: var(--rse-brand-link-teal);
+            font-weight: 700;
+        }
+
+        .rse-cc-scope-line2 {
+            margin: 0;
+            font-size: 0.75rem;
+            font-weight: 500;
+            line-height: 1.45;
+            color: var(--rse-slate-text-secondary);
+            word-break: break-word;
         }
 
         /* Tier 2: 4 Hierarchical KPI Insight Cards */
@@ -599,14 +664,27 @@
             flex-shrink: 0;
         }
 
-        .rse-cc-legend-swatch--empty {
-            background-color: #e2e8f0;
-            border: 1px solid #cbd5e1;
+        .rse-cc-legend-swatch--combined {
+            background-color: #6d28d9;
         }
 
-        .dark .rse-cc-legend-swatch--empty {
-            background-color: #162238;
-            border-color: #26344d;
+        .dark .rse-cc-legend-swatch--combined {
+            background-color: #a78bfa;
+        }
+
+        .rse-cc-legend-dash-marker {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+            border: 1px dashed var(--rse-input-border);
+            color: var(--rse-slate-text-muted);
+            font-size: 0.75rem;
+            font-weight: 800;
+            line-height: 1;
+            flex-shrink: 0;
         }
 
         .rse-cc-legend-swatch--rj {
@@ -740,6 +818,9 @@
             }
 
             function getUnitColor(unitKey, isDark) {
+                if (unitKey === 'all') {
+                    return isDark ? '#A78BFA' : '#6D28D9';
+                }
                 if (unitKey === 'rawat-jalan') {
                     return isDark ? '#14B8A6' : '#0D9488';
                 }
@@ -749,7 +830,7 @@
                 if (unitKey === 'igd') {
                     return isDark ? '#F59E0B' : '#B45309';
                 }
-                return isDark ? '#14B8A6' : '#0D9488';
+                return isDark ? '#A78BFA' : '#6D28D9';
             }
 
             function getGroupPillPalette(unitKey, isDark) {
@@ -881,26 +962,9 @@
                         var count = labels.length;
                         var datasets = chart.data.datasets || [];
                         var ds0 = datasets[0] || {};
-                        var step = count > 1
-                            ? Math.abs(xScale.getPixelForValue(1) - xScale.getPixelForValue(0))
-                            : (area.right - area.left);
-                        var trackW = cfg.barMode === 'grouped'
-                            ? Math.min(Math.max(step * 0.78, 18), 78)
-                            : Math.min(Math.max(step * 0.62, 14), 42);
-
-                        var belowFlags0 = Array.isArray(ds0._rseBelowFlags) ? ds0._rseBelowFlags : [];
-                        var warnTrackColor = isDark ? 'rgba(180, 83, 9, 0.18)' : '#FEF9EC';
 
                         for (var b = 0; b < count; b++) {
                             var cx = xScale.getPixelForValue(b);
-                            var leftX = cx - trackW / 2;
-                            var fullH = area.bottom - area.top;
-                            var isBelowTrack = cfg.barMode === 'combined' && !!belowFlags0[b];
-
-                            ctx.fillStyle = isBelowTrack ? warnTrackColor : trackColor;
-                            drawRoundedRect(ctx, leftX, area.top, trackW, fullH, 6);
-                            ctx.fill();
-
                             var hasAny = false;
                             for (var d = 0; d < datasets.length; d++) {
                                 var v = datasets[d].data ? datasets[d].data[b] : null;
@@ -911,11 +975,11 @@
                             }
 
                             if (!hasAny) {
-                                ctx.fillStyle = isDark ? '#64748B' : '#64748B';
-                                ctx.font = '700 12px "Plus Jakarta Sans", system-ui, sans-serif';
+                                ctx.fillStyle = isDark ? '#64748B' : '#94A3B8';
+                                ctx.font = '700 13px "Plus Jakarta Sans", system-ui, sans-serif';
                                 ctx.textAlign = 'center';
                                 ctx.textBaseline = 'middle';
-                                ctx.fillText('-', cx, area.bottom - 14);
+                                ctx.fillText('-', cx, area.bottom - 12);
                             }
                         }
 
@@ -1178,7 +1242,7 @@
             <div class="rse-cc-header-right">
                 <span class="rse-cc-status-pill">
                     <span class="rse-cc-status-dot" aria-hidden="true"></span>
-                    <span>{{ $summary['period_label'] }} &middot; {{ __('Pembaruan :time', ['time' => $summary['updated_at_label']]) }}</span>
+                    <span>{{ $statusPeriodText }} &middot; {{ __('Pembaruan :time', ['time' => $summary['updated_at_label']]) }}</span>
                 </span>
 
                 <button
@@ -1291,9 +1355,19 @@
                         <div class="rse-cc-preset-row" role="group" aria-label="{{ __('Preset Rentang Hari') }}">
                             <button
                                 type="button"
+                                wire:click="applyDayToday"
+                                aria-pressed="{{ $activeDayPreset === 'today' ? 'true' : 'false' }}"
+                                class="rse-cc-preset-btn"
+                                data-rse-cat-day-preset="today"
+                            >
+                                {{ __('Hari ini') }}
+                            </button>
+                            <button
+                                type="button"
                                 wire:click="applyDayPreset(1, 0)"
                                 aria-pressed="{{ $activeDayPreset === '7d' ? 'true' : 'false' }}"
                                 class="rse-cc-preset-btn"
+                                data-rse-cat-day-preset="7d"
                             >
                                 {{ __('7H') }}
                             </button>
@@ -1302,6 +1376,7 @@
                                 wire:click="applyDayPreset(2, 0)"
                                 aria-pressed="{{ $activeDayPreset === '14d' ? 'true' : 'false' }}"
                                 class="rse-cc-preset-btn"
+                                data-rse-cat-day-preset="14d"
                             >
                                 {{ __('14H') }}
                             </button>
@@ -1310,6 +1385,7 @@
                                 wire:click="applyDayPreset(0, 1)"
                                 aria-pressed="{{ $activeDayPreset === '30d' ? 'true' : 'false' }}"
                                 class="rse-cc-preset-btn"
+                                data-rse-cat-day-preset="30d"
                             >
                                 {{ __('30H') }}
                             </button>
@@ -1350,6 +1426,9 @@
                                 @endforeach
                             </select>
                         </div>
+                        <span class="rse-cc-year-note">
+                            {{ __('12 bulan penuh (:range)', ['range' => $summary['period_label']]) }}
+                        </span>
                     @else
                         <span class="rse-cc-year-note">
                             {{ __('5 Tahun Terakhir') }} ({{ $summary['period_label'] }})
@@ -1380,6 +1459,31 @@
                 @endif
             </div>
         @endif
+
+        {{-- Tier 1D: Dedicated Data Scope & Scoring Formula Info Callout --}}
+        <div class="rse-cc-scope-banner" role="note" data-rse-cat-scope-banner>
+            <svg class="rse-cc-scope-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 16v-4" />
+                <path d="M12 8h.01" />
+            </svg>
+            <div class="rse-cc-scope-body">
+                <p class="rse-cc-scope-line1">
+                    <span class="rse-cc-scope-tag">{{ __('Cakupan Data') }}:</span>
+                    @if ($this->viewMode === 'period')
+                        {{ __('Rincian per periode pada :range (:duration)', ['range' => $dateRangeLabel, 'duration' => $scopeDurationLabel]) }}
+                        &middot; {{ $activeUnitLabel }}
+                        &middot; {{ $activeDimensionLabel }}.
+                    @else
+                        {{ __('Akumulasi :range (:duration)', ['range' => $dateRangeLabel, 'duration' => $scopeDurationLabel]) }}
+                        &middot; {{ $activeUnitLabel }}.
+                    @endif
+                </p>
+                <p class="rse-cc-scope-line2">
+                    {{ __('Skor Positif (%) adalah persentase jawaban positif (skala 3 & 4) dari total :answers butir jawaban (:responses respons) pada rentang waktu WIB di atas.', ['answers' => $formattedTotalAnswers, 'responses' => $formattedTotalResponses]) }}
+                </p>
+            </div>
+        </div>
 
         {{-- Tier 2: 4 Hierarchical KPI Insight Cards --}}
         <div class="rse-cc-kpis">
@@ -1489,7 +1593,7 @@
                 </div>
 
                 <span class="rse-cc-kpi-sub">
-                    {{ $summary['period_label'] }} &middot; {{ __(':count unit layanan', ['count' => $activeUnitsCount]) }}
+                    {{ $dateRangeLabel }} &middot; {{ __(':count unit layanan', ['count' => $activeUnitsCount]) }}
                 </span>
             </div>
         </div>
@@ -1519,20 +1623,24 @@
                         @endif
                         @if ($this->viewMode === 'period')
                             <span class="rse-cc-legend-item">
-                                <span class="rse-cc-legend-swatch rse-cc-legend-swatch--empty" aria-hidden="true"></span>
+                                <span class="rse-cc-legend-dash-marker" aria-hidden="true">-</span>
                                 <span>{{ __('Belum ada respons') }}</span>
                             </span>
                         @endif
                     @else
                         @php
-                            $combinedSwatchClass = match ($this->unit) {
+                            $effectiveCombinedUnit = $this->unit !== 'all'
+                                ? $this->unit
+                                : ($this->dimension !== 'all' ? explode(':', $this->dimension, 2)[0] : 'all');
+                            $combinedSwatchClass = match ($effectiveCombinedUnit) {
+                                'rawat-jalan' => 'rse-cc-legend-swatch--rj',
                                 'rawat-inap' => 'rse-cc-legend-swatch--ri',
                                 'igd' => 'rse-cc-legend-swatch--igd',
-                                default => 'rse-cc-legend-swatch--rj',
+                                default => 'rse-cc-legend-swatch--combined',
                             };
-                            $combinedLegendLabel = $this->unit === 'all'
+                            $combinedLegendLabel = $effectiveCombinedUnit === 'all'
                                 ? __('Skor Gabungan (3 Unit)')
-                                : ($unitOptions[$this->unit] ?? __('Skor Positif'));
+                                : ($unitOptions[$effectiveCombinedUnit] ?? __('Skor Positif'));
                         @endphp
                         <span class="rse-cc-legend-item">
                             <span class="rse-cc-legend-swatch {{ $combinedSwatchClass }}" aria-hidden="true"></span>
@@ -1547,7 +1655,7 @@
                         @endif
 
                         <span class="rse-cc-legend-item">
-                            <span class="rse-cc-legend-swatch rse-cc-legend-swatch--empty" aria-hidden="true"></span>
+                            <span class="rse-cc-legend-dash-marker" aria-hidden="true">-</span>
                             <span>{{ __('Belum ada respons') }}</span>
                         </span>
                     @endif

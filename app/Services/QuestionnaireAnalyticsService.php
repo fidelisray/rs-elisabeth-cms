@@ -107,6 +107,21 @@ class QuestionnaireAnalyticsService
     }
 
     /**
+     * Label filter periode deskriptif khusus widget grafik kategori.
+     *
+     * @return array<string, string>
+     */
+    public static function categoryPeriodOptions(): array
+    {
+        return [
+            'day' => __('Harian'),
+            'week' => __('Mingguan'),
+            'month' => __('Bulanan'),
+            'year' => __('Tahunan'),
+        ];
+    }
+
+    /**
      * @return array<string, string>
      */
     public static function unitOptions(): array
@@ -757,8 +772,12 @@ class QuestionnaireAnalyticsService
             $windowStart = $spec['window_start'];
             $windowEnd = $spec['window_end'];
             $periodLabel = $spec['period_label'];
+            $dateRangeLabel = $spec['date_range_label'];
+            $scopeDurationLabel = $spec['scope_duration_label'];
         } else {
             [, $windowStart, $windowEnd, $periodLabel] = $this->buildBuckets($period, $context, $now, $locale);
+            $dateRangeLabel = $this->formatDateRange($windowStart, $windowEnd, $locale);
+            $scopeDurationLabel = $periodLabel;
         }
 
         $unitsToInclude = $unit === 'all' ? self::UNIT_ORDER : [$unit];
@@ -939,6 +958,7 @@ class QuestionnaireAnalyticsService
             'categories' => $categories,
             'summary' => [
                 'total_responses' => $totalResponses,
+                'total_answers' => $grandTotalAnswers,
                 'overall_percent' => $overallPercent,
                 'overall_average_score' => $overallAvgScore,
                 'overall_average_label' => $overallAvgScore !== null ? $this->formatLikertDecimal($overallAvgScore, $locale) : null,
@@ -947,6 +967,8 @@ class QuestionnaireAnalyticsService
                 'active_categories_count' => count($activeCategories),
                 'active_units_count' => $activeUnitsCount,
                 'period_label' => $periodLabel,
+                'date_range_label' => $dateRangeLabel,
+                'scope_duration_label' => $scopeDurationLabel,
                 'updated_at_label' => $now->format('H:i').' WIB',
             ],
             'target_percent' => $targetPercent,
@@ -1220,6 +1242,7 @@ class QuestionnaireAnalyticsService
             'month_groups' => $spec['month_groups'],
             'summary' => [
                 'total_responses' => $totalResponses,
+                'total_answers' => $grandTotalAnswers,
                 'overall_percent' => $overallPercent,
                 'overall_average_score' => $overallAvgScore,
                 'overall_average_label' => $overallAvgScore !== null ? $this->formatLikertDecimal($overallAvgScore, $locale) : null,
@@ -1230,6 +1253,8 @@ class QuestionnaireAnalyticsService
                 'bucket_unit_word' => $bucketUnitWord,
                 'active_units_count' => count($activeUnitsSet),
                 'period_label' => $spec['period_label'],
+                'date_range_label' => $spec['date_range_label'],
+                'scope_duration_label' => $spec['scope_duration_label'],
                 'updated_at_label' => $now->format('H:i').' WIB',
             ],
             'calendar' => $spec['calendar_meta'],
@@ -1245,6 +1270,8 @@ class QuestionnaireAnalyticsService
      *     window_start: Carbon,
      *     window_end: Carbon,
      *     period_label: string,
+     *     date_range_label: string,
+     *     scope_duration_label: string,
      *     buckets: list<array{
      *         key: string,
      *         short_label: string,
@@ -1267,11 +1294,24 @@ class QuestionnaireAnalyticsService
         $monthGroups = [];
 
         if ($period === 'day') {
-            $dayWindow = self::normalizeDayWindow(
-                (int) ($options['day_weeks'] ?? 0),
-                (int) ($options['day_months'] ?? 1),
-            );
-            $days = $dayWindow['total_days'];
+            $todayOnly = (bool) ($options['day_today_only'] ?? false);
+            if ($todayOnly) {
+                $days = 1;
+                $dayWindow = [
+                    'weeks' => 0,
+                    'months' => 0,
+                    'total_days' => 1,
+                    'day_today_only' => true,
+                ];
+            } else {
+                $dayWindow = self::normalizeDayWindow(
+                    (int) ($options['day_weeks'] ?? 0),
+                    (int) ($options['day_months'] ?? 1),
+                );
+                $dayWindow['day_today_only'] = false;
+                $days = $dayWindow['total_days'];
+            }
+
             $start = $now->copy()->subDays($days - 1)->startOfDay();
             $end = $now->copy()->endOfDay();
 
@@ -1294,7 +1334,11 @@ class QuestionnaireAnalyticsService
             return [
                 'window_start' => $start,
                 'window_end' => $end,
-                'period_label' => __(':count hari terakhir', ['count' => $days]),
+                'period_label' => $todayOnly ? __('Hari ini') : __(':count hari terakhir', ['count' => $days]),
+                'date_range_label' => $this->formatDateRange($start, $end, $locale),
+                'scope_duration_label' => $todayOnly
+                    ? __('1 hari, Hari ini')
+                    : __(':count hari terakhir', ['count' => $days]),
                 'buckets' => $buckets,
                 'date_to_bucket' => $dateToBucket,
                 'month_groups' => [],
@@ -1371,6 +1415,8 @@ class QuestionnaireAnalyticsService
                 'window_start' => $windowStart,
                 'window_end' => $windowEnd,
                 'period_label' => $periodLabel,
+                'date_range_label' => $this->formatDateRange($windowStart, $windowEnd, $locale),
+                'scope_duration_label' => __(':count pekan kalender, Senin-Minggu', ['count' => count($buckets)]),
                 'buckets' => $buckets,
                 'date_to_bucket' => $dateToBucket,
                 'month_groups' => $monthGroups,
@@ -1405,6 +1451,8 @@ class QuestionnaireAnalyticsService
                 'window_start' => $windowStart,
                 'window_end' => $windowEnd,
                 'period_label' => $monthMap[1]['short'].' - '.$monthMap[12]['short'].' '.$year,
+                'date_range_label' => $this->formatDateRange($windowStart, $windowEnd, $locale),
+                'scope_duration_label' => __('12 bulan kalender'),
                 'buckets' => $buckets,
                 'date_to_bucket' => $dateToBucket,
                 'month_groups' => [],
@@ -1434,6 +1482,8 @@ class QuestionnaireAnalyticsService
             'window_start' => $windowStart,
             'window_end' => $windowEnd,
             'period_label' => "{$startYear} - {$endYear}",
+            'date_range_label' => $this->formatDateRange($windowStart, $windowEnd, $locale),
+            'scope_duration_label' => __('5 tahun kalender'),
             'buckets' => $buckets,
             'date_to_bucket' => $dateToBucket,
             'month_groups' => [],
@@ -1442,6 +1492,27 @@ class QuestionnaireAnalyticsService
                 'end_year' => $endYear,
             ],
         ];
+    }
+
+    private function formatDateRange(Carbon $start, Carbon $end, string $locale): string
+    {
+        $monthMap = $locale === 'en' ? self::MONTHS_EN : self::MONTHS_ID;
+        $startMonth = $monthMap[$start->month]['short'];
+        $endMonth = $monthMap[$end->month]['short'];
+
+        if ($start->isSameDay($end)) {
+            return sprintf('%d %s %d', $start->day, $startMonth, $start->year);
+        }
+
+        if ($start->year === $end->year && $start->month === $end->month) {
+            return sprintf('%d - %d %s %d', $start->day, $end->day, $endMonth, $end->year);
+        }
+
+        if ($start->year === $end->year) {
+            return sprintf('%d %s - %d %s %d', $start->day, $startMonth, $end->day, $endMonth, $end->year);
+        }
+
+        return sprintf('%d %s %d - %d %s %d', $start->day, $startMonth, $start->year, $end->day, $endMonth, $end->year);
     }
 
     private function formatLikertDecimal(?float $score, string $locale): string
