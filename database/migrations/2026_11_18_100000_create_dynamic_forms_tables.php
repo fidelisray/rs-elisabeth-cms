@@ -15,22 +15,30 @@ return new class extends Migration
             $table->string('title');
             $table->string('slug')->unique();
             $table->text('description')->nullable();
-            $table->string('mode', 30)->default('questionnaire')->index();
-            $table->string('locale', 10)->default('id')->index();
-            $table->string('status', 30)->default('draft')->index();
+            $table->string('mode', 30)->default('questionnaire');
+            $table->string('locale', 10)->default('id');
+            $table->string('status', 30)->default('draft');
             $table->unsignedBigInteger('published_version_id')->nullable()->index();
             $table->timestamp('starts_at')->nullable();
             $table->timestamp('ends_at')->nullable();
             $table->unsignedInteger('max_responses')->nullable();
             $table->boolean('allow_multiple_submissions')->default(true);
-            $table->boolean('is_public_listed')->default(false)->index();
+            $table->boolean('is_public_listed')->default(false);
             $table->string('ticket_prefix', 20)->nullable();
             $table->text('confirmation_message')->nullable();
             $table->text('closed_message')->nullable();
             AuditUserColumns::add($table);
             $table->timestamps();
             $table->softDeletes();
+
+            $table->index(['deleted_at', 'status', 'is_public_listed', 'mode', 'locale'], 'dynamic_forms_public_listing_idx');
         });
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("ALTER TABLE dynamic_forms ADD CONSTRAINT dynamic_forms_mode_check CHECK (mode IN ('questionnaire', 'feedback'))");
+            DB::statement("ALTER TABLE dynamic_forms ADD CONSTRAINT dynamic_forms_status_check CHECK (status IN ('draft', 'published', 'closed'))");
+            DB::statement('ALTER TABLE dynamic_forms ADD CONSTRAINT dynamic_forms_schedule_range_check CHECK (starts_at IS NULL OR ends_at IS NULL OR ends_at >= starts_at)');
+        }
 
         Schema::create('dynamic_form_versions', function (Blueprint $table): void {
             $table->id();
@@ -44,6 +52,10 @@ return new class extends Migration
 
             $table->unique(['dynamic_form_id', 'version_number']);
         });
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("ALTER TABLE dynamic_form_versions ADD CONSTRAINT dfv_status_check CHECK (status IN ('draft', 'published', 'archived'))");
+        }
 
         if (DB::getDriverName() === 'pgsql') {
             Schema::table('dynamic_forms', function (Blueprint $table): void {
@@ -84,6 +96,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->unique(['dynamic_form_version_id', 'field_key']);
+            $table->index(['dynamic_form_section_id', 'sort_order'], 'dff_section_sort_idx');
         });
 
         Schema::create('dynamic_form_submissions', function (Blueprint $table): void {
@@ -91,12 +104,12 @@ return new class extends Migration
             $table->foreignId('dynamic_form_id')->constrained('dynamic_forms')->cascadeOnDelete();
             $table->foreignId('dynamic_form_version_id')->constrained('dynamic_form_versions')->restrictOnDelete();
             $table->string('ticket_number', 40)->nullable()->unique();
-            $table->string('status', 30)->nullable()->index();
+            $table->string('status', 30)->nullable();
             $table->text('internal_note')->nullable();
             $table->jsonb('answers');
             $table->string('locale', 10)->default('id');
             $table->string('source', 50)->default('web_public');
-            $table->string('respondent_identifier_hash', 64)->nullable()->index();
+            $table->string('respondent_identifier_hash', 64)->nullable();
             $table->timestamp('submitted_at')->index();
             AuditUserColumns::add($table);
             $table->timestamps();
@@ -104,6 +117,8 @@ return new class extends Migration
 
             $table->index(['dynamic_form_id', 'submitted_at']);
             $table->index(['dynamic_form_id', 'dynamic_form_version_id'], 'dfs_form_version_idx');
+            $table->index('dynamic_form_version_id', 'dfs_version_id_idx');
+            $table->index(['dynamic_form_id', 'respondent_identifier_hash'], 'dfs_form_respondent_hash_idx');
             $table->index(['status', 'submitted_at']);
         });
 
@@ -120,6 +135,7 @@ return new class extends Migration
             $table->jsonb('value_json')->nullable();
             $table->timestamp('created_at')->nullable();
 
+            $table->index('dynamic_form_version_id', 'dfsa_version_id_idx');
             $table->index(['dynamic_form_id', 'field_key', 'row_key'], 'dfsa_form_field_row_idx');
             $table->index(['dynamic_form_id', 'field_key', 'value_number'], 'dfsa_form_field_number_idx');
             $table->index(['submission_id', 'field_key'], 'dfsa_submission_field_idx');
@@ -145,6 +161,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['dynamic_form_id', 'field_key']);
+            $table->index(['submission_id', 'expires_at'], 'dfu_submission_expires_idx');
         });
     }
 

@@ -173,21 +173,63 @@ class RoomNestedContent
     /** Project only display text; shared order, flags, and icons remain identical. */
     public static function amenities(?array $groups, string $locale): array
     {
-        return array_map(static fn (array $group): array => [
-            'group' => $group['group'][$locale] ?? '',
-            'items' => array_map(static fn (array $item): array => [
-                'name' => $item['name'][$locale] ?? '',
-                'value' => $item['value'][$locale] ?? null,
-                'show_in_comparison' => (bool) $item['show_in_comparison'],
-            ], $group['items']),
-        ], $groups ?? []);
+        $projected = [];
+
+        foreach ($groups ?? [] as $group) {
+            if (! is_array($group)) {
+                continue;
+            }
+
+            $groupLabel = is_array($group['group'] ?? null)
+                ? (string) ($group['group'][$locale] ?? '')
+                : '';
+
+            $rawItems = is_array($group['items'] ?? null) ? $group['items'] : [];
+            $items = [];
+
+            foreach ($rawItems as $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+
+                $name = is_array($item['name'] ?? null)
+                    ? (string) ($item['name'][$locale] ?? '')
+                    : '';
+                $rawValue = is_array($item['value'] ?? null)
+                    ? ($item['value'][$locale] ?? null)
+                    : null;
+
+                $items[] = [
+                    'name' => $name,
+                    'value' => is_string($rawValue) && trim($rawValue) !== '' ? $rawValue : null,
+                    'show_in_comparison' => (bool) ($item['show_in_comparison'] ?? false),
+                ];
+            }
+
+            $projected[] = [
+                'group' => $groupLabel,
+                'items' => $items,
+            ];
+        }
+
+        return $projected;
     }
 
     public static function highlightTags(?array $tags, string $locale): array
     {
-        return array_map(static fn (array $tag): array => [
-            'icon' => $tag['icon'],
-            'label' => $tag['label'][$locale] ?? '',
-        ], $tags ?? []);
+        $projected = [];
+
+        foreach ($tags ?? [] as $tag) {
+            if (! is_array($tag)) {
+                continue;
+            }
+
+            $projected[] = [
+                'icon' => is_string($tag['icon'] ?? null) ? $tag['icon'] : '',
+                'label' => is_array($tag['label'] ?? null) ? (string) ($tag['label'][$locale] ?? '') : '',
+            ];
+        }
+
+        return $projected;
     }
 }

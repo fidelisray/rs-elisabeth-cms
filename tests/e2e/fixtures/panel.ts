@@ -76,6 +76,21 @@ export async function auditWcagAA(
     contextLabel: string,
     options?: { exclude?: string[] },
 ): Promise<void> {
+    await page.evaluate(async () => {
+        const finiteAnimations = document
+            .getAnimations()
+            .filter((anim) => anim.playState === 'running' && anim.effect?.getTiming().iterations !== Infinity);
+
+        if (finiteAnimations.length === 0) {
+            return;
+        }
+
+        await Promise.race([
+            Promise.allSettled(finiteAnimations.map((anim) => anim.finished)),
+            new Promise((resolve) => setTimeout(resolve, 500)),
+        ]);
+    });
+
     let builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']);
 
     for (const selector of options?.exclude ?? []) {

@@ -27,13 +27,16 @@ class FacilityServiceApiController extends Controller
     public function index()
     {
         $locale = TranslatedContentOrder::locale(app()->getLocale());
-        $facilities = Cache::remember(ApiCacheInvalidator::keyForModule('facilities', $locale), now()->addHours(6), function () use ($locale) {
+        $limit = max(1, (int) config('cms_api.collection_limits.facilities', 100));
+        $facilities = Cache::remember(ApiCacheInvalidator::keyForModule('facilities', $locale), now()->addHours(6), function () use ($locale, $limit) {
             $query = FacilityService::query()
                 ->where('is_active', true)
                 ->orderBy('sort_order');
 
             return TranslatedContentOrder::apply($query, 'name', $locale)
-                ->orderBy($query->getModel()->getQualifiedKeyName())->get();
+                ->orderBy($query->getModel()->getQualifiedKeyName())
+                ->limit($limit)
+                ->get();
         });
 
         return FacilityServiceResource::collection($facilities);

@@ -3,6 +3,7 @@
 use App\Support\AuditUserColumns;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -27,7 +28,7 @@ return new class extends Migration
             $table->string('locale', 5)->default('id');
             $table->string('source', 30)->default('web_public');
             $table->timestamp('submitted_at')->nullable()->index();
-            $table->string('status', 20)->default('baru')->index();
+            $table->string('status', 20)->default('baru');
             $table->string('priority', 20)->default('medium')->index();
             $table->string('assigned_unit', 100)->nullable()->index();
             $table->string('assigned_unit_other', 150)->nullable();
@@ -66,8 +67,14 @@ return new class extends Migration
             $table->text('note')->nullable();
             $table->timestamp('created_at')->useCurrent();
 
+            $table->index('actor_user_id', 'feedback_followups_actor_user_id_idx');
             $table->index(['feedback_id', 'created_at'], 'feedback_followups_feedback_created_index');
         });
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("ALTER TABLE feedbacks ADD CONSTRAINT feedbacks_status_check CHECK (status IN ('baru', 'diproses', 'selesai'))");
+            DB::statement("ALTER TABLE feedbacks ADD CONSTRAINT feedbacks_priority_check CHECK (priority IN ('low', 'medium', 'high', 'critical'))");
+        }
     }
 
     public function down(): void

@@ -68,6 +68,8 @@ class QuestionnaireResponse extends Model
         parent::boot();
 
         static::saving(function (self $model): void {
+            $model->submitted_at ??= now((string) config('app.timezone', 'Asia/Jakarta'));
+
             $ratings = is_array($model->ratings) ? $model->ratings : [];
             $total = 0;
             $positive = 0;

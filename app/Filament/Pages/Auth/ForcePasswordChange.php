@@ -130,8 +130,14 @@ class ForcePasswordChange extends Page
             ]);
         }
 
-        // Sesi lain dari akun yang sama dibatalkan setelah password berubah.
+        // Sesi lain dari akun yang sama dibatalkan setelah password berubah, sementara sesi aktif tetap terautentikasi.
         Auth::logoutOtherDevices($data['password']);
+        $user->refresh();
+        $guard = Filament::auth();
+        $sessionPasswordHash = method_exists($guard, 'hashPasswordForCookie')
+            ? $guard->hashPasswordForCookie((string) $user->getAuthPassword())
+            : (string) $user->getAuthPassword();
+        Session::put('password_hash_'.Filament::getAuthGuard(), $sessionPasswordHash);
         Session::regenerate();
 
         Notification::make()

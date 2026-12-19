@@ -18,7 +18,9 @@
         "test:e2e:integration:watch": "node tests/e2e/support/run-playwright.mjs integration watch",
         "test:e2e:integration:record": "node tests/e2e/support/run-playwright.mjs integration record",
         "test:e2e:integration:debug": "node tests/e2e/support/run-playwright.mjs integration debug",
-        "test:e2e:integration:report": "node tests/e2e/support/run-playwright.mjs integration report"
+        "test:e2e:integration:report": "node tests/e2e/support/run-playwright.mjs integration report",
+        "test:e2e:docker-cross": "node tests/e2e-docker-cross-project/support/run-docker-cross.mjs headless",
+        "test:e2e:docker-cross:live": "node tests/e2e-docker-cross-project/support/run-docker-cross.mjs live"
     },
     "devDependencies": {
         "@axe-core/playwright": "^4.14.1",

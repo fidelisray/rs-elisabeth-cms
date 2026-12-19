@@ -407,4 +407,36 @@ class RoomNestedTranslationsTest extends TestCase
         $this->assertSame('Item 2', $fresh->amenities[1]['items'][0]['name']['id']);
         $this->assertNull($fresh->room_size);
     }
+
+    public function test_api_safely_handles_malformed_legacy_amenities_and_highlight_tags(): void
+    {
+        $room = RoomFacility::factory()->create([
+            'name' => ['id' => 'Kamar Legacy', 'en' => 'Legacy Room'],
+            'slug' => ['id' => 'kamar-legacy', 'en' => 'legacy-room'],
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+
+        DB::table('room_facilities')
+            ->where('id', $room->id)
+            ->update([
+                'amenities' => json_encode([
+                    'AC',
+                    ['group' => ['id' => 'Utama', 'en' => 'Main'], 'items' => ['TV', ['name' => ['id' => 'Wi-Fi', 'en' => 'Wi-Fi']]]],
+                ]),
+                'highlight_tags' => json_encode([
+                    'Nyaman',
+                    ['icon' => 'fa-solid fa-wifi', 'label' => ['id' => 'Wi-Fi', 'en' => 'Wi-Fi']],
+                ]),
+            ]);
+
+        Cache::flush();
+
+        $response = $this->withHmac()->getJson('/api/v1/cms/room-facilities?lang=id');
+        $response->assertOk()
+            ->assertJsonPath('data.0.name', 'Kamar Legacy')
+            ->assertJsonPath('data.0.amenities.0.group', 'Utama')
+            ->assertJsonPath('data.0.amenities.0.items.0.name', 'Wi-Fi')
+            ->assertJsonPath('data.0.highlight_tags.0.label', 'Wi-Fi');
+    }
 }

@@ -25,10 +25,12 @@ class BannerPromotionApiController extends Controller
     #[OA\Response(response: 200, description: 'Successful operation')]
     public function index()
     {
-        $banners = Cache::remember(ApiCacheInvalidator::keyForModule('banner_promotions'), now()->addHours(6), function () {
+        $limit = max(1, (int) config('cms_api.collection_limits.banner_promotions', 20));
+        $banners = Cache::remember(ApiCacheInvalidator::keyForModule('banner_promotions'), now()->addHours(6), function () use ($limit) {
             return BannerPromotion::query()
                 ->where('is_active', true)
                 ->orderBy('sort_order', 'asc')
+                ->limit($limit)
                 ->get();
         });
 

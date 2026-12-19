@@ -40,6 +40,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | CMS API Unpaginated Collection Safety Caps
+    |--------------------------------------------------------------------------
+    | Batas atas defensif untuk endpoint koleksi non-paginasi agar payload JSON
+    | dan cache tidak membengkak tak terkendali bila ratusan konten aktif menumpuk.
+    */
+    'collection_limits' => [
+        'banner_promotions' => max(1, (int) env('CMS_API_MAX_BANNER_PROMOTIONS', 20)),
+        'facilities' => max(1, (int) env('CMS_API_MAX_FACILITIES', 100)),
+        'room_facilities' => max(1, (int) env('CMS_API_MAX_ROOM_FACILITIES', 100)),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | CMS API Clients
     |--------------------------------------------------------------------------
     | Daftar klien yang diizinkan mengakses API CMS.

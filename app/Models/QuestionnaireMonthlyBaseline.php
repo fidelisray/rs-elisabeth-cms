@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\GuardsHardDelete;
 use App\Models\Concerns\TracksAuditUsers;
 use App\Services\QuestionnaireAnalyticsService;
 use App\Services\QuestionnaireMonthlyMatrixService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Snapshot agregat bulanan historis (mis. impor Excel Marketing sebelum sistem live)
@@ -15,6 +17,11 @@ use Illuminate\Database\Eloquent\Model;
  */
 class QuestionnaireMonthlyBaseline extends Model
 {
+    use GuardsHardDelete {
+        GuardsHardDelete::forceDelete insteadof SoftDeletes;
+        GuardsHardDelete::forceDeleteQuietly insteadof SoftDeletes;
+    }
+    use SoftDeletes;
     use TracksAuditUsers;
 
     protected $table = 'questionnaire_monthly_baselines';
@@ -55,5 +62,6 @@ class QuestionnaireMonthlyBaseline extends Model
 
         static::saved($invalidate);
         static::deleted($invalidate);
+        static::restored($invalidate);
     }
 }

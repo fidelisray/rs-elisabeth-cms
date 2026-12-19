@@ -3,6 +3,7 @@
 use App\Support\AuditUserColumns;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -39,6 +40,11 @@ return new class extends Migration
             $table->index(['source_type', 'source_id'], 'crm_leads_source_idx');
             $table->index(['assigned_to_user_id', 'status'], 'crm_leads_assignee_status_idx');
         });
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("ALTER TABLE crm_leads ADD CONSTRAINT crm_leads_status_check CHECK (status IN ('new', 'contacted', 'qualified', 'converted', 'closed'))");
+            DB::statement("ALTER TABLE crm_leads ADD CONSTRAINT crm_leads_source_type_check CHECK (source_type IN ('promotion', 'facility_service', 'room_facility', 'general'))");
+        }
     }
 
     public function down(): void

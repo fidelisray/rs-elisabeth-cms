@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Filament\Pages\Auth\ForcePasswordChange;
 use App\Models\Role;
 use App\Models\User;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
@@ -272,5 +273,31 @@ class ForcePasswordChangeTest extends TestCase
             ->call('clearValidationFor', 'passwordConfirmation')
             ->assertHasNoFormErrors(['passwordConfirmation'])
             ->assertHasFormErrors(['password']);
+    }
+
+    public function test_session_password_hash_is_updated_so_authenticate_session_keeps_user_signed_in(): void
+    {
+        $user = $this->user(['must_change_password' => true]);
+        $this->actingAs($user);
+
+        // Simulasikan session sudah terautentikasi sebelumnya dengan password hash lama (perilaku produksi HTTP).
+        $oldHash = Filament::auth()->hashPasswordForCookie((string) $user->getAuthPassword());
+        session()->put('password_hash_'.Filament::getAuthGuard(), $oldHash);
+
+        Livewire::test(ForcePasswordChange::class)
+            ->fillForm([
+                'password' => 'SessionKeep#2026Valid',
+                'passwordConfirmation' => 'SessionKeep#2026Valid',
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(Filament::getUrl());
+
+        $freshHash = (string) $user->fresh()->getAuthPassword();
+        $expectedSessionHash = Filament::auth()->hashPasswordForCookie($freshHash);
+
+        $this->assertSame($expectedSessionHash, session('password_hash_'.Filament::getAuthGuard()));
+
+        $this->get('/admin')->assertOk();
     }
 }

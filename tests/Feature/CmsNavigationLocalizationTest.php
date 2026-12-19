@@ -401,7 +401,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 'dashboard' => 'Dasbor',
                 'groups' => [
                     ['label' => null, 'items' => ['Dasbor']],
-                    ['label' => 'Pemasaran & Editorial', 'items' => ['Artikel', 'Banner Promosi', 'Berita', 'Promosi', 'Tema Website']],
+                    ['label' => 'Pemasaran & Editorial', 'items' => ['Artikel', 'Banner Promosi', 'Berita', 'Promosi', 'Kategori Promosi', 'Tema Website']],
                     ['label' => 'Layanan & Kamar', 'items' => ['Fasilitas & Layanan', 'Kamar Rawat Inap']],
                     ['label' => 'Dokter & Perpustakaan', 'items' => ['Profil Dokter', 'Perpustakaan Online']],
                     ['label' => 'Masukan Pasien', 'items' => ['Kritik & Saran', 'Kuesioner Kepuasan', 'Formulir Kuesioner Kustom', 'Respons Formulir Kustom', 'Prospek Pasien', 'Topik Prospek']],
@@ -445,7 +445,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 'dashboard' => 'Dashboard',
                 'groups' => [
                     ['label' => null, 'items' => ['Dashboard']],
-                    ['label' => 'Marketing & Editorial', 'items' => ['Articles', 'Banner Promotions', 'News', 'Promotions', 'Site Themes']],
+                    ['label' => 'Marketing & Editorial', 'items' => ['Articles', 'Banner Promotions', 'News', 'Promotions', 'Promotion Categories', 'Site Themes']],
                     ['label' => 'Services & Rooms', 'items' => ['Facilities & Services', 'Inpatient Rooms']],
                     ['label' => 'Doctors & Library', 'items' => ['Doctor Profiles', 'Online Library']],
                     ['label' => 'Patient Feedback', 'items' => ['Feedback & Suggestions', 'Satisfaction Questionnaires', 'Custom Questionnaire Form', 'Custom Questionnaire Responses', 'Patient Inquiries', 'Inquiry Topics']],
@@ -958,6 +958,7 @@ class CmsNavigationLocalizationTest extends TestCase
                     'Fasilitas & Layanan',
                     'Formulir Kuesioner Kustom',
                     'Kamar Rawat Inap',
+                    'Kategori Promosi',
                     'Kritik & Saran',
                     'Kuesioner Kepuasan',
                     'Perpustakaan Online',
@@ -994,6 +995,7 @@ class CmsNavigationLocalizationTest extends TestCase
                     'Online Library',
                     'Patient Inquiry',
                     'Promotion',
+                    'Promotion Categories',
                     'Satisfaction Questionnaire',
                     'Site Theme',
                 ],

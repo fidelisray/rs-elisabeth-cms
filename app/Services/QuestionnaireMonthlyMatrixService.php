@@ -100,8 +100,8 @@ class QuestionnaireMonthlyMatrixService
 
         $driver = DB::connection()->getDriverName();
         $yearExpr = $driver === 'pgsql'
-            ? 'EXTRACT(YEAR FROM COALESCE(submitted_at, created_at))::int'
-            : "CAST(strftime('%Y', COALESCE(submitted_at, created_at)) AS INTEGER)";
+            ? 'EXTRACT(YEAR FROM submitted_at)::int'
+            : "CAST(strftime('%Y', submitted_at) AS INTEGER)";
 
         $liveYears = DB::table('questionnaire_responses')
             ->whereNull('deleted_at')
@@ -208,8 +208,8 @@ class QuestionnaireMonthlyMatrixService
             ])
             ->whereNotNull('suggestions')
             ->whereRaw("TRIM(COALESCE(suggestions, '')) <> ''")
-            ->whereRaw('COALESCE(submitted_at, created_at) >= ?', [$start->toDateTimeString()])
-            ->whereRaw('COALESCE(submitted_at, created_at) <= ?', [$end->toDateTimeString()]);
+            ->where('submitted_at', '>=', $start->toDateTimeString())
+            ->where('submitted_at', '<=', $end->toDateTimeString());
 
         $normalizedUnit = self::normalizeUnit($unit);
         if ($normalizedUnit !== 'all') {
@@ -296,8 +296,8 @@ class QuestionnaireMonthlyMatrixService
                 'created_at',
             ])
             ->whereIn('questionnaire_type', $visibleUnits)
-            ->whereRaw('COALESCE(submitted_at, created_at) >= ?', [$yearStart->toDateTimeString()])
-            ->whereRaw('COALESCE(submitted_at, created_at) <= ?', [$yearEnd->toDateTimeString()]);
+            ->where('submitted_at', '>=', $yearStart->toDateTimeString())
+            ->where('submitted_at', '<=', $yearEnd->toDateTimeString());
 
         if ($source !== 'all') {
             $query->where('source', $source);

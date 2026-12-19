@@ -77,7 +77,7 @@ class LocaleCacheIsolationTest extends TestCase
         ]);
     }
 
-    private function dataKey(string $prefix, string $locale, bool $paginated, int $page = 1): string
+    private function dataKey(string $prefix, string $locale, bool $paginated, int $page = 1, int $perPage = 12): string
     {
         if (! $paginated) {
             return 'rs_web_cms_api_'.$prefix.'_'.$locale;
@@ -86,7 +86,8 @@ class LocaleCacheIsolationTest extends TestCase
         $version = Cache::get('rs_web_cms_api_'.$prefix.'_version');
 
         return 'rs_web_cms_api_'.$prefix.'_'.$locale.'_v'.$version
-            .($prefix === 'promotions' ? '_'.Promotion::today() : '').'_page_'.$page;
+            .($prefix === 'promotions' ? '_'.Promotion::today() : '').'_page_'.$page
+            .($prefix === 'promotions' ? '_pp_'.$perPage : '');
     }
 
     private function requestList(string $path, string $locale, string $suffix = '')

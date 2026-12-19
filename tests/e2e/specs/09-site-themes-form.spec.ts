@@ -60,7 +60,7 @@ test.describe('SiteTheme Form UX: Side-by-Side Bilingual, 3s Hover Hints & Uploa
         await expect(allHints).toHaveCount(9);
 
         const snowHint = page.locator('[data-rse-field-hint="1"]').filter({
-            has: page.locator('button[aria-label="Info: Efek Salju"], button[aria-label="Info: Snowfall Effect"]'),
+            has: page.locator('button[aria-label="Info: Efek Partikel Musiman"], button[aria-label="Info: Seasonal Particle Effect"]'),
         }).first();
         const snowBtn = snowHint.locator('button.rse-field-hint-btn');
         const snowPopover = snowHint.locator('[role="note"]');

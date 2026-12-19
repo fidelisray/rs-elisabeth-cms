@@ -24,7 +24,7 @@ return new class extends Migration
             $table->jsonb('location')->nullable();
             $table->jsonb('experience')->nullable();
             $table->jsonb('education')->nullable();
-            $table->boolean('is_active')->default(true)->index();
+            $table->boolean('is_active')->default(true);
             $table->timestamps();
             $table->softDeletes();
             AuditUserColumns::add($table);

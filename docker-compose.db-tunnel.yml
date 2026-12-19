@@ -1,0 +1,4 @@
+services:
+  rses_cms_db:
+    ports:
+      - "127.0.0.1:${DB_TUNNEL_PORT:-5432}:5432"

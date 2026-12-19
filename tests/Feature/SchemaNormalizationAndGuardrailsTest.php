@@ -11,6 +11,9 @@ use App\Models\Feedback;
 use App\Models\FeedbackCategory;
 use App\Models\News;
 use App\Models\Promotion;
+use App\Models\PromotionCategory;
+use App\Models\QuestionnaireMonthlyBaseline;
+use App\Models\QuestionnaireResponse;
 use App\Models\User;
 use App\Services\DashboardKpiService;
 use App\Services\Export\FeedbackExecutivePdfService;
@@ -288,6 +291,231 @@ class SchemaNormalizationAndGuardrailsTest extends TestCase
             ->where('indexname', 'dfsa_value_json_gin_idx')
             ->exists();
         $this->assertTrue($hasGinIndex);
+    }
+
+    public function test_promotions_single_featured_unique_enforces_exclusivity_at_db_and_model_layers(): void
+    {
+        $category = PromotionCategory::query()->create([
+            'name' => ['id' => 'Promo Khusus', 'en' => 'Special Promo'],
+            'slug' => 'promo-khusus',
+            'is_active' => true,
+        ]);
+
+        $first = Promotion::factory()->create([
+            'promotion_category_id' => $category->id,
+            'is_featured' => true,
+        ]);
+
+        $second = Promotion::factory()->create([
+            'promotion_category_id' => $category->id,
+            'is_featured' => true,
+        ]);
+
+        $this->assertFalse($first->fresh()->is_featured);
+        $this->assertTrue($second->fresh()->is_featured);
+
+        try {
+            DB::transaction(static function () use ($first): void {
+                DB::table('promotions')
+                    ->where('id', $first->id)
+                    ->update(['is_featured' => true]);
+            });
+            $this->fail('Partial unique index promotions_single_featured_unique seharusnya menolak 2 promo unggulan aktif.');
+        } catch (QueryException) {
+            $this->assertTrue(true);
+        }
+
+        $second->delete();
+        $first->refresh();
+        $first->update(['is_featured' => true]);
+        $this->assertTrue($first->fresh()->is_featured);
+    }
+
+    public function test_questionnaire_monthly_baseline_supports_soft_deletes_audit_users_and_reimport(): void
+    {
+        $staff = $this->makeSuperAdmin();
+        $this->actingAs($staff);
+
+        $baseline = QuestionnaireMonthlyBaseline::query()->create([
+            'year' => 2025,
+            'month' => 1,
+            'questionnaire_type' => 'rawat-jalan',
+            'question_code' => 'rj_01',
+            'positive_percent' => 88.5,
+            'respondent_count' => 200,
+            'positive_count' => 177,
+            'source_note' => 'excel_import',
+        ]);
+
+        $baseline->delete();
+
+        $trashed = QuestionnaireMonthlyBaseline::withTrashed()->findOrFail($baseline->id);
+        $this->assertNotNull($trashed->deleted_at);
+        $this->assertSame($staff->id, $trashed->deleted_by_user_id);
+        $this->assertSame($staff->email, $trashed->deleted_by);
+
+        $reimported = QuestionnaireMonthlyBaseline::query()->create([
+            'year' => 2025,
+            'month' => 1,
+            'questionnaire_type' => 'rawat-jalan',
+            'question_code' => 'rj_01',
+            'positive_percent' => 91.0,
+            'respondent_count' => 200,
+            'positive_count' => 182,
+            'source_note' => 'excel_import',
+        ]);
+        $this->assertNotSame($baseline->id, $reimported->id);
+
+        try {
+            DB::transaction(static function (): void {
+                DB::table('questionnaire_monthly_baselines')->insert([
+                    'year' => 2025,
+                    'month' => 1,
+                    'questionnaire_type' => 'rawat-jalan',
+                    'question_code' => 'rj_01',
+                    'positive_percent' => 85.0,
+                    'source_note' => 'excel_import',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            });
+            $this->fail('Partial unique index qmb_year_month_type_code_unique seharusnya menolak baseline aktif duplikat.');
+        } catch (QueryException) {
+            $this->assertTrue(true);
+        }
+    }
+
+    public function test_questionnaire_response_populates_non_null_submitted_at_when_omitted(): void
+    {
+        $response = QuestionnaireResponse::query()->create([
+            'questionnaire_type' => 'igd',
+            'age_group' => '25-44',
+            'gender' => 'Laki-laki',
+            'payment_method' => 'BPJS',
+            'ratings' => ['igd_01' => 'Sangat Puas'],
+            'locale' => 'id',
+            'source' => 'qr_barcode',
+            'submitted_at' => null,
+        ]);
+
+        $this->assertNotNull($response->submitted_at);
+        $rawSubmittedAt = DB::table('questionnaire_responses')
+            ->where('id', $response->id)
+            ->value('submitted_at');
+        $this->assertNotNull($rawSubmittedAt);
+    }
+
+    public function test_postgresql_schema_enforces_hardened_jsonb_checks_and_indexes(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Verifikasi constraint CHECK, jsonb tambahan, dan indeks PostgreSQL 15.');
+        }
+
+        $columns = DB::table('information_schema.columns')
+            ->where('table_schema', 'public')
+            ->where(function ($query): void {
+                $query->where(fn ($q) => $q->where('table_name', 'crm_lead_topics')->where('column_name', 'name'))
+                    ->orWhere(fn ($q) => $q->where('table_name', 'promotion_categories')->where('column_name', 'name'))
+                    ->orWhere(fn ($q) => $q->where('table_name', 'promotions')->where('column_name', 'price_items'))
+                    ->orWhere(fn ($q) => $q->where('table_name', 'questionnaire_responses')->where('column_name', 'submitted_at'));
+            })
+            ->get(['table_name', 'column_name', 'data_type', 'is_nullable'])
+            ->keyBy(fn ($row): string => "{$row->table_name}.{$row->column_name}");
+
+        $this->assertSame('jsonb', $columns['crm_lead_topics.name']->data_type ?? null);
+        $this->assertSame('jsonb', $columns['promotion_categories.name']->data_type ?? null);
+        $this->assertSame('jsonb', $columns['promotions.price_items']->data_type ?? null);
+        $this->assertSame('NO', $columns['questionnaire_responses.submitted_at']->is_nullable ?? null);
+
+        $constraints = DB::table('pg_constraint as c')
+            ->join('pg_namespace as n', 'n.oid', '=', 'c.connamespace')
+            ->where('n.nspname', 'public')
+            ->where('c.contype', 'c')
+            ->pluck('c.conname')
+            ->all();
+
+        foreach ([
+            'promotions_date_range_check',
+            'feedbacks_status_check',
+            'feedbacks_priority_check',
+            'qr_questionnaire_type_check',
+            'qmb_questionnaire_type_check',
+            'qmb_month_range_check',
+            'qmb_positive_percent_range_check',
+            'dynamic_forms_mode_check',
+            'dynamic_forms_status_check',
+            'dynamic_forms_schedule_range_check',
+            'dfv_status_check',
+            'crm_leads_status_check',
+            'crm_leads_source_type_check',
+            'crm_leads_source_exclusivity_check',
+            'site_themes_schedule_range_check',
+            'site_themes_frequency_range_check',
+        ] as $expectedConstraint) {
+            $this->assertContains($expectedConstraint, $constraints, "Constraint {$expectedConstraint} harus terdaftar di PostgreSQL.");
+        }
+
+        // BilingualJsonConstraints aktif di crm_lead_topics dan promotion_categories.
+        $this->assertNotEmpty(
+            collect($constraints)->filter(fn (string $name): bool => str_starts_with($name, 'crm_lead_topics_'))->all()
+        );
+        $this->assertNotEmpty(
+            collect($constraints)->filter(fn (string $name): bool => str_starts_with($name, 'promotion_categories_'))->all()
+        );
+
+        // CHECK constraint menolak nilai invalid di PostgreSQL.
+        try {
+            DB::transaction(static function (): void {
+                DB::table('questionnaire_responses')->insert([
+                    'questionnaire_type' => 'invalid-unit',
+                    'age_group' => '25-44',
+                    'gender' => 'Laki-laki',
+                    'payment_method' => 'Umum',
+                    'ratings' => json_encode(['q1' => 'Puas'], JSON_THROW_ON_ERROR),
+                    'submitted_at' => now(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            });
+            $this->fail('Constraint qr_questionnaire_type_check seharusnya menolak unit invalid.');
+        } catch (QueryException) {
+            $this->assertTrue(true);
+        }
+
+        $indexes = DB::table('pg_indexes')
+            ->where('schemaname', 'public')
+            ->pluck('indexname')
+            ->all();
+
+        foreach ([
+            'promotions_single_featured_unique',
+            'qmb_year_month_type_code_unique',
+            'audit_logs_actor_user_id_idx',
+            'feedback_followups_actor_user_id_idx',
+            'dynamic_forms_public_listing_idx',
+            'dff_section_sort_idx',
+            'dfs_form_respondent_hash_idx',
+            'dfs_version_id_idx',
+            'dfsa_version_id_idx',
+            'dfu_submission_expires_idx',
+            'lead_activities_user_id_idx',
+        ] as $expectedIndex) {
+            $this->assertContains($expectedIndex, $indexes, "Indeks {$expectedIndex} harus hadir di PostgreSQL.");
+        }
+
+        foreach ([
+            'doctors_is_active_index',
+            'feedbacks_status_index',
+            'questionnaire_responses_questionnaire_type_index',
+            'dynamic_forms_mode_index',
+            'dynamic_forms_locale_index',
+            'dynamic_forms_status_index',
+            'dynamic_forms_is_public_listed_index',
+            'dynamic_form_submissions_status_index',
+            'dynamic_form_submissions_respondent_identifier_hash_index',
+        ] as $removedIndex) {
+            $this->assertNotContains($removedIndex, $indexes, "Indeks redundan {$removedIndex} seharusnya sudah dibersihkan.");
+        }
     }
 
     private function makeSuperAdmin(): User

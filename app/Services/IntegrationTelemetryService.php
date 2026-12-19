@@ -256,7 +256,7 @@ class IntegrationTelemetryService
         );
 
         $doctors = Doctor::query()
-            ->select(['id', 'is_active', 'bio', 'location', 'experience', 'education'])
+            ->select(['id', 'is_active', 'bio', 'specializations', 'education', 'certifications'])
             ->get();
 
         $activeDoctors = $doctors->where('is_active', true);

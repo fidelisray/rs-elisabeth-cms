@@ -14,12 +14,14 @@ return new class extends Migration
             DB::statement('ALTER TABLE "promotions" ADD COLUMN "promotion_category_id" integer null references "promotion_categories"("id") on delete set null');
 
             Schema::table('promotions', function (Blueprint $table): void {
-                $table->json('price_items')->nullable();
+                $table->jsonb('price_items')->nullable();
                 $table->boolean('is_featured')->default(false);
 
                 $table->index('promotion_category_id', 'promotions_category_id_idx');
                 $table->index(['is_active', 'is_featured'], 'promotions_active_featured_idx');
             });
+
+            DB::statement('CREATE UNIQUE INDEX "promotions_single_featured_unique" ON "promotions" ("is_featured") WHERE "is_featured" = 1 AND "deleted_at" IS NULL');
 
             return;
         }
@@ -30,16 +32,24 @@ return new class extends Migration
                 ->after('id')
                 ->constrained('promotion_categories')
                 ->nullOnDelete();
-            $table->json('price_items')->nullable()->after('description');
+            $table->jsonb('price_items')->nullable()->after('description');
             $table->boolean('is_featured')->default(false)->after('is_active');
 
             $table->index('promotion_category_id', 'promotions_category_id_idx');
             $table->index(['is_active', 'is_featured'], 'promotions_active_featured_idx');
         });
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('CREATE UNIQUE INDEX "promotions_single_featured_unique" ON "promotions" ("is_featured") WHERE "is_featured" = true AND "deleted_at" IS NULL');
+        }
     }
 
     public function down(): void
     {
+        if (in_array(DB::getDriverName(), ['pgsql', 'sqlite'], true)) {
+            DB::statement('DROP INDEX IF EXISTS "promotions_single_featured_unique"');
+        }
+
         Schema::table('promotions', function (Blueprint $table): void {
             $table->dropIndex('promotions_active_featured_idx');
             $table->dropIndex('promotions_category_id_idx');

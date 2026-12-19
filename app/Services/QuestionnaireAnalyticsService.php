@@ -624,8 +624,8 @@ class QuestionnaireAnalyticsService
         $query = DB::table('questionnaire_responses')
             ->selectRaw("questionnaire_type, {$bucketExpr} as bucket_key, COUNT(*) as responses_count, COALESCE(SUM(positive_answers_count), 0) as positive_sum, COALESCE(SUM(total_answers_count), 0) as total_sum")
             ->whereNull('deleted_at')
-            ->whereRaw('COALESCE(submitted_at, created_at) >= ?', [$windowStart->toDateTimeString()])
-            ->whereRaw('COALESCE(submitted_at, created_at) <= ?', [$windowEnd->toDateTimeString()]);
+            ->where('submitted_at', '>=', $windowStart->toDateTimeString())
+            ->where('submitted_at', '<=', $windowEnd->toDateTimeString());
 
         if ($unit !== 'all') {
             $query->where('questionnaire_type', $unit);
@@ -814,8 +814,8 @@ class QuestionnaireAnalyticsService
         $query = QuestionnaireResponse::query()
             ->select(['questionnaire_type', 'ratings'])
             ->whereIn('questionnaire_type', $unitsToInclude)
-            ->whereRaw('COALESCE(submitted_at, created_at) >= ?', [$windowStart->toDateTimeString()])
-            ->whereRaw('COALESCE(submitted_at, created_at) <= ?', [$windowEnd->toDateTimeString()]);
+            ->where('submitted_at', '>=', $windowStart->toDateTimeString())
+            ->where('submitted_at', '<=', $windowEnd->toDateTimeString());
 
         $totalResponses = 0;
         $grandPositive = 0;
@@ -1037,8 +1037,8 @@ class QuestionnaireAnalyticsService
         $query = QuestionnaireResponse::query()
             ->select(['questionnaire_type', 'ratings', 'submitted_at', 'created_at'])
             ->whereIn('questionnaire_type', $unitsToInclude)
-            ->whereRaw('COALESCE(submitted_at, created_at) >= ?', [$spec['window_start']->toDateTimeString()])
-            ->whereRaw('COALESCE(submitted_at, created_at) <= ?', [$spec['window_end']->toDateTimeString()]);
+            ->where('submitted_at', '>=', $spec['window_start']->toDateTimeString())
+            ->where('submitted_at', '<=', $spec['window_end']->toDateTimeString());
 
         $totalResponses = 0;
         $grandPositive = 0;
@@ -1621,20 +1621,20 @@ class QuestionnaireAnalyticsService
     {
         if ($driver === 'pgsql') {
             return match ($period) {
-                'day' => "to_char(COALESCE(submitted_at, created_at), 'YYYY-MM-DD')",
-                'week' => "to_char(date_trunc('week', COALESCE(submitted_at, created_at)), 'YYYY-MM-DD')",
-                'month' => "to_char(COALESCE(submitted_at, created_at), 'YYYY-MM')",
-                'year' => "to_char(COALESCE(submitted_at, created_at), 'YYYY')",
-                default => "to_char(COALESCE(submitted_at, created_at), 'YYYY-MM-DD')",
+                'day' => "to_char(submitted_at, 'YYYY-MM-DD')",
+                'week' => "to_char(date_trunc('week', submitted_at), 'YYYY-MM-DD')",
+                'month' => "to_char(submitted_at, 'YYYY-MM')",
+                'year' => "to_char(submitted_at, 'YYYY')",
+                default => "to_char(submitted_at, 'YYYY-MM-DD')",
             };
         }
 
         return match ($period) {
-            'day' => "strftime('%Y-%m-%d', COALESCE(submitted_at, created_at))",
-            'week' => "date(COALESCE(submitted_at, created_at), 'weekday 0', '-6 days')",
-            'month' => "strftime('%Y-%m', COALESCE(submitted_at, created_at))",
-            'year' => "strftime('%Y', COALESCE(submitted_at, created_at))",
-            default => "strftime('%Y-%m-%d', COALESCE(submitted_at, created_at))",
+            'day' => "strftime('%Y-%m-%d', submitted_at)",
+            'week' => "date(submitted_at, 'weekday 0', '-6 days')",
+            'month' => "strftime('%Y-%m', submitted_at)",
+            'year' => "strftime('%Y', submitted_at)",
+            default => "strftime('%Y-%m-%d', submitted_at)",
         };
     }
 }

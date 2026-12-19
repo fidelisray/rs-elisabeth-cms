@@ -3,6 +3,7 @@
 use App\Support\AuditUserColumns;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -37,6 +38,11 @@ return new class extends Migration
             $table->index(['is_active', 'deleted_at', 'starts_at', 'ends_at'], 'site_themes_active_schedule_idx');
             $table->index(['theme_key', 'deleted_at'], 'site_themes_preset_deleted_idx');
         });
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE site_themes ADD CONSTRAINT site_themes_schedule_range_check CHECK (starts_at IS NULL OR ends_at IS NULL OR ends_at > starts_at)');
+            DB::statement('ALTER TABLE site_themes ADD CONSTRAINT site_themes_frequency_range_check CHECK (greeting_frequency_hours BETWEEN 1 AND 720)');
+        }
     }
 
     public function down(): void

@@ -28,6 +28,7 @@ return new class extends Migration
                 ->references('id')
                 ->on('users')
                 ->nullOnDelete();
+            $table->index('actor_user_id', 'audit_logs_actor_user_id_idx');
             $table->index('created_at', 'audit_logs_created_at_idx');
             $table->index(['actor_type', 'created_at'], 'audit_logs_actor_type_created_idx');
             $table->index(['action', 'created_at']);

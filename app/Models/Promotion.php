@@ -154,15 +154,20 @@ class Promotion extends Model
      */
     protected static function booted(): void
     {
-        static::saved(function (self $model): void {
-            // Hanya 1 promo unggulan aktif pada satu waktu; update query langsung agar tidak memicu badai webhook.
-            if ($model->is_featured) {
-                static::query()
-                    ->whereKeyNot($model->getKey())
-                    ->where('is_featured', true)
-                    ->update(['is_featured' => false]);
-            }
+        static::saving(function (self $model): void {
+            // Unset row unggulan lain sebelum insert/update agar partial unique index promotions_single_featured_unique tidak bentrok.
+            if ($model->is_featured && $model->deleted_at === null) {
+                $query = static::query()->where('is_featured', true);
 
+                if ($model->exists && $model->getKey() !== null) {
+                    $query->whereKeyNot($model->getKey());
+                }
+
+                $query->update(['is_featured' => false]);
+            }
+        });
+
+        static::saved(function (self $model): void {
             ApiCacheInvalidator::forgetForModule('promotions');
         });
 

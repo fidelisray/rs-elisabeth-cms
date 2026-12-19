@@ -7,7 +7,7 @@ services:
       context: .
       target: fpm_app
     # image: fidelisray/rs-elisabeth-cms:latest
-    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:latest
+    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:${CMS_IMAGE_TAG:-latest}
     # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:a9e339b
     # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:224af37
     # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
@@ -22,6 +22,7 @@ services:
       - APP_ENV=production
       - APP_DEBUG=false
       - LOG_LEVEL=error
+      - QUEUE_CONNECTION=database
     networks:
       - rses_cms_network
     depends_on:
@@ -49,12 +50,15 @@ services:
   # ---------------------------------------------------------
   cms_worker:
     # image: fidelisray/rs-elisabeth-cms:latest
-    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:latest
+    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:${CMS_IMAGE_TAG:-latest}
     # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:a9e339b
     # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:224af37
     # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
     container_name: rses_cms_worker
     restart: unless-stopped
+    user: "www-data"
+    init: true
+    stop_grace_period: 60s
     env_file:
       - .env
     environment:
@@ -62,6 +66,7 @@ services:
       - APP_DEBUG=false
       - LOG_LEVEL=error
       - DB_HOST=rses_cms_db
+      - QUEUE_CONNECTION=database
     command:
       [
         "php",
@@ -87,12 +92,13 @@ services:
   # ---------------------------------------------------------
   cms_scheduler:
     # image: fidelisray/rs-elisabeth-cms:latest
-    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:latest
+    image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:${CMS_IMAGE_TAG:-latest}
     # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:a9e339b
     # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:224af37
     # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
     container_name: rses_cms_scheduler
     restart: unless-stopped
+    user: "www-data"
     init: true
     env_file:
       - .env
@@ -101,6 +107,7 @@ services:
       - APP_DEBUG=false
       - LOG_LEVEL=error
       - DB_HOST=rses_cms_db
+      - QUEUE_CONNECTION=database
     command: ["php", "artisan", "schedule:work", "--no-interaction"]
     stop_grace_period: 60s
     networks:
@@ -156,11 +163,11 @@ services:
     image: postgres:15-alpine
     container_name: rses_cms_db
     restart: unless-stopped
-    # SECURITY: Port 5432 TIDAK di-expose ke host di production.
+    stop_grace_period: 60s
+    # SECURITY: Port 5432 TIDAK di-expose ke jaringan host di production (jangan bind 0.0.0.0:5432).
     # cms_app bisa connect via nama service 'rses_cms_db' dalam Docker network.
-    # Uncomment baris di bawah HANYA untuk debugging lokal:
-    # ports:
-    #   - "5432:5432"
+    # Untuk akses GUI (DBeaver/TablePlus/pgAdmin) via SSH Tunnel atau loopback lokal,
+    # gunakan override: docker compose -f docker-compose.yml -f docker-compose.db-tunnel.yml up -d rses_cms_db
     environment:
       POSTGRES_DB: ${DB_DATABASE}
       POSTGRES_USER: ${DB_USERNAME}
@@ -181,6 +188,8 @@ networks:
     driver: bridge
 
 volumes:
-  rses_cms_db_data: # PostgreSQL data persistence
+  rses_cms_db_data:
+    name: rses_cms_db_data
+    external: true
   public_assets: # Shared public folder antara cms_app dan cms_nginx
   storage_data: # Laravel storage persistence (logs, framework cache, dll)

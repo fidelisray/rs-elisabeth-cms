@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\AuditUserColumns;
+use App\Support\BilingualJsonConstraints;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -11,7 +12,7 @@ return new class extends Migration
     {
         Schema::create('crm_lead_topics', function (Blueprint $table): void {
             $table->id();
-            $table->json('name');
+            $table->jsonb('name');
             $table->string('slug', 120)->unique();
             $table->unsignedInteger('sort_order')->default(0);
             $table->boolean('is_active')->default(true);
@@ -21,6 +22,8 @@ return new class extends Migration
 
             $table->index(['is_active', 'sort_order'], 'crm_lead_topics_active_order_idx');
         });
+
+        BilingualJsonConstraints::add('crm_lead_topics', ['name']);
     }
 
     public function down(): void

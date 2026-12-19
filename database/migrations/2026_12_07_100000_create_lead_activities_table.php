@@ -29,6 +29,7 @@ return new class extends Migration
                 $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
                 $table->timestamps();
 
+                $table->index('user_id', 'lead_activities_user_id_idx');
                 $table->index(['lead_id', 'created_at', 'id'], 'lead_activities_lead_timeline_idx');
             });
         }

@@ -5,6 +5,7 @@ use App\Support\BilingualJsonConstraints;
 use App\Support\TranslatedSlugIndexes;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -34,6 +35,10 @@ return new class extends Migration
 
         BilingualJsonConstraints::add('promotions', ['title', 'slug', 'description'], ['shorts']);
         TranslatedSlugIndexes::add('promotions');
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE promotions ADD CONSTRAINT promotions_date_range_check CHECK (start_date IS NULL OR end_date IS NULL OR end_date >= start_date)');
+        }
     }
 
     /**
