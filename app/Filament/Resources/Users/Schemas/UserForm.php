@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users\Schemas;
 
+use App\Filament\Support\FieldInfoHint;
 use App\Models\Role;
 use App\Models\User;
 use Filament\Forms\Components\Select;
@@ -35,7 +36,10 @@ class UserForm
 
                 Toggle::make('is_active')
                     ->label(__('Akun Aktif'))
-                    ->helperText(__('Nonaktifkan untuk mencabut akses panel tanpa menghapus role. Akun bisa diaktifkan kembali kapan saja.'))
+                    ->hint(FieldInfoHint::make(
+                        fn (): string => __('Nonaktifkan untuk mencabut akses panel tanpa menghapus peran. Akun dapat diaktifkan kembali kapan saja.'),
+                        fn (): string => __('Akun Aktif'),
+                    ))
                     ->default(true)
                     ->disabled(fn (?User $record): bool => $record?->isSuperAdmin() ?? false)
                     ->columnSpanFull(),
@@ -80,7 +84,10 @@ class UserForm
                         return null;
                     })
                     ->required(false)
-                    ->helperText(__('Kosongkan jika tidak ingin mengubah password. Untuk pengguna baru, password sementara otomatis "123456". Pengguna wajib menggantinya saat login pertama.'))
+                    ->hint(FieldInfoHint::make(
+                        fn (): string => __('Kosongkan jika tidak ingin mengubah kata sandi. Untuk pengguna baru, kata sandi sementara otomatis "123456" dan wajib diganti saat login pertama.'),
+                        fn (): string => __('Kata Sandi'),
+                    ))
                     ->columnSpanFull(),
             ]);
     }

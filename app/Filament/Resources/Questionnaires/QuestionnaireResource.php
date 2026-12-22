@@ -63,7 +63,7 @@ class QuestionnaireResource extends Resource
                 ->color(fn (?string $state): string => $state === 'web_public' ? 'info' : 'primary')
                 ->formatStateUsing(fn (?string $state): string => match ($state) {
                     'web_public' => __('Website'),
-                    'qr_barcode' => __('Kode QR'),
+                    'qr_barcode' => __('QR Code'),
                     default => filled($state) ? (string) $state : '-',
                 })
                 ->toggleable(),
@@ -73,7 +73,7 @@ class QuestionnaireResource extends Resource
             SelectFilter::make('source')
                 ->label(__('Kanal Pengisian'))
                 ->options(fn (): array => [
-                    'qr_barcode' => __('Kode QR'),
+                    'qr_barcode' => __('QR Code'),
                     'web_public' => __('Website'),
                 ]),
             Filter::make('submitted_at')
@@ -140,7 +140,7 @@ class QuestionnaireResource extends Resource
                                             ->view('filament.resources.questionnaires.components.score-summary-card'),
                                     ]),
 
-                                Section::make(__('Profil & Metadata Responden'))
+                                Section::make(__('Profil & Info Responden'))
                                     ->extraAttributes(['class' => 'rse-lead-section rse-lead-attribution-section'])
                                     ->schema([
                                         TextEntry::make('questionnaire_type')
@@ -176,7 +176,7 @@ class QuestionnaireResource extends Resource
                                             ->inlineLabel()
                                             ->formatStateUsing(fn (?string $state): string => match ($state) {
                                                 'web_public' => __('Website'),
-                                                'qr_barcode' => __('Kode QR'),
+                                                'qr_barcode' => __('QR Code'),
                                                 default => filled($state) ? (string) $state : '-',
                                             })
                                             ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),

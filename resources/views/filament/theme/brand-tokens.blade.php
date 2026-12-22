@@ -213,6 +213,14 @@
         color: var(--rse-brand-accent-text);
     }
 
+    @media (max-width: 1023px) {
+        .rse-locale-btn {
+            min-width: 44px;
+            min-height: 44px;
+            height: 44px;
+        }
+    }
+
     .rse-login-help-note {
         margin-top: 1.25rem;
         text-align: center;
@@ -229,11 +237,27 @@
         color: var(--rse-slate-text-secondary);
     }
 
-    /* Accessible on-demand field info hint (keyboard, 44px touch, screen reader) */
+    /* Keep FieldInfoHint tight next to field label while preserving right-aligned counters (0/5000). */
+    .fi-fo-field-label-ctn:has([data-rse-field-hint='1']) {
+        align-items: center;
+        gap: 6px;
+    }
+
+    .fi-fo-field-label-ctn:has([data-rse-field-hint='1']) > .fi-fo-field-label {
+        min-width: 0;
+    }
+
+    .fi-fo-field-label-ctn > .fi-sc:has([data-rse-field-hint='1']) {
+        flex: 0 0 auto;
+        justify-content: flex-start;
+    }
+
+    /* Accessible on-demand field info hint (keyboard, responsive 28px desktop / 44px touch, smart fixed popover) */
     .rse-field-hint {
         position: relative;
         display: inline-flex;
         align-items: center;
+        flex-shrink: 0;
         vertical-align: middle;
     }
 
@@ -241,15 +265,23 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-width: 44px;
-        min-height: 44px;
-        margin: -12px -10px;
+        min-width: 28px;
+        min-height: 28px;
+        margin: -3px -2px;
         padding: 0;
         border: 0;
         border-radius: 9999px;
         background: transparent;
         color: var(--rse-brand-600);
         cursor: pointer;
+    }
+
+    @media (max-width: 1023px), (pointer: coarse) {
+        .rse-field-hint-btn {
+            min-width: 44px;
+            min-height: 44px;
+            margin: -11px -10px;
+        }
     }
 
     .dark .rse-field-hint-btn {
@@ -260,8 +292,8 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 22px;
-        height: 22px;
+        width: 20px;
+        height: 20px;
         border-radius: 9999px;
         border: 1px solid var(--rse-input-border);
         background-color: var(--rse-slate-surface);
@@ -289,12 +321,10 @@
     }
 
     .rse-field-hint-popover {
-        position: absolute;
-        top: calc(100% + 4px);
-        right: 0;
-        z-index: 40;
-        width: min(19rem, calc(100vw - 2rem));
-        max-width: calc(100vw - 2rem);
+        position: fixed;
+        z-index: 60;
+        width: min(19rem, calc(100vw - 1.5rem));
+        max-width: calc(100vw - 1.5rem);
         padding: 0.625rem 0.75rem;
         border: 1px solid var(--rse-brand-600);
         border-radius: 0.625rem;
@@ -305,26 +335,64 @@
         line-height: 1.45;
         text-align: left;
         white-space: normal;
-        box-shadow: 0 8px 20px rgba(10, 16, 28, 0.14);
+        box-shadow: 0 10px 24px rgba(10, 16, 28, 0.16);
     }
 
+    /* Invisible hover bridge so moving mouse between icon and popover never drops out */
     .rse-field-hint-popover::before {
         content: '';
         position: absolute;
-        top: -10px;
         left: 0;
         right: 0;
-        height: 12px;
+        height: 14px;
     }
 
-    .rse-field-hint-popover.is-align-start {
-        left: 0;
-        right: auto;
+    .rse-field-hint-popover.is-top::before {
+        bottom: -14px;
+    }
+
+    .rse-field-hint-popover.is-bottom::before {
+        top: -14px;
+    }
+
+    /* Directional caret pointing directly at the center of the (i) circle */
+    .rse-field-hint-popover::after {
+        content: '';
+        position: absolute;
+        left: var(--rse-hint-arrow-left, 50%);
+        width: 10px;
+        height: 10px;
+        margin-left: -5px;
+        background-color: var(--rse-slate-surface);
+        transform: rotate(45deg);
+        pointer-events: none;
+    }
+
+    .rse-field-hint-popover.is-top::after {
+        bottom: -6px;
+        border-right: 1px solid var(--rse-brand-600);
+        border-bottom: 1px solid var(--rse-brand-600);
+    }
+
+    .rse-field-hint-popover.is-bottom::after {
+        top: -6px;
+        border-left: 1px solid var(--rse-brand-600);
+        border-top: 1px solid var(--rse-brand-600);
     }
 
     .dark .rse-field-hint-popover {
         border-color: var(--rse-brand-500);
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+    }
+
+    .dark .rse-field-hint-popover.is-top::after {
+        border-right-color: var(--rse-brand-500);
+        border-bottom-color: var(--rse-brand-500);
+    }
+
+    .dark .rse-field-hint-popover.is-bottom::after {
+        border-left-color: var(--rse-brand-500);
+        border-top-color: var(--rse-brand-500);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -336,13 +404,7 @@
 
     @media (max-width: 639px) {
         .rse-field-hint-popover {
-            right: -0.25rem;
-            width: min(16.5rem, calc(100vw - 3rem));
-        }
-
-        .rse-field-hint-popover.is-align-start {
-            left: -0.25rem;
-            right: auto;
+            width: min(17.5rem, calc(100vw - 1.5rem));
         }
     }
 </style>

@@ -59,6 +59,54 @@ test.describe('SiteTheme Form UX: Side-by-Side Bilingual, 3s Hover Hints & Uploa
         const allHints = page.locator('[data-rse-field-hint="1"]');
         await expect(allHints).toHaveCount(9);
 
+        // 4a. Pastikan seluruh DOM ID / aria-controls unik dan setiap ikon (i) rapat tepat di sebelah label (<= 24px).
+        const desktopLayoutMetrics = await page.evaluate(() => {
+            const buttons = Array.from(
+                document.querySelectorAll<HTMLElement>('[data-rse-field-hint="1"] button.rse-field-hint-btn'),
+            );
+            const controlIds = buttons.map((b) => b.getAttribute('aria-controls') ?? '');
+            const proximityGaps: Array<{ label: string; gapPx: number }> = [];
+
+            for (const btn of buttons) {
+                const labelCtn = btn.closest('.fi-fo-field-label-ctn');
+                const labelEl = labelCtn?.querySelector<HTMLElement>('.fi-fo-field-label');
+                const circleEl = btn.querySelector<HTMLElement>('.rse-field-hint-circle');
+                if (!labelEl || !circleEl) {
+                    continue;
+                }
+                const labelRect = labelEl.getBoundingClientRect();
+                const circleRect = circleEl.getBoundingClientRect();
+                if (labelRect.width === 0 || circleRect.width === 0) {
+                    continue;
+                }
+                proximityGaps.push({
+                    label: btn.getAttribute('aria-label') ?? '',
+                    gapPx: Math.round(circleRect.left - labelRect.right),
+                });
+            }
+
+            return {
+                total: buttons.length,
+                uniqueControlIds: new Set(controlIds.filter(Boolean)).size,
+                proximityGaps,
+            };
+        });
+
+        expect(desktopLayoutMetrics.uniqueControlIds, 'Every FieldInfoHint must have a unique aria-controls ID').toBe(
+            desktopLayoutMetrics.total,
+        );
+        expect(desktopLayoutMetrics.proximityGaps.length).toBeGreaterThan(0);
+        for (const item of desktopLayoutMetrics.proximityGaps) {
+            expect(
+                item.gapPx,
+                `FieldInfoHint ${item.label} must sit tightly next to its label (<= 24px, got ${item.gapPx}px)`,
+            ).toBeGreaterThanOrEqual(-4);
+            expect(
+                item.gapPx,
+                `FieldInfoHint ${item.label} must not be pushed to the far right edge (<= 24px, got ${item.gapPx}px)`,
+            ).toBeLessThanOrEqual(24);
+        }
+
         const snowHint = page.locator('[data-rse-field-hint="1"]').filter({
             has: page.locator('button[aria-label="Info: Efek Partikel Musiman"], button[aria-label="Info: Seasonal Particle Effect"]'),
         }).first();
@@ -75,10 +123,48 @@ test.describe('SiteTheme Form UX: Side-by-Side Bilingual, 3s Hover Hints & Uploa
         await expect(snowPopover).toBeHidden();
         await expect(ornamentPopover).toBeHidden();
 
-        // Hover ikon pertama -> langsung terbuka.
+        // Hover ikon pertama -> langsung terbuka di atas ikon, tidak menabrak sidebar, & di dalam viewport.
         await snowBtn.hover();
         await expect(snowBtn).toHaveAttribute('aria-expanded', 'true');
         await expect(snowPopover).toBeVisible();
+        await expect(snowPopover).toHaveAttribute('data-placement', 'top');
+
+        const popoverGeometry = await page.evaluate(() => {
+            const btn = document.querySelector<HTMLElement>(
+                '[data-rse-field-hint="1"] button[aria-label="Info: Efek Partikel Musiman"], [data-rse-field-hint="1"] button[aria-label="Info: Seasonal Particle Effect"]',
+            );
+            const circle = btn?.querySelector<HTMLElement>('.rse-field-hint-circle');
+            const popId = btn?.getAttribute('aria-controls');
+            const pop = popId ? document.getElementById(popId) : null;
+            const sidebar = document.querySelector<HTMLElement>('.fi-sidebar');
+            if (!circle || !pop) {
+                return null;
+            }
+            const c = circle.getBoundingClientRect();
+            const p = pop.getBoundingClientRect();
+            const s = sidebar ? sidebar.getBoundingClientRect() : null;
+            return {
+                popLeft: Math.round(p.left),
+                popRight: Math.round(p.right),
+                popTop: Math.round(p.top),
+                popBottom: Math.round(p.bottom),
+                circleTop: Math.round(c.top),
+                sidebarRight: s ? Math.round(s.right) : 0,
+                viewportW: document.documentElement.clientWidth,
+            };
+        });
+
+        expect(popoverGeometry).not.toBeNull();
+        expect(popoverGeometry!.popLeft, 'Open popover must not collide with desktop sidebar').toBeGreaterThanOrEqual(
+            popoverGeometry!.sidebarRight,
+        );
+        expect(popoverGeometry!.popRight, 'Open popover must fit inside viewport right edge').toBeLessThanOrEqual(
+            popoverGeometry!.viewportW,
+        );
+        expect(popoverGeometry!.popTop, 'Open popover must stay inside viewport top edge').toBeGreaterThanOrEqual(0);
+        expect(popoverGeometry!.popBottom, 'Top-placed popover must open above the (i) circle').toBeLessThanOrEqual(
+            popoverGeometry!.circleTop + 2,
+        );
 
         // Hover ikon kedua -> ikon kedua terbuka dan ikon pertama langsung tertutup (eksklusif 1 hint).
         await ornamentBtn.hover();

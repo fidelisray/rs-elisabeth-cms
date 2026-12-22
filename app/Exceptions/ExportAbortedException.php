@@ -42,7 +42,7 @@ class ExportAbortedException extends RuntimeException
         return new self(
             reason: self::REASON_LIMIT_EXCEEDED,
             title: __('Jumlah data melebihi batas ekspor'),
-            body: __('Terdapat :count baris yang cocok (batas maksimal :max baris per ekspor sinkron). Persempit filter rentang tanggal atau layanan terlebih dahulu.', [
+            body: __('Terdapat :count baris yang cocok (maksimal :max baris per kali ekspor). Persempit filter rentang tanggal atau layanan terlebih dahulu.', [
                 'count' => number_format($rowCount),
                 'max' => number_format($maxRows),
             ]),

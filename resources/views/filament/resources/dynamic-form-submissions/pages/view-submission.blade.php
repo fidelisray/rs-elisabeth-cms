@@ -190,7 +190,7 @@
 
                 <section class="rse-dfs-card" data-rse-submission-metadata>
                     <div class="rse-dfs-card-head">
-                        <h2 class="rse-dfs-card-title">{{ __('Metadata Pengisian') }}</h2>
+                        <h2 class="rse-dfs-card-title">{{ __('Informasi Pengisian') }}</h2>
                     </div>
 
                     <dl class="rse-dfs-kv-list">

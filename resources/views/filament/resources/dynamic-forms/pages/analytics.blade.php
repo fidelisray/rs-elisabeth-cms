@@ -228,7 +228,7 @@
                         {{ __('Versi Formulir') }}
                     </label>
                     <select id="dfa-version" class="rse-dfa-input" wire:model.live="versionFilter">
-                        <option value="all">{{ __('Semua Versi (Penyelarasan field_key)') }}</option>
+                        <option value="all">{{ __('Semua Versi (Gabung pertanyaan yang sama)') }}</option>
                         @foreach ($versions as $ver)
                             <option value="{{ $ver->id }}">
                                 {{ __('Versi v:version (:status)', ['version' => $ver->version_number, 'status' => strtoupper($ver->status)]) }}

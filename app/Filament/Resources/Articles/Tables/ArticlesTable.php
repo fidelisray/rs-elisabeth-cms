@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Articles\Tables;
 
+use App\Filament\Resources\Articles\ArticleResource;
 use App\Filament\Support\AccessibleTableColumns;
 use App\Filament\Support\BilingualTableColumns;
 use App\Filament\Support\ContentTrashActions;
@@ -21,6 +22,7 @@ class ArticlesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->recordUrl(ContentTrashActions::recordUrl(ArticleResource::class))
             ->columns([
                 AccessibleTableColumns::thumbnail('image_path', 80, 50, 'title'),
                 TextColumn::make('title')
@@ -103,7 +105,8 @@ class ArticlesTable
                     }),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->visible(fn (Article $record): bool => ! $record->trashed()),
                 ContentTrashActions::restoreAction(),
                 ContentTrashActions::forceDeleteAction(),
             ])

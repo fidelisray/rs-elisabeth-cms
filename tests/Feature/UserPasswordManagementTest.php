@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
+use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -81,12 +83,30 @@ class UserPasswordManagementTest extends TestCase
         $staff = User::where('email', 'marketing@rs-elisabeth.com')->first();
         $staff->update(['password' => 'SudahDiganti#2026', 'must_change_password' => false]);
 
+        DB::table('sessions')->insert([
+            'id' => 'staff-session-reset-1',
+            'user_id' => $staff->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'PHPUnit',
+            'payload' => 'a:0:{}',
+            'last_activity' => time(),
+        ]);
+
         Livewire::test(ListUsers::class)
             ->callTableAction('resetPassword', $staff);
 
         $fresh = $staff->fresh();
         $this->assertTrue(Hash::check('123456', $fresh->password));
         $this->assertTrue($fresh->must_change_password);
+        $this->assertDatabaseMissing('sessions', ['id' => 'staff-session-reset-1']);
+
+        $audit = AuditLog::where('action', 'user.password_reset')
+            ->where('subject_id', $staff->id)
+            ->first();
+        $this->assertNotNull($audit);
+        $serialized = (string) json_encode($audit->metadata);
+        $this->assertStringNotContainsString('123456', $serialized);
+        $this->assertStringNotContainsString($fresh->password, $serialized);
     }
 
     public function test_reset_action_is_not_offered_for_super_admin_account(): void
@@ -125,6 +145,15 @@ class UserPasswordManagementTest extends TestCase
         $staff = User::where('email', 'marketing@rs-elisabeth.com')->first();
         $staff->update(['password' => 'PasswordLama#2026', 'must_change_password' => false]);
 
+        DB::table('sessions')->insert([
+            'id' => 'staff-session-edit-pw-1',
+            'user_id' => $staff->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'PHPUnit',
+            'payload' => 'a:0:{}',
+            'last_activity' => time(),
+        ]);
+
         Livewire::test(EditUser::class, ['record' => $staff->getKey()])
             ->fillForm(['password' => 'PasswordBaruAdmin#2026'])
             ->call('save')
@@ -133,6 +162,15 @@ class UserPasswordManagementTest extends TestCase
         $fresh = $staff->fresh();
         $this->assertTrue(Hash::check('PasswordBaruAdmin#2026', $fresh->password));
         $this->assertTrue($fresh->must_change_password, 'Mengubah password staf lewat EditUser wajib menyetel must_change_password = true.');
+        $this->assertDatabaseMissing('sessions', ['id' => 'staff-session-edit-pw-1']);
+
+        $audit = AuditLog::where('action', 'user.password_reset')
+            ->where('subject_id', $staff->id)
+            ->first();
+        $this->assertNotNull($audit);
+        $serialized = (string) json_encode($audit->metadata);
+        $this->assertStringNotContainsString('PasswordBaruAdmin#2026', $serialized);
+        $this->assertStringNotContainsString($fresh->password, $serialized);
     }
 
     public function test_editing_staff_name_with_empty_password_keeps_old_password_and_flag(): void

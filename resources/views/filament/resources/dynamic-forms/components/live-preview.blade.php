@@ -208,7 +208,7 @@
         <div>
             <p style="font-size: 0.9375rem; font-weight: 700; margin: 0;">{{ $formTitle }}</p>
             <p style="font-size: 0.75rem; color: var(--rse-p-text-secondary); margin: 0.125rem 0 0;">
-                {{ __('Mode simulasi: jawaban pratinjau tidak disimpan ke database.') }}
+                {{ __('Mode simulasi: jawaban ini tidak disimpan.') }}
             </p>
         </div>
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
@@ -251,7 +251,7 @@
                     {{ __('Semua validasi dan aturan percabangan terpenuhi tanpa error.') }}
                 </p>
             </div>
-            <p style="font-size: 0.8125rem; font-weight: 700; margin: 0 0 0.5rem;">{{ __('Jejak Jawaban Tersanitasi (Payload Simulasi):') }}</p>
+            <p style="font-size: 0.8125rem; font-weight: 700; margin: 0 0 0.5rem;">{{ __('Ringkasan Jawaban (Simulasi):') }}</p>
             <pre style="padding: 0.875rem; border-radius: 0.5rem; background-color: var(--rse-p-muted); border: 1px solid var(--rse-p-divider); overflow-x: auto; font-size: 0.75rem;">{{ json_encode($evaluation['sanitized_answers'] ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
             <div style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem;">
                 <button type="button" wire:click="previousSection" class="rse-preview-btn">{{ __('Kembali ke Bagian Terakhir') }}</button>
@@ -509,7 +509,7 @@
                             <input id="pv-input-{{ $fKey }}" type="time" class="rse-preview-input" wire:model.live="answers.{{ $fKey }}" />
                         @elseif ($fType === 'file_upload')
                             <div style="padding: 0.75rem; border-radius: 0.375rem; border: 1px dashed var(--rse-p-border); background-color: var(--rse-p-surface); font-size: 0.8125rem; color: var(--rse-p-text-secondary);">
-                                {{ __('Unggahan berkas (ekstensi: :extensions, maks. :size MB) akan diproses via endpoint two-step upload di Web Frontend.', [
+                                {{ __('Berkas yang diunggah responden (ekstensi: :extensions, maks. :size MB) disimpan aman di server.', [
                                     'extensions' => implode(', ', (array) ($fOpts['allowed_extensions'] ?? ['pdf'])),
                                     'size' => $fOpts['max_file_size_mb'] ?? 5,
                                 ]) }}

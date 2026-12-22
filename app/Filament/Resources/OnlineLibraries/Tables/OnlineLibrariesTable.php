@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\OnlineLibraries\Tables;
 
+use App\Filament\Resources\OnlineLibraries\OnlineLibraryResource;
 use App\Filament\Support\AccessibleTableColumns;
 use App\Filament\Support\BilingualTableColumns;
 use App\Filament\Support\ContentTrashActions;
@@ -26,6 +27,7 @@ class OnlineLibrariesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->recordUrl(ContentTrashActions::recordUrl(OnlineLibraryResource::class))
             ->columns([
                 TextColumn::make('title')
                     ->label(__('Judul Dokumen'))
@@ -116,7 +118,7 @@ class OnlineLibrariesTable
                         return Storage::disk(config('filesystems.media_disk'))->url($record->file_path);
                     })
                     ->openUrlInNewTab()
-                    ->visible(fn (OnlineLibrary $record): bool => ! empty($record->file_path)),
+                    ->visible(fn (OnlineLibrary $record): bool => ! $record->trashed() && ! empty($record->file_path)),
 
                 Action::make('download_pdf')
                     ->label(__('Unduh'))
@@ -137,9 +139,10 @@ class OnlineLibrariesTable
 
                         return $disk->download($record->file_path, $downloadName);
                     })
-                    ->visible(fn (OnlineLibrary $record): bool => ! empty($record->file_path)),
+                    ->visible(fn (OnlineLibrary $record): bool => ! $record->trashed() && ! empty($record->file_path)),
 
-                EditAction::make(),
+                EditAction::make()
+                    ->visible(fn (OnlineLibrary $record): bool => ! $record->trashed()),
                 ContentTrashActions::restoreAction(),
                 ContentTrashActions::forceDeleteAction(),
             ])

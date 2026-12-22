@@ -520,7 +520,7 @@
 
                         <p class="rse-sc-empty-title">{{ __('Belum ada respons kuesioner pada periode ini') }}</p>
                         <p class="rse-sc-empty-body">
-                            {{ __('Grafik terisi otomatis saat pasien mengisi survei lewat situs web atau kode QR.') }}
+                            {{ __('Grafik terisi otomatis saat pasien mengisi survei lewat situs web atau QR Code.') }}
                         </p>
 
                         @if ($showQrCta)
@@ -530,7 +530,7 @@
                                 class="rse-btn-secondary rse-sc-qr-trigger"
                                 data-rse-open-qr-modal
                             >
-                                {{ __('Lihat Kode QR Survei') }}
+                                {{ __('Lihat QR Code Survei') }}
                             </button>
                         @endif
                     </div>
@@ -602,7 +602,7 @@
                 <div class="rse-qr-modal">
                     <div class="rse-qr-head">
                         <h3 id="rse-qr-modal-title" class="rse-sc-title">
-                            {{ __('Kode QR Survei Kepuasan Pasien') }}
+                            {{ __('QR Code Survei Kepuasan Pasien') }}
                         </h3>
                         <button
                             type="button"
@@ -635,7 +635,7 @@
                                     <div class="rse-qr-canvas-box">
                                         <img
                                             src="{{ $activeQrUnit['qr_preview_data_uri'] }}"
-                                            alt="{{ __('Kode QR Survei :unit', ['unit' => $activeQrUnit['label']]) }}"
+                                            alt="{{ __('QR Code Survei :unit', ['unit' => $activeQrUnit['label']]) }}"
                                             width="200"
                                             height="200"
                                             style="display: block; width: 200px; height: 200px;"
@@ -675,7 +675,7 @@
                                 <div class="rse-qr-notice" data-rse-qr-unconfigured>
                                     <strong>{{ __('Domain website publik belum dikonfigurasi.') }}</strong>
                                     <p style="margin: 6px 0 0;">
-                                        {{ __('Atur WEB_FRONTEND_PUBLIC_URL pada environment server agar tautan dan kode QR siap cetak dapat dibuat otomatis.') }}
+                                        {{ __('Alamat website publik belum diaktifkan. Hubungi Tim IT agar tautan dan QR Code siap cetak dapat dibuat otomatis.') }}
                                     </p>
                                     <p style="margin: 8px 0 0; font-family: ui-monospace, monospace; font-size: 0.75rem;">
                                         {{ __('Jalur survei unit') }}: {{ $activeQrUnit['relative_path'] }}?source=qr_barcode

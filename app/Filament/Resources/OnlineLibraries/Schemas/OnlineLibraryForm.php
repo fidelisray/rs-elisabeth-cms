@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\OnlineLibraries\Schemas;
 
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -20,7 +19,6 @@ class OnlineLibraryForm
         return $schema
             ->components([
                 Section::make(__('Informasi Dokumen - Bahasa Indonesia (ID)'))
-                    ->description(__('Lengkapi judul, kategori, dan deskripsi dokumen dalam Bahasa Indonesia.'))
                     ->columnSpanFull()
                     ->columns(3)
                     ->schema([
@@ -30,7 +28,7 @@ class OnlineLibraryForm
                             ->clearErrorOnInput()
                             ->maxLength(255)
                             ->live(onBlur: true)
-                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state) {
+                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state): void {
                                 if (($operation === 'create' || empty($get('slug.id'))) && filled($state)) {
                                     $set('slug.id', Str::slug($state));
                                 }
@@ -38,13 +36,12 @@ class OnlineLibraryForm
 
                         TextInput::make('slug.id')
                             ->label(__('Identifier / Slug (Indonesia)'))
-                            ->placeholder(__('Klik pada form dan teks akan terisi otomatis'))
+                            ->placeholder(__('Otomatis dari judul'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
                             ->unique(column: 'slug->id', ignoreRecord: true)
-                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')])
-                            ->helperText(__('Dapat diedit jika diperlukan')),
+                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')]),
 
                         TextInput::make('category.id')
                             ->label(__('Kategori (Indonesia)'))
@@ -59,7 +56,6 @@ class OnlineLibraryForm
                     ]),
 
                 Section::make(__('Informasi Dokumen - Bahasa Inggris (EN)'))
-                    ->description(__('Lengkapi judul, kategori, dan deskripsi dokumen dalam Bahasa Inggris.'))
                     ->columnSpanFull()
                     ->columns(3)
                     ->schema([
@@ -69,7 +65,7 @@ class OnlineLibraryForm
                             ->clearErrorOnInput()
                             ->maxLength(255)
                             ->live(onBlur: true)
-                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state) {
+                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state): void {
                                 if (($operation === 'create' || empty($get('slug.en'))) && filled($state)) {
                                     $set('slug.en', Str::slug($state));
                                 }
@@ -77,19 +73,18 @@ class OnlineLibraryForm
 
                         TextInput::make('slug.en')
                             ->label(__('Identifier / Slug (English)'))
-                            ->placeholder(__('Klik pada form dan teks akan terisi otomatis'))
+                            ->placeholder(__('Otomatis dari judul'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
                             ->unique(column: 'slug->en', ignoreRecord: true)
-                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')])
-                            ->helperText(__('Dapat diedit jika diperlukan')),
+                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')]),
 
                         TextInput::make('category.en')
                             ->label(__('Kategori (English)'))
                             ->clearErrorOnInput()
                             ->maxLength(255)
-                            ->placeholder(__('Contoh: Panduan Medis, Edukasi Kesehatan, SOP')),
+                            ->placeholder(__('Contoh: Medical Guide, Health Education, SOP')),
 
                         RichEditor::make('description.en')
                             ->label(__('Deskripsi / Ringkasan Dokumen (English)'))
@@ -109,18 +104,12 @@ class OnlineLibraryForm
                             ->acceptedFileTypes(['application/pdf'])
                             ->maxSize(20480)
                             ->storeFileNamesIn('file_name')
-                            ->helperText(__('Unggah dokumen berformat PDF dengan ukuran maksimal 20 MB.')),
+                            ->helperText(__('Format PDF, maks 20 MB.')),
                     ]),
 
                 Section::make(__('Publikasi'))
                     ->columnSpanFull()
-                    ->description(__('Atur apakah dokumen ini akan ditampilkan pada halaman perpustakaan online'))
                     ->schema([
-                        Placeholder::make('trash_notice')
-                            ->label(__('Penghapusan'))
-                            ->content(__('Dokumen yang dihapus tidak tampil di website. Hanya Super Admin yang dapat memulihkannya.'))
-                            ->columnSpanFull(),
-
                         Toggle::make('is_published')
                             ->label(__('Publikasikan Dokumen'))
                             ->default(false),

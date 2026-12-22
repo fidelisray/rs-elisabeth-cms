@@ -33,6 +33,7 @@ class DynamicFormsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->recordUrl(ContentTrashActions::recordUrl(DynamicFormResource::class))
             ->columns([
                 TextColumn::make('title')
                     ->label(__('Judul Formulir'))
@@ -153,7 +154,7 @@ class DynamicFormsTable
                         ->color('primary')
                         ->requiresConfirmation()
                         ->modalHeading(__('Publikasikan Versi Formulir'))
-                        ->modalDescription(__('Skema versi aktif akan dibekukan dan langsung tersedia pada API Web Frontend.'))
+                        ->modalDescription(__('Versi formulir ini akan dikunci dan langsung tayang di website.'))
                         ->authorize(fn (DynamicForm $record): bool => Gate::allows('update', $record))
                         ->visible(fn (DynamicForm $record): bool => ! $record->trashed()
                             && ($record->latestDraftVersion() !== null || $record->status === DynamicFormStatus::Draft))

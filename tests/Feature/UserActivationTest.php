@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Exceptions\UserAccessException;
+use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
+use App\Models\AuditLog;
 use App\Models\Role;
 use App\Models\User;
 use Filament\Panel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Concerns\SeedsTestRolesAndUsers;
 use Tests\TestCase;
@@ -136,6 +139,15 @@ class UserActivationTest extends TestCase
         $this->actAsSuperAdmin();
         $staff = User::where('email', 'marketing@rs-elisabeth.com')->first();
 
+        DB::table('sessions')->insert([
+            'id' => 'staff-session-table-1',
+            'user_id' => $staff->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'PHPUnit',
+            'payload' => 'a:0:{}',
+            'last_activity' => time(),
+        ]);
+
         Livewire::test(ListUsers::class)
             ->assertTableActionVisible('deactivate', $staff)
             ->assertTableActionHidden('activate', $staff)
@@ -144,6 +156,11 @@ class UserActivationTest extends TestCase
         $staff->refresh();
         $this->assertFalse($staff->is_active);
         $this->assertTrue($staff->hasRole('marketing'));
+        $this->assertDatabaseMissing('sessions', ['id' => 'staff-session-table-1']);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'user.deactivated',
+            'subject_id' => $staff->id,
+        ]);
 
         Livewire::test(ListUsers::class)
             ->assertTableActionHidden('deactivate', $staff)
@@ -151,6 +168,42 @@ class UserActivationTest extends TestCase
             ->callTableAction('activate', $staff);
 
         $this->assertTrue($staff->fresh()->is_active);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'user.activated',
+            'subject_id' => $staff->id,
+        ]);
+    }
+
+    public function test_toggling_staff_is_active_via_edit_user_revokes_sessions_and_records_audit_logs(): void
+    {
+        $this->actAsSuperAdmin();
+        $staff = User::where('email', 'marketing@rs-elisabeth.com')->first();
+
+        DB::table('sessions')->insert([
+            'id' => 'staff-session-edit-1',
+            'user_id' => $staff->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'PHPUnit',
+            'payload' => 'a:0:{}',
+            'last_activity' => time(),
+        ]);
+
+        Livewire::test(EditUser::class, ['record' => $staff->getKey()])
+            ->fillForm(['is_active' => false])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertFalse($staff->fresh()->is_active);
+        $this->assertDatabaseMissing('sessions', ['id' => 'staff-session-edit-1']);
+        $this->assertSame(1, AuditLog::where('action', 'user.deactivated')->where('subject_id', $staff->id)->count());
+
+        Livewire::test(EditUser::class, ['record' => $staff->getKey()])
+            ->fillForm(['is_active' => true])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue($staff->fresh()->is_active);
+        $this->assertSame(1, AuditLog::where('action', 'user.activated')->where('subject_id', $staff->id)->count());
     }
 
     public function test_deactivate_and_activate_table_actions_are_hidden_for_self_and_super_admin(): void

@@ -109,6 +109,15 @@ class CrmLead extends Model
 
         static::saved(static fn () => DashboardKpiService::invalidateCache());
         static::deleted(static fn () => DashboardKpiService::invalidateCache());
+        static::restored(function (self $model): void {
+            DashboardKpiService::invalidateCache();
+
+            AuditLog::record('content.restored', $model, [
+                'module' => $model->getTable(),
+                'lead_code' => $model->lead_code,
+                'source' => app()->runningInConsole() ? 'console' : 'panel',
+            ]);
+        });
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Filament\Support;
 
 use App\Actions\HardDeleteContent;
+use Closure;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
@@ -83,5 +84,36 @@ final class ContentTrashActions
     {
         return TrashedFilter::make()
             ->visible(fn (): bool => self::isSuperAdmin());
+    }
+
+    /**
+     * Menonaktifkan klik baris (recordUrl) untuk record terhapus agar tidak
+     * mengarahkan pengguna ke halaman View/Edit yang mengembalikan HTTP 404.
+     *
+     * @param  class-string  $resourceClass
+     * @param  list<string>  $pages
+     */
+    public static function recordUrl(string $resourceClass, array $pages = ['view', 'edit']): Closure
+    {
+        return static function (Model $record) use ($resourceClass, $pages): ?string {
+            if (self::isTrashed($record)) {
+                return null;
+            }
+
+            foreach ($pages as $page) {
+                if (! $resourceClass::hasPage($page)) {
+                    continue;
+                }
+
+                $ability = 'can'.ucfirst($page);
+                if (! $resourceClass::{$ability}($record)) {
+                    continue;
+                }
+
+                return $resourceClass::getUrl($page, ['record' => $record]);
+            }
+
+            return null;
+        };
     }
 }

@@ -30,7 +30,7 @@
             <div class="rse-lead-attr-dashed" x-show="! showEmpty">
                 @if ($filledRows === [])
                     <p class="rse-lead-attr-empty-copy">
-                        {{ __('Tidak ada data topik, judul konten, atau UTM.') }}
+                        {{ __('Tidak ada data topik, judul konten, atau sumber tautan.') }}
                     </p>
                 @endif
 

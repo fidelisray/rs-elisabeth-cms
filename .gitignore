@@ -57,10 +57,12 @@ switch-env.ps1
 /playwright-report
 /playwright-report-integration
 /playwright-report-docker-cross
+/playwright-report-docker-human
 /test-results
 /tests/e2e/.auth
 /tests/e2e-integration/.runtime
 /tests/e2e-docker-cross-project/.runtime
+/tests/e2e-docker-human/.runtime
 /storage/framework/e2e-*.php
 AGENTS.md
 boost.json

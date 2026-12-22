@@ -57,7 +57,7 @@ class AuditLogsPage extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        return __('Riwayat append-only kejadian keamanan dan aksi operasional kritis (eksklusif Super Admin, tanpa PII).');
+        return __('Riwayat permanen kejadian keamanan dan aksi operasional kritis (khusus Super Admin, tanpa PII).');
     }
 
     public static function canAccess(): bool
@@ -110,7 +110,7 @@ class AuditLogsPage extends Page implements HasTable
                     ->label(__('Ringkasan Metadata'))
                     ->getStateUsing(fn (AuditLog $record): string => self::summarizeMetadata($record))
                     ->wrap()
-                    ->placeholder('—'),
+                    ->placeholder('-'),
             ])
             ->filters([
                 SelectFilter::make('action')
@@ -256,7 +256,7 @@ class AuditLogsPage extends Page implements HasTable
         $sanitized = IntegrationTelemetryService::sanitizeMetadata((array) ($record->metadata ?? []));
 
         if ($sanitized === []) {
-            return '—';
+            return '-';
         }
 
         $parts = [];

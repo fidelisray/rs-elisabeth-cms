@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Models\Promotion;
+use App\Support\HardDeleteGuard;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
@@ -57,12 +58,16 @@ class PromotionPolicy
 
     public function forceDelete(AuthUser $authUser, Promotion $promotion): bool
     {
-        return $this->isSuperAdmin($authUser) && $authUser->can('ForceDelete:Promotion');
+        return $this->isSuperAdmin($authUser)
+            && $authUser->can('ForceDelete:Promotion')
+            && HardDeleteGuard::isAllowedContext();
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
     {
-        return $this->isSuperAdmin($authUser) && $authUser->can('ForceDeleteAny:Promotion');
+        return $this->isSuperAdmin($authUser)
+            && $authUser->can('ForceDeleteAny:Promotion')
+            && HardDeleteGuard::isAllowedContext();
     }
 
     public function restoreAny(AuthUser $authUser): bool

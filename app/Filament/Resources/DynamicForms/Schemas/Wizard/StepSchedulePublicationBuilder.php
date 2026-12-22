@@ -6,6 +6,7 @@ namespace App\Filament\Resources\DynamicForms\Schemas\Wizard;
 
 use App\Enums\DynamicFormFieldType;
 use App\Enums\DynamicFormMode;
+use App\Filament\Support\FieldInfoHint;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Textarea;
@@ -77,14 +78,17 @@ final class StepSchedulePublicationBuilder
 
                                     TextInput::make('max_responses')
                                         ->label(__('Kuota Maksimal Respons (Opsional)'))
+                                        ->placeholder(__('Tanpa batas jika kosong'))
                                         ->numeric()
-                                        ->minValue(1)
-                                        ->helperText(__('Kosongkan jika jumlah respons tidak dibatasi.')),
+                                        ->minValue(1),
 
                                     Toggle::make('allow_multiple_submissions')
                                         ->label(__('Izinkan pengisian berulang oleh responden yang sama'))
                                         ->default(true)
-                                        ->helperText(__('Jika dimatikan, backend memvalidasi respondent_key agar tidak ganda.')),
+                                        ->hint(FieldInfoHint::make(
+                                            fn (): string => __('Jika dimatikan, responden yang sama hanya dapat mengirim satu kali.'),
+                                            fn (): string => __('Izinkan pengisian berulang oleh responden yang sama'),
+                                        )),
                                 ]),
 
                             Section::make(__('Pesan Konfirmasi & Penutupan'))
@@ -129,14 +133,20 @@ final class StepSchedulePublicationBuilder
                                     Toggle::make('is_public_listed')
                                         ->label(__('Tampilkan di Katalog Formulir Publik (/formulir)'))
                                         ->default(false)
-                                        ->helperText(__('Jika dimatikan, formulir hanya dapat diakses via tautan langsung atau QR Code dan tidak diindeks mesin pencari.')),
+                                        ->hint(FieldInfoHint::make(
+                                            fn (): string => __('Jika dimatikan, formulir hanya dapat diakses via tautan langsung atau QR Code dan tidak diindeks mesin pencari.'),
+                                            fn (): string => __('Tampilkan di Katalog Formulir Publik (/formulir)'),
+                                        )),
 
                                     Toggle::make('publish_now')
                                         ->label($isEdit
                                             ? __('Publikasikan draf versi ini segera setelah disimpan')
                                             : __('Publikasikan formulir langsung setelah disimpan'))
                                         ->default(false)
-                                        ->helperText(__('Jika dimatikan, perubahan tersimpan sebagai draf tanpa mengubah versi yang sedang aktif di API.')),
+                                        ->hint(FieldInfoHint::make(
+                                            fn (): string => __('Jika dimatikan, perubahan tersimpan sebagai draf tanpa mengubah versi yang sedang tayang di website.'),
+                                            fn (): string => __('Publikasi Formulir'),
+                                        )),
                                 ]),
                         ];
                     }),

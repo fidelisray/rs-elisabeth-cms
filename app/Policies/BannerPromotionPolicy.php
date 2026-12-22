@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Models\BannerPromotion;
+use App\Support\HardDeleteGuard;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
@@ -57,12 +58,16 @@ class BannerPromotionPolicy
 
     public function forceDelete(AuthUser $authUser, BannerPromotion $bannerPromotion): bool
     {
-        return $this->isSuperAdmin($authUser) && $authUser->can('ForceDelete:BannerPromotion');
+        return $this->isSuperAdmin($authUser)
+            && $authUser->can('ForceDelete:BannerPromotion')
+            && HardDeleteGuard::isAllowedContext();
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
     {
-        return $this->isSuperAdmin($authUser) && $authUser->can('ForceDeleteAny:BannerPromotion');
+        return $this->isSuperAdmin($authUser)
+            && $authUser->can('ForceDeleteAny:BannerPromotion')
+            && HardDeleteGuard::isAllowedContext();
     }
 
     public function restoreAny(AuthUser $authUser): bool

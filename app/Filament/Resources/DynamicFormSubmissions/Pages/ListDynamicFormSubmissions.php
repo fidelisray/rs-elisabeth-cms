@@ -13,7 +13,6 @@ use App\Models\DynamicFormVersion;
 use App\Models\User;
 use App\Services\DynamicForm\DynamicFormExportService;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
@@ -38,7 +37,7 @@ class ListDynamicFormSubmissions extends ListRecords
                 ->visible(fn (): bool => Gate::allows('export', DynamicFormSubmission::class))
                 ->authorize(fn (): bool => Gate::allows('export', DynamicFormSubmission::class))
                 ->modalHeading(__('Ekspor Respons Formulir Kustom'))
-                ->modalDescription(__('Pilih 1 formulir target agar struktur kolom pertanyaan rapi sesuai skema formulir. Filter versi, rentang tanggal, dan jawaban pertanyaan yang aktif di tabel otomatis diterapkan, dan setiap ekspor dicatat ke Log Audit tanpa menyalin nilai jawaban.'))
+                ->modalDescription(__('Mengikuti filter aktif tabel dengan header baku Bahasa Indonesia. Setiap ekspor dicatat ke Log Audit tanpa menyalin jawaban responden.'))
                 ->modalSubmitActionLabel(__('Unduh Berkas'))
                 ->fillForm(fn (): array => [
                     'dynamic_form_id' => $this->activeFormIdFromTableFilter(),
@@ -58,16 +57,12 @@ class ListDynamicFormSubmissions extends ListRecords
                     Select::make('format')
                         ->label(__('Format Berkas'))
                         ->options(fn (): array => [
-                            'xlsx' => __('Excel (.xlsx) — Direkomendasikan'),
+                            'xlsx' => __('Excel (.xlsx) (Direkomendasikan)'),
                             'csv' => __('CSV (UTF-8)'),
                         ])
                         ->default('xlsx')
                         ->required()
                         ->native(false),
-
-                    Placeholder::make('audit_export_notice')
-                        ->hiddenLabel()
-                        ->content(__('Header kolom tetap baku Bahasa Indonesia (siap olah Pivot Table). Setiap ekspor dicatat ke Log Audit tanpa menyalin jawaban responden.')),
                 ])
                 ->action(function (array $data) {
                     $form = DynamicForm::query()->find($data['dynamic_form_id'] ?? null);

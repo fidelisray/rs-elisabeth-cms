@@ -119,15 +119,15 @@ class SiteThemeResource extends Resource
             ->authorize(fn (SiteTheme $record): bool => Gate::allows('update', $record))
             ->requiresConfirmation()
             ->modalHeading(__('Tampilkan Ulang Modal Ucapan?'))
-            ->modalDescription(__('Tindakan ini akan menaikkan versi kampanye (campaign_version) sehingga pengunjung yang sebelumnya sudah menutup modal ucapan akan melihatnya kembali pada kunjungan berikutnya.'))
+            ->modalDescription(__('Tindakan ini memperbarui versi tema sehingga pengunjung yang sebelumnya sudah menutup popup ucapan akan melihatnya kembali pada kunjungan berikutnya.'))
             ->modalSubmitActionLabel(__('Naikkan Versi & Tampilkan Ulang'))
             ->action(function (SiteTheme $record): void {
                 $nextVersion = $record->bumpCampaignVersion();
 
                 Notification::make()
                     ->success()
-                    ->title(__('Versi kampanye berhasil dinaikkan'))
-                    ->body(__('Versi kampanye diperbarui menjadi :version dan cache website telah disegarkan.', [
+                    ->title(__('Versi tema berhasil diperbarui'))
+                    ->body(__('Versi tema diperbarui menjadi :version dan tampilan website telah disegarkan.', [
                         'version' => $nextVersion,
                     ]))
                     ->send();

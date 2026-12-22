@@ -16,14 +16,14 @@ final class DynamicFormShareAction
     public static function make(string $name = 'shareLink'): Action
     {
         return Action::make($name)
-            ->label(__('Tautan & Kode QR'))
+            ->label(__('Tautan & QR Code'))
             ->icon(Heroicon::OutlinedQrCode)
             ->color('info')
             ->authorize(fn (DynamicForm $record): bool => Gate::allows('view', $record)
                 && app(DynamicFormShareService::class)->canShare($record))
             ->visible(fn (DynamicForm $record): bool => app(DynamicFormShareService::class)->canShare($record)
                 && Gate::allows('view', $record))
-            ->modalHeading(fn (DynamicForm $record): string => __('Tautan & Kode QR: :title', ['title' => $record->title]))
+            ->modalHeading(fn (DynamicForm $record): string => __('Tautan & QR Code: :title', ['title' => $record->title]))
             ->modalWidth(Width::ThreeExtraLarge)
             ->modalSubmitAction(false)
             ->modalCancelActionLabel(__('Tutup'))

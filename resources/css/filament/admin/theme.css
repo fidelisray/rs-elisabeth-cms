@@ -640,17 +640,28 @@
     transition: background-color 150ms ease, color 150ms ease;
 }
 
-.rse-create-menu-item:hover,
+.rse-create-menu-item:hover {
+    background-color: var(--rse-sidebar-active-bg, #ccfbf1);
+    color: var(--rse-sidebar-active-text, #0f766e);
+}
+
 .rse-create-menu-item:focus-visible {
     background-color: var(--rse-sidebar-active-bg, #ccfbf1);
     color: var(--rse-sidebar-active-text, #0f766e);
-    outline: none;
+    outline: 2px solid var(--rse-brand-focus, #14b8a6);
+    outline-offset: -2px;
 }
 
-.dark .rse-create-menu-item:hover,
+.dark .rse-create-menu-item:hover {
+    background-color: var(--rse-sidebar-active-bg, #0f3a3a);
+    color: var(--rse-sidebar-active-text, #5eead4);
+}
+
 .dark .rse-create-menu-item:focus-visible {
     background-color: var(--rse-sidebar-active-bg, #0f3a3a);
     color: var(--rse-sidebar-active-text, #5eead4);
+    outline: 2px solid var(--rse-brand-focus, #14b8a6);
+    outline-offset: -2px;
 }
 
 /* Dashboard Two-Column Row (2fr / 1fr -> 1fr below 1024px) */

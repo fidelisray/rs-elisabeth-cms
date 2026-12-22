@@ -228,21 +228,20 @@ class DoctorPolicyAndFormTest extends TestCase
 
         $fileContent = file_get_contents(app_path('Filament/Resources/RoomFacilities/Schemas/RoomFacilityForm.php'));
 
-        // Assert no mojibake byte sequences exist
+        // Assert no mojibake byte sequences or em dashes exist
         $this->assertStringNotContainsString('Ã', $fileContent);
         $this->assertStringNotContainsString('â€', $fileContent);
         $this->assertStringNotContainsString('Â²', $fileContent);
+        $this->assertStringNotContainsString("\u{2014}", $fileContent);
 
         // Assert clean strings are present
         $this->assertStringContainsString("suffix('m²')", $fileContent);
-        $this->assertStringContainsString('Nama Grup — Indonesia', $fileContent);
-        $this->assertStringContainsString('Nama Grup — English', $fileContent);
-        $this->assertStringContainsString('Nama Fasilitas — Indonesia', $fileContent);
-        $this->assertStringContainsString('Nama Fasilitas — English', $fileContent);
-        $this->assertStringContainsString('Spesifikasi — Indonesia (Opsional)', $fileContent);
-        $this->assertStringContainsString('Spesifikasi — English (Opsional)', $fileContent);
-        $this->assertStringContainsString('Label Tag — Indonesia', $fileContent);
-        $this->assertStringContainsString('Label Tag — English', $fileContent);
+        $this->assertStringContainsString('Nama Fasilitas (Indonesia)', $fileContent);
+        $this->assertStringContainsString('Nama Fasilitas (English)', $fileContent);
+        $this->assertStringContainsString('Spesifikasi (Indonesia, Opsional)', $fileContent);
+        $this->assertStringContainsString('Spesifikasi (English, Opsional)', $fileContent);
+        $this->assertStringContainsString('Label Tag (Indonesia)', $fileContent);
+        $this->assertStringContainsString('Label Tag (English)', $fileContent);
     }
 
     public function test_doctor_table_profile_status_filters_correctly(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Models\DynamicForm;
+use App\Support\HardDeleteGuard;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
@@ -59,12 +60,18 @@ class DynamicFormPolicy
 
     public function forceDelete(AuthUser $authUser, DynamicForm $dynamicForm): bool
     {
-        return $this->isActive($authUser) && $this->isSuperAdmin($authUser) && $authUser->can('ForceDelete:DynamicForm');
+        return $this->isActive($authUser)
+            && $this->isSuperAdmin($authUser)
+            && $authUser->can('ForceDelete:DynamicForm')
+            && HardDeleteGuard::isAllowedContext();
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
     {
-        return $this->isActive($authUser) && $this->isSuperAdmin($authUser) && $authUser->can('ForceDeleteAny:DynamicForm');
+        return $this->isActive($authUser)
+            && $this->isSuperAdmin($authUser)
+            && $authUser->can('ForceDeleteAny:DynamicForm')
+            && HardDeleteGuard::isAllowedContext();
     }
 
     public function restoreAny(AuthUser $authUser): bool

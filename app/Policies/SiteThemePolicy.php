@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Models\SiteTheme;
+use App\Support\HardDeleteGuard;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
@@ -57,12 +58,16 @@ class SiteThemePolicy
 
     public function forceDelete(AuthUser $authUser, SiteTheme $siteTheme): bool
     {
-        return $this->isSuperAdmin($authUser) && $authUser->can('ForceDelete:SiteTheme');
+        return $this->isSuperAdmin($authUser)
+            && $authUser->can('ForceDelete:SiteTheme')
+            && HardDeleteGuard::isAllowedContext();
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
     {
-        return $this->isSuperAdmin($authUser) && $authUser->can('ForceDeleteAny:SiteTheme');
+        return $this->isSuperAdmin($authUser)
+            && $authUser->can('ForceDeleteAny:SiteTheme')
+            && HardDeleteGuard::isAllowedContext();
     }
 
     public function restoreAny(AuthUser $authUser): bool

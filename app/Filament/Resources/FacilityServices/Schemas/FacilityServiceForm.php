@@ -2,10 +2,10 @@
 
 namespace App\Filament\Resources\FacilityServices\Schemas;
 
+use App\Filament\Support\FieldInfoHint;
 use App\Filament\Support\WebpUploadFieldHelper;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
@@ -25,7 +25,6 @@ class FacilityServiceForm
         return $schema
             ->components([
                 Section::make(__('Konten Fasilitas - Bahasa Indonesia (ID)'))
-                    ->description(__('Lengkapi informasi fasilitas dan layanan dalam Bahasa Indonesia.'))
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
@@ -35,7 +34,7 @@ class FacilityServiceForm
                             ->clearErrorOnInput()
                             ->maxLength(255)
                             ->live(onBlur: true)
-                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state) {
+                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state): void {
                                 if (($operation === 'create' || empty($get('slug.id'))) && filled($state)) {
                                     $set('slug.id', Str::slug($state));
                                 }
@@ -43,44 +42,46 @@ class FacilityServiceForm
 
                         TextInput::make('slug.id')
                             ->label(__('Identifier / Slug (Indonesia)'))
-                            ->placeholder(__('Klik pada form dan teks akan terisi otomatis'))
+                            ->placeholder(__('Otomatis dari judul'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
                             ->unique(column: 'slug->id', ignoreRecord: true)
-                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')])
-                            ->helperText(__('Dapat diedit jika diperlukan')),
+                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')]),
 
                         Textarea::make('short_description.id')
                             ->maxLength(255)
                             ->label(__('Deskripsi Singkat Fasilitas (Indonesia)'))
                             ->required()
                             ->clearErrorOnInput()
-                            ->columnSpanFull()
-                            ->helperText(__('Penjelasan fasilitas secara singkat dan padat')),
+                            ->columnSpanFull(),
 
                         RichEditor::make('description.id')
                             ->label(__('Deskripsi Lengkap Fasilitas (Indonesia)'))
                             ->required()
                             ->clearErrorOnInput()
-                            ->columnSpanFull()
-                            ->helperText(__('Deskripsi lengkap yang menjelaskan fasilitas secara detil')),
+                            ->columnSpanFull(),
 
                         TextInput::make('wa_link_text.id')
                             ->label(__('Label Tombol WhatsApp (Indonesia - Opsional)'))
-                            ->placeholder(__('misal: Konsultasi Gizi'))
-                            ->helperText(__('Isi kedua bahasa (Indonesia & English) jika label tombol digunakan, atau kosongkan keduanya.'))
+                            ->placeholder(__('Contoh: Konsultasi Gizi'))
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Tombol WhatsApp otomatis memakai nomor CS resmi RS. Isi kedua bahasa (ID & EN) untuk menampilkan tombol, atau kosongkan keduanya.'),
+                                fn (): string => __('Label Tombol WhatsApp (Indonesia - Opsional)'),
+                            ))
                             ->maxLength(255),
 
                         TextInput::make('wa_prefilled_message.id')
                             ->label(__('Pesan Otomatis WhatsApp (Indonesia - Opsional)'))
-                            ->placeholder(__('misal: Halo, saya ingin mendaftar Konsultasi Gizi'))
-                            ->helperText(__('Isi kedua bahasa (Indonesia & English) jika pesan otomatis digunakan, atau kosongkan keduanya.'))
+                            ->placeholder(__('Contoh: Halo, saya ingin mendaftar Konsultasi Gizi'))
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Isi kedua bahasa (ID & EN) jika pesan otomatis digunakan, atau kosongkan keduanya.'),
+                                fn (): string => __('Pesan Otomatis WhatsApp (Indonesia - Opsional)'),
+                            ))
                             ->maxLength(255),
                     ]),
 
                 Section::make(__('Konten Fasilitas - Bahasa Inggris (EN)'))
-                    ->description(__('Lengkapi informasi fasilitas dan layanan dalam Bahasa Inggris.'))
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
@@ -90,7 +91,7 @@ class FacilityServiceForm
                             ->clearErrorOnInput()
                             ->maxLength(255)
                             ->live(onBlur: true)
-                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state) {
+                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state): void {
                                 if (($operation === 'create' || empty($get('slug.en'))) && filled($state)) {
                                     $set('slug.en', Str::slug($state));
                                 }
@@ -98,43 +99,46 @@ class FacilityServiceForm
 
                         TextInput::make('slug.en')
                             ->label(__('Identifier / Slug (English)'))
-                            ->placeholder(__('Klik pada form dan teks akan terisi otomatis'))
+                            ->placeholder(__('Otomatis dari judul'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
                             ->unique(column: 'slug->en', ignoreRecord: true)
-                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')])
-                            ->helperText(__('Dapat diedit jika diperlukan')),
+                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')]),
 
                         Textarea::make('short_description.en')
                             ->maxLength(255)
                             ->label(__('Deskripsi Singkat Fasilitas (English)'))
                             ->required()
                             ->clearErrorOnInput()
-                            ->columnSpanFull()
-                            ->helperText(__('Penjelasan fasilitas secara singkat dan padat')),
+                            ->columnSpanFull(),
 
                         RichEditor::make('description.en')
                             ->label(__('Deskripsi Lengkap Fasilitas (English)'))
                             ->required()
                             ->clearErrorOnInput()
-                            ->columnSpanFull()
-                            ->helperText(__('Deskripsi lengkap yang menjelaskan fasilitas secara detil')),
+                            ->columnSpanFull(),
 
                         TextInput::make('wa_link_text.en')
                             ->label(__('Label Tombol WhatsApp (English - Opsional)'))
                             ->placeholder(__('Contoh: Nutrition Consultation'))
-                            ->helperText(__('Isi kedua bahasa (Indonesia & English) jika label tombol digunakan, atau kosongkan keduanya.'))
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Tombol WhatsApp otomatis memakai nomor CS resmi RS. Isi kedua bahasa (ID & EN) untuk menampilkan tombol, atau kosongkan keduanya.'),
+                                fn (): string => __('Label Tombol WhatsApp (English - Opsional)'),
+                            ))
                             ->maxLength(255),
 
                         TextInput::make('wa_prefilled_message.en')
                             ->label(__('Pesan Otomatis WhatsApp (English - Opsional)'))
                             ->placeholder(__('Contoh: Hello, I would like to book a Nutrition Consultation'))
-                            ->helperText(__('Isi kedua bahasa (Indonesia & English) jika pesan otomatis digunakan, atau kosongkan keduanya.'))
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Isi kedua bahasa (ID & EN) jika pesan otomatis digunakan, atau kosongkan keduanya.'),
+                                fn (): string => __('Pesan Otomatis WhatsApp (English - Opsional)'),
+                            ))
                             ->maxLength(255),
                     ]),
 
-                Section::make(__('Atribut Umum & Call to Action (CTA)'))
+                Section::make(__('Atribut Umum & Tombol Aksi'))
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
@@ -158,20 +162,21 @@ class FacilityServiceForm
                             ->default(null)
                             ->dehydrateStateUsing(fn () => null),
 
-                        Placeholder::make('whatsapp_cta_notice')
-                            ->label(__('Tombol WhatsApp'))
-                            ->content(__('Tombol WhatsApp pada halaman Fasilitas & Layanan otomatis menggunakan nomor resmi Customer Service rumah sakit (dikonfigurasi pada website). Isi Label Tombol WhatsApp atau Pesan Otomatis WhatsApp (ID & EN) untuk menampilkannya, atau kosongkan keduanya untuk menyembunyikannya.'))
-                            ->columnSpanFull(),
-
                         TagsInput::make('highlights')
                             ->columnSpanFull()
                             ->label(__('Poin Unggulan'))
-                            ->helperText(__('Masukkan poin-poin unggulan (tekan Enter/Koma untuk menambah). Akan muncul sebagai badge centang.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Tekan Enter atau koma untuk menambah poin. Tampil sebagai daftar centang di website.'),
+                                fn (): string => __('Poin Unggulan'),
+                            )),
 
                         Toggle::make('has_appointment_cta')
                             ->label(__('Tampilkan Tombol "Buat Janji"?'))
                             ->default(false)
-                            ->helperText(__('Akan mengarah ke portal registrasi online.'))
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Mengarahkan pengunjung ke portal registrasi online.'),
+                                fn (): string => __('Tampilkan Tombol "Buat Janji"?'),
+                            ))
                             ->columnSpanFull(),
                     ]),
 
@@ -196,27 +201,18 @@ class FacilityServiceForm
                             ->required()
                             ->clearErrorOnChange()
                             ->columnSpanFull(),
-
-                        WebpUploadFieldHelper::statusPlaceholder(),
                     ]),
 
                 Section::make(__('Publikasi'))
                     ->columnSpanFull()
-                    ->description(__('Atur apakah fasilitas ini akan ditampilkan pada halaman website'))
                     ->columns(2)
                     ->schema([
-                        Placeholder::make('trash_notice')
-                            ->label(__('Penghapusan'))
-                            ->content(__('Konten yang dihapus tidak tampil di website. Hanya Super Admin yang dapat memulihkannya.'))
-                            ->columnSpanFull(),
-
                         Hidden::make('sort_order')
                             ->default(0),
 
                         Toggle::make('is_active')
-                            ->label(__('Aktif dan Tampilkan di halaman website'))
+                            ->label(__('Tampilkan di website'))
                             ->default(false)
-                            ->helperText(__('Non-aktifkan untuk menyembunyikan fasilitas ini dari halaman website tanpa menghapus datanya'))
                             ->columnSpanFull(),
                     ]),
             ]);

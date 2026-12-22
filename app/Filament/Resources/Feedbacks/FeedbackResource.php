@@ -377,7 +377,7 @@ class FeedbackResource extends Resource
                                             ->extraEntryWrapperAttributes(['class' => 'rse-lead-note-entry']),
                                     ]),
 
-                                Section::make(__('Kategori & Metadata Laporan'))
+                                Section::make(__('Kategori & Informasi Laporan'))
                                     ->extraAttributes(['class' => 'rse-lead-section rse-lead-attribution-section'])
                                     ->schema([
                                         ViewEntry::make('categories_chips')

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Models\RoomFacility;
+use App\Support\HardDeleteGuard;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
@@ -57,12 +58,16 @@ class RoomFacilityPolicy
 
     public function forceDelete(AuthUser $authUser, RoomFacility $roomFacility): bool
     {
-        return $this->isSuperAdmin($authUser) && $authUser->can('ForceDelete:RoomFacility');
+        return $this->isSuperAdmin($authUser)
+            && $authUser->can('ForceDelete:RoomFacility')
+            && HardDeleteGuard::isAllowedContext();
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
     {
-        return $this->isSuperAdmin($authUser) && $authUser->can('ForceDeleteAny:RoomFacility');
+        return $this->isSuperAdmin($authUser)
+            && $authUser->can('ForceDeleteAny:RoomFacility')
+            && HardDeleteGuard::isAllowedContext();
     }
 
     public function restoreAny(AuthUser $authUser): bool

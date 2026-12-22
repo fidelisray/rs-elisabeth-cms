@@ -33,6 +33,15 @@ final class HardDeleteGuard
         }
     }
 
+    /**
+     * Menentukan apakah konteks eksekusi saat ini diizinkan untuk hard delete (panel web / unit test).
+     * Menolak konteks CLI/artisan/tinker/queue worker di lapisan Policy melengkapi assertAllowed() di Model.
+     */
+    public static function isAllowedContext(): bool
+    {
+        return ! self::isConsoleBlocked();
+    }
+
     private static function isConsoleBlocked(): bool
     {
         if (! app()->runningInConsole()) {

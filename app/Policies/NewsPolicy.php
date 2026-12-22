@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Models\News;
+use App\Support\HardDeleteGuard;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
@@ -57,12 +58,16 @@ class NewsPolicy
 
     public function forceDelete(AuthUser $authUser, News $news): bool
     {
-        return $this->isSuperAdmin($authUser) && $authUser->can('ForceDelete:News');
+        return $this->isSuperAdmin($authUser)
+            && $authUser->can('ForceDelete:News')
+            && HardDeleteGuard::isAllowedContext();
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
     {
-        return $this->isSuperAdmin($authUser) && $authUser->can('ForceDeleteAny:News');
+        return $this->isSuperAdmin($authUser)
+            && $authUser->can('ForceDeleteAny:News')
+            && HardDeleteGuard::isAllowedContext();
     }
 
     public function restoreAny(AuthUser $authUser): bool

@@ -81,16 +81,18 @@ class AdminLocaleSwitcherTest extends TestCase
             ->assertSee('data-locale-option="id"', false)
             ->assertSee('data-locale-option="en"', false);
 
-        // Super Admin CustomProfile shows CLI Break-Glass SOP in both locales.
+        // Super Admin CustomProfile shows CLI recovery instructions in both locales.
         App::setLocale('id');
         Livewire::test(CustomProfile::class)
-            ->assertSee('Pemulihan Akses Darurat (CLI Break-Glass)')
-            ->assertSee('php artisan app:super-admin:reset-password');
+            ->assertSee('Pemulihan Akses Darurat (CLI)')
+            ->assertSee('php artisan app:super-admin:reset-password')
+            ->assertDontSee('standar enterprise');
 
         App::setLocale('en');
         Livewire::test(CustomProfile::class)
-            ->assertSee('Emergency Access Recovery (CLI Break-Glass)')
-            ->assertSee('php artisan app:super-admin:reset-password');
+            ->assertSee('Emergency Access Recovery (CLI)')
+            ->assertSee('php artisan app:super-admin:reset-password')
+            ->assertDontSee('enterprise security');
 
         App::setLocale('id');
     }

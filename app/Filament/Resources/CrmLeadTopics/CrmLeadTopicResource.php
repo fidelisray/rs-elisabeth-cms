@@ -12,6 +12,7 @@ use App\Filament\Resources\CrmLeadTopics\Pages\ListCrmLeadTopics;
 use App\Filament\Support\AccessibleTableColumns;
 use App\Filament\Support\BilingualTableColumns;
 use App\Filament\Support\ContentTrashActions;
+use App\Filament\Support\FieldInfoHint;
 use App\Filament\Support\GlobalSearchMeta;
 use App\Models\CrmLeadTopic;
 use App\Support\ApiCacheInvalidator;
@@ -117,7 +118,6 @@ class CrmLeadTopicResource extends Resource
         return $schema
             ->components([
                 Section::make(__('Nama Topik (Dwibahasa)'))
-                    ->description(__('Nama topik yang muncul pada pilihan modal Minta Informasi di halaman Informasi Pelanggan.'))
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
@@ -135,7 +135,10 @@ class CrmLeadTopicResource extends Resource
                         TextInput::make('name.en')
                             ->label(__('Nama Topik (English)'))
                             ->maxLength(150)
-                            ->helperText(__('Opsional. Jika kosong, website berbahasa Inggris akan menggunakan nama Bahasa Indonesia.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Opsional. Jika kosong, website berbahasa Inggris memakai nama Bahasa Indonesia.'),
+                                fn (): string => __('Nama Topik (English)'),
+                            )),
                     ]),
 
                 Section::make(__('Pengaturan & Urutan Tampil'))
@@ -148,7 +151,10 @@ class CrmLeadTopicResource extends Resource
                             ->maxLength(120)
                             ->unique(table: 'crm_lead_topics', column: 'slug', ignoreRecord: true)
                             ->alphaDash()
-                            ->helperText(__('Identifier unik untuk API & sinkronisasi.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Otomatis dibuat dari nama topik untuk menandai kategori prospek di website.'),
+                                fn (): string => __('Slug / Kode Topik'),
+                            )),
 
                         TextInput::make('sort_order')
                             ->label(__('Urutan Tampil'))
@@ -161,8 +167,7 @@ class CrmLeadTopicResource extends Resource
                         Toggle::make('is_active')
                             ->label(__('Aktif di Website'))
                             ->default(true)
-                            ->inline(false)
-                            ->helperText(__('Hanya topik aktif yang muncul di dropdown website.')),
+                            ->inline(false),
                     ]),
             ]);
     }
@@ -170,6 +175,7 @@ class CrmLeadTopicResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->recordUrl(ContentTrashActions::recordUrl(static::class))
             ->reorderable('sort_order')
             ->defaultSort('sort_order', 'asc')
             ->afterReordering(function (): void {
@@ -220,7 +226,8 @@ class CrmLeadTopicResource extends Resource
                     ->placeholder(__('Semua')),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->visible(fn (CrmLeadTopic $record): bool => ! $record->trashed()),
                 ContentTrashActions::restoreAction(),
                 ContentTrashActions::forceDeleteAction(),
             ])

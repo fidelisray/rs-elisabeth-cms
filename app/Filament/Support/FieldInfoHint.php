@@ -13,6 +13,8 @@ use Illuminate\Support\HtmlString;
  */
 final class FieldInfoHint
 {
+    private static int $sequence = 0;
+
     /**
      * @param  Closure(): string|string  $text
      * @param  Closure(): string|string  $label
@@ -23,10 +25,12 @@ final class FieldInfoHint
         return static function () use ($text, $label): HtmlString {
             $resolvedText = $text instanceof Closure ? $text() : $text;
             $resolvedLabel = $label instanceof Closure ? $label() : $label;
+            $ssrId = 'rse-field-hint-'.substr(md5($resolvedLabel.'|'.$resolvedText), 0, 8).'-'.(++self::$sequence);
 
             return new HtmlString(trim(view('filament.components.field-info-hint', [
                 'text' => $resolvedText,
                 'label' => $resolvedLabel,
+                'ssrId' => $ssrId,
             ])->render()));
         };
     }

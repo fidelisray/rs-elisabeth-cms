@@ -29,7 +29,7 @@ class ListSiteThemes extends ListRecords
                 ->authorize(fn (): bool => $this->canResetToDefault())
                 ->requiresConfirmation()
                 ->modalHeading(__('Kembalikan Website ke Tema Default?'))
-                ->modalDescription(__('Tindakan ini akan segera menonaktifkan tema musiman yang sedang tayang sehingga website publik kembali ke tampilan standar RS Elisabeth. Jadwal kampanye mendatang tetap aman dan tidak terhapus.'))
+                ->modalDescription(__('Tindakan ini akan segera menonaktifkan tema musiman yang sedang tayang sehingga website publik kembali ke tampilan standar RS Elisabeth. Jadwal tema mendatang tetap aman dan tidak terhapus.'))
                 ->modalSubmitActionLabel(__('Ya, Kembalikan ke Default'))
                 ->action(function (): void {
                     $count = SiteTheme::deactivateCurrentlyActive();
@@ -38,7 +38,7 @@ class ListSiteThemes extends ListRecords
                         Notification::make()
                             ->success()
                             ->title(__('Website dikembalikan ke tema default'))
-                            ->body(__(':count kampanye tema aktif telah dinonaktifkan dan cache website publik segera diperbarui.', [
+                            ->body(__(':count tema aktif telah dinonaktifkan dan tampilan website publik segera diperbarui.', [
                                 'count' => $count,
                             ]))
                             ->send();

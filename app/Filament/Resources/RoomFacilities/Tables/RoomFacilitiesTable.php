@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\RoomFacilities\Tables;
 
+use App\Filament\Resources\RoomFacilities\RoomFacilityResource;
 use App\Filament\Support\AccessibleTableColumns;
 use App\Filament\Support\BilingualTableColumns;
 use App\Filament\Support\ContentTrashActions;
+use App\Models\RoomFacility;
 use App\Support\ApiCacheInvalidator;
 use App\Support\TranslatedContentOrder;
 use Filament\Actions\BulkActionGroup;
@@ -20,6 +22,7 @@ class RoomFacilitiesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->recordUrl(ContentTrashActions::recordUrl(RoomFacilityResource::class))
             ->columns([
                 AccessibleTableColumns::thumbnail('image_path', 80, 45, 'name')
                     ->defaultImageUrl(asset('images/logo.png')),
@@ -85,7 +88,8 @@ class RoomFacilitiesTable
             ])
 
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->visible(fn (RoomFacility $record): bool => ! $record->trashed()),
                 ContentTrashActions::restoreAction(),
                 ContentTrashActions::forceDeleteAction(),
             ])

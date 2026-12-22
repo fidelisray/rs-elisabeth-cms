@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\BannerPromotions\Tables;
 
+use App\Filament\Resources\BannerPromotions\BannerPromotionResource;
 use App\Filament\Support\AccessibleTableColumns;
 use App\Filament\Support\BilingualTableColumns;
 use App\Filament\Support\ContentTrashActions;
+use App\Models\BannerPromotion;
 use App\Support\ApiCacheInvalidator;
 use App\Support\TranslatedContentOrder;
 use Filament\Actions\BulkActionGroup;
@@ -20,6 +22,7 @@ class BannerPromotionsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->recordUrl(ContentTrashActions::recordUrl(BannerPromotionResource::class))
             ->reorderable('sort_order')
             ->defaultSort('sort_order', 'asc')
             ->afterReordering(function (): void {
@@ -72,7 +75,8 @@ class BannerPromotionsTable
                     ->placeholder(__('Semua')),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->visible(fn (BannerPromotion $record): bool => ! $record->trashed()),
                 ContentTrashActions::restoreAction(),
                 ContentTrashActions::forceDeleteAction(),
             ])

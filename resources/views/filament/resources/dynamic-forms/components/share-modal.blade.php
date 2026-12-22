@@ -293,7 +293,7 @@
                 @if ($isPublicListed)
                     {{ __('Tampil di halaman katalog publik /formulir serta dapat dibuka via tautan langsung atau QR Code.') }}
                 @else
-                    {{ __('Tidak ditampilkan di katalog /formulir dan memakai meta noindex. Hanya dapat diakses lewat tautan langsung atau QR Code.') }}
+                    {{ __('Tidak ditampilkan di katalog /formulir dan tidak diindeks mesin pencari. Hanya dapat diakses lewat tautan langsung atau QR Code.') }}
                 @endif
             </p>
         </div>
@@ -313,7 +313,7 @@
     @if (! $isConfigured)
         <div class="rse-share-alert" role="alert">
             <strong>{{ __('URL Publik Web Belum Dikonfigurasi.') }}</strong>
-            {!! __('Atur variabel :var1 (atau :var2) di file :env CMS agar tautan lengkap dan QR Code dapat dibuat.', ['var1' => '<code>WEB_FRONTEND_PUBLIC_URL</code>', 'var2' => '<code>WEB_FRONTEND_WEBHOOK_URL</code>', 'env' => '<code>.env</code>']) !!}
+            {{ __('Alamat website publik belum diaktifkan. Hubungi Tim IT agar tautan dan QR Code dapat dibuat otomatis.') }}
         </div>
     @elseif (! ($hasSlug ?? filled($publicUrl)))
         <div class="rse-share-alert" role="alert">

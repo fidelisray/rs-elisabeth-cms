@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\News\Tables;
 
+use App\Filament\Resources\News\NewsResource;
 use App\Filament\Support\AccessibleTableColumns;
 use App\Filament\Support\BilingualTableColumns;
 use App\Filament\Support\ContentTrashActions;
@@ -21,6 +22,7 @@ class NewsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->recordUrl(ContentTrashActions::recordUrl(NewsResource::class))
             ->columns([
                 AccessibleTableColumns::thumbnail('image_path', 80, 50, 'title'),
 
@@ -123,7 +125,8 @@ class NewsTable
                     }),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->visible(fn (News $record): bool => ! $record->trashed()),
                 ContentTrashActions::restoreAction(),
                 ContentTrashActions::forceDeleteAction(),
             ])

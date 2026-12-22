@@ -2,10 +2,10 @@
 
 namespace App\Filament\Resources\News\Schemas;
 
+use App\Filament\Support\FieldInfoHint;
 use App\Filament\Support\WebpUploadFieldHelper;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -23,18 +23,16 @@ class NewsForm
         return $schema
             ->components([
                 Section::make(__('Konten Berita - Bahasa Indonesia (ID)'))
-                    ->description(__('Lengkapi judul, kategori, ringkasan, dan isi berita dalam Bahasa Indonesia.'))
                     ->columnSpanFull()
                     ->columns(3)
                     ->schema([
-
                         TextInput::make('title.id')
                             ->label(__('Headline Berita (Indonesia)'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
                             ->live(onBlur: true)
-                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state) {
+                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state): void {
                                 if (($operation === 'create' || empty($get('slug.id'))) && filled($state)) {
                                     $set('slug.id', Str::slug($state));
                                 }
@@ -42,24 +40,21 @@ class NewsForm
 
                         TextInput::make('slug.id')
                             ->label(__('Identifier / Slug (Indonesia)'))
-                            ->placeholder(__('Klik pada form dan teks akan terisi otomatis'))
+                            ->placeholder(__('Otomatis dari judul'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
                             ->unique(column: 'slug->id', ignoreRecord: true)
-                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')])
-                            ->helperText(__('Dapat diedit jika diperlukan')),
+                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')]),
 
                         TextInput::make('category.id')
                             ->label(__('Kategori (Indonesia)'))
                             ->required()
                             ->clearErrorOnInput()
-                            ->maxLength(255)
-                            ->placeholder(__('Masukkan kategori dalam Bahasa Indonesia')),
+                            ->maxLength(255),
 
                         Textarea::make('shorts.id')
                             ->label(__('Ringkasan Berita (Indonesia)'))
-                            ->placeholder(__('Ringkasan singkat yang akan muncul di bawah headline'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
@@ -73,18 +68,16 @@ class NewsForm
                     ]),
 
                 Section::make(__('Konten Berita - Bahasa Inggris (EN)'))
-                    ->description(__('Lengkapi judul, kategori, ringkasan, dan isi berita dalam Bahasa Inggris.'))
                     ->columnSpanFull()
                     ->columns(3)
                     ->schema([
-
                         TextInput::make('title.en')
                             ->label(__('Headline Berita (English)'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
                             ->live(onBlur: true)
-                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state) {
+                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state): void {
                                 if (($operation === 'create' || empty($get('slug.en'))) && filled($state)) {
                                     $set('slug.en', Str::slug($state));
                                 }
@@ -92,24 +85,21 @@ class NewsForm
 
                         TextInput::make('slug.en')
                             ->label(__('Identifier / Slug (English)'))
-                            ->placeholder(__('Klik pada form dan teks akan terisi otomatis'))
+                            ->placeholder(__('Otomatis dari judul'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
                             ->unique(column: 'slug->en', ignoreRecord: true)
-                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')])
-                            ->helperText(__('Dapat diedit jika diperlukan')),
+                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')]),
 
                         TextInput::make('category.en')
                             ->label(__('Kategori (English)'))
                             ->required()
                             ->clearErrorOnInput()
-                            ->maxLength(255)
-                            ->placeholder(__('Masukkan kategori dalam Bahasa Inggris')),
+                            ->maxLength(255),
 
                         Textarea::make('shorts.en')
                             ->label(__('Ringkasan Berita (English)'))
-                            ->placeholder(__('Ringkasan singkat yang akan muncul di bawah headline'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
@@ -147,32 +137,27 @@ class NewsForm
                             ->maxSize(5120)
                             ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                             ->helperText(WebpUploadFieldHelper::helperText('1920x1080')),
-
-                        WebpUploadFieldHelper::statusPlaceholder(),
                     ]),
 
                 Section::make(__('Publikasi'))
                     ->columnSpanFull()
-                    ->description(__('Atur apakah Berita ini akan ditampilkan pada halaman website'))
                     ->schema([
-                        Placeholder::make('trash_notice')
-                            ->label(__('Penghapusan'))
-                            ->content(__('Konten yang dihapus tidak tampil di website. Hanya Super Admin yang dapat memulihkannya.'))
-                            ->columnSpanFull(),
-
                         Toggle::make('is_published')
-                            ->label(__('Aktif dan Tampilkan di halaman website'))
+                            ->label(__('Tampilkan di website'))
                             ->default(false)
-                            ->helperText(__('Non-aktifkan untuk menyembunyikan berita ini dari halaman website tanpa menghapus datanya'))
                             ->columnSpanFull(),
 
                         DateTimePicker::make('published_at')
                             ->label(__('Jadwal Tayang (WIB, Opsional)'))
+                            ->placeholder(__('Langsung tayang jika kosong'))
                             ->timezone((string) config('app.timezone', 'Asia/Jakarta'))
                             ->seconds(false)
                             ->native(false)
                             ->nullable()
-                            ->helperText(__('Kosongkan agar langsung tayang saat toggle aktif. Isi tanggal/jam mendatang agar tayang otomatis tepat pada jadwal WIB (tetap berstatus Draf jika toggle nonaktif).'))
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Kosongkan agar langsung tayang saat aktif. Isi tanggal/jam mendatang agar tayang otomatis sesuai jadwal WIB (tetap Draf jika nonaktif).'),
+                                fn (): string => __('Jadwal Tayang (WIB, Opsional)'),
+                            ))
                             ->columnSpanFull(),
                     ]),
             ]);

@@ -19,6 +19,9 @@ use App\Models\User;
 use App\Services\DashboardKpiService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -155,6 +158,7 @@ class CrmLeadResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->recordUrl(ContentTrashActions::recordUrl(static::class))
             ->columns([
                 TextColumn::make('lead_code')
                     ->label(__('Kode'))
@@ -230,7 +234,8 @@ class CrmLeadResource extends Resource
                     }),
             ])
             ->recordActions([
-                ViewAction::make(),
+                ViewAction::make()
+                    ->visible(fn (CrmLead $record): bool => ! $record->trashed()),
                 self::makePipelineAction(),
                 Action::make('whatsapp')
                     ->label(__('WhatsApp'))
@@ -238,10 +243,20 @@ class CrmLeadResource extends Resource
                     ->color('success')
                     ->url(fn (CrmLead $record): ?string => $record->whatsappUrl())
                     ->openUrlInNewTab()
-                    ->visible(fn (CrmLead $record): bool => $record->whatsappUrl() !== null),
+                    ->visible(fn (CrmLead $record): bool => ! $record->trashed() && $record->whatsappUrl() !== null),
+                DeleteAction::make()
+                    ->visible(fn (CrmLead $record): bool => ! $record->trashed() && Gate::allows('delete', $record)),
                 ContentTrashActions::restoreAction(),
                 ContentTrashActions::forceDeleteAction(),
             ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                    ContentTrashActions::restoreBulkAction(),
+                    ContentTrashActions::forceDeleteBulkAction(),
+                ]),
+            ])
+            ->checkIfRecordIsSelectableUsing(fn (): bool => Auth::user()?->hasRole('super_admin') ?? false)
             ->paginationPageOptions([10, 25, 50]);
     }
 

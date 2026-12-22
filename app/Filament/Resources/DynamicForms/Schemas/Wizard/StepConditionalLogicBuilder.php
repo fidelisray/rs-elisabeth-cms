@@ -132,7 +132,7 @@ final class StepConditionalLogicBuilder
     private static function visibilitySection(): Section
     {
         return Section::make(__('1. Aturan Tampil/Sembunyi Pertanyaan (Visibility)'))
-            ->description(__('Tampilkan pertanyaan tertentu secara langsung (real-time) hanya jika jawaban pertanyaan sebelumnya memenuhi kondisi. Cocok untuk pertanyaan lanjutan di halaman yang sama atau berikutnya.'))
+            ->description(__('Tampilkan pertanyaan tertentu hanya jika jawaban pertanyaan sebelumnya memenuhi syarat.'))
             ->schema([
                 Repeater::make('logic_config.visibility_rules')
                     ->label(__('Daftar Aturan Visibilitas'))
@@ -340,7 +340,7 @@ final class StepConditionalLogicBuilder
     private static function choiceJumpsSection(): Section
     {
         return Section::make(__('2. Lompatan Bagian Berdasarkan Jawaban (Radio / Dropdown)'))
-            ->description(__('Arahkan responden melompati halaman/Bagian tertentu atau langsung kirim formulir saat menekan Lanjutkan berdasarkan opsi Radio/Dropdown. Maksimal 1 pertanyaan pemicu lompatan per Bagian.'))
+            ->description(__('Arahkan responden ke Bagian tujuan atau langsung kirim berdasarkan pilihan Radio/Dropdown (maksimal 1 pemicu per Bagian).'))
             ->schema([
                 Repeater::make('logic_config.choice_jumps')
                     ->label(__('Daftar Lompatan Pilihan'))
@@ -438,7 +438,7 @@ final class StepConditionalLogicBuilder
     private static function sectionJumpsSection(): Section
     {
         return Section::make(__('3. Aturan Lanjut di Akhir Bagian'))
-            ->description(__('Atur tujuan default setelah responden menyelesaikan sebuah Bagian apabila tidak ada lompatan dari Menu 2 yang terpicu. Sangat penting sebagai penutup cabang agar responden tidak masuk ke Bagian cabang lain.'))
+            ->description(__('Tentukan tujuan default setelah selesai satu Bagian apabila tidak ada lompatan dari Menu 2.'))
             ->schema([
                 Repeater::make('logic_config.section_jumps')
                     ->label(__('Aturan Transisi Bagian'))
@@ -537,7 +537,6 @@ final class StepConditionalLogicBuilder
     private static function logicFlowMapSection(): Section
     {
         return Section::make(__('Peta Alur Bagian (Ringkasan Langsung)'))
-            ->description(__('Ringkasan otomatis perjalanan responden dari setiap Bagian berdasarkan konfigurasi Menu 1, 2, dan 3 saat ini.'))
             ->collapsible()
             ->schema([
                 Placeholder::make('logic_flow_map')

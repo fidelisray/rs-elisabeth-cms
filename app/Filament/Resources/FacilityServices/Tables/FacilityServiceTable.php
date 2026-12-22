@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\FacilityServices\Tables;
 
+use App\Filament\Resources\FacilityServices\FacilityServiceResource;
 use App\Filament\Support\AccessibleTableColumns;
 use App\Filament\Support\BilingualTableColumns;
 use App\Filament\Support\ContentTrashActions;
+use App\Models\FacilityService;
 use App\Support\ApiCacheInvalidator;
 use App\Support\TranslatedContentOrder;
 use Filament\Actions\BulkActionGroup;
@@ -20,6 +22,7 @@ class FacilityServiceTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->recordUrl(ContentTrashActions::recordUrl(FacilityServiceResource::class))
             ->columns([
                 AccessibleTableColumns::thumbnail('image_path', 120, 68, 'name'),
 
@@ -81,7 +84,8 @@ class FacilityServiceTable
                     ->placeholder(__('Semua')),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->visible(fn (FacilityService $record): bool => ! $record->trashed()),
                 ContentTrashActions::restoreAction(),
                 ContentTrashActions::forceDeleteAction(),
             ])

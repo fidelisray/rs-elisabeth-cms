@@ -476,7 +476,7 @@ class SiteThemeTest extends TestCase
         $this->assertStringContainsString('Contoh: Tema Natal 2026', $html);
         $this->assertStringContainsString('Contoh: Selamat Hari Natal 2026', $html);
         $this->assertStringContainsString('Langsung tayang jika kosong', $html);
-        $this->assertStringContainsString('resolusi ideal 960x540', $html);
+        $this->assertStringContainsString('ideal 960x540', $html);
         $this->assertStringContainsString('Label Atas (Indonesia)', $html);
         $this->assertStringContainsString('Label Atas (English)', $html);
 

@@ -163,7 +163,7 @@ class ManageQuestionnaireAnalytics extends Page
 
                     Placeholder::make('baseline_import_notice')
                         ->hiddenLabel()
-                        ->content(__('Prioritas Live-First: jika pada bulan tertentu sudah ada respons live dari pasien, sistem otomatis menggunakan data live dan tidak pernah menggandakan hitungan.')),
+                        ->content(__('Prioritas Data Langsung: jika pada bulan tertentu sudah ada pengisian langsung dari pasien, sistem otomatis memakainya tanpa menggandakan hitungan.')),
                 ])
                 ->action(function (array $data): void {
                     /** @var User $actor */
@@ -235,16 +235,12 @@ class ManageQuestionnaireAnalytics extends Page
                 ->visible(fn (): bool => Gate::allows('export', QuestionnaireResponse::class))
                 ->authorize(fn (): bool => Gate::allows('export', QuestionnaireResponse::class))
                 ->modalHeading(__('Unduh PDF Matriks Capaian Tahunan'))
-                ->modalDescription(__('Menghasilkan laporan A4 Landscape monokrom 14 kolom (Jan-Des + Rata-rata) sesuai filter tahun, unit, dan kanal aktif.'))
+                ->modalDescription(__('Laporan A4 Landscape 14 kolom (Jan-Des + Rata-rata) sesuai filter aktif, baku Bahasa Indonesia, tanpa data pribadi pasien, dan tercatat di Log Audit.'))
                 ->modalSubmitActionLabel(__('Unduh PDF'))
                 ->schema([
                     Checkbox::make('include_signature')
                         ->label(__('Sertakan blok tanda tangan pengesahan (Komite Mutu / Direktur RS)'))
                         ->default(true),
-
-                    Placeholder::make('matrix_pdf_privacy_notice')
-                        ->hiddenLabel()
-                        ->content(__('Isi dokumen PDF tetap baku Bahasa Indonesia untuk keseragaman akreditasi RS, bebas saran teks bebas/PII pasien, serta tercatat pada Log Audit.')),
                 ])
                 ->action(function (array $data) {
                     /** @var User $actor */
@@ -365,7 +361,7 @@ class ManageQuestionnaireAnalytics extends Page
             ),
             'sourceOptions' => [
                 'all' => __('Semua Kanal'),
-                'qr_barcode' => __('Kode QR'),
+                'qr_barcode' => __('QR Code'),
                 'web_public' => __('Website'),
             ],
             'monthOptions' => QuestionnaireMonthlyMatrixService::MONTH_LABELS,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\DynamicForms\Schemas\Wizard;
 
 use App\Enums\DynamicFormMode;
+use App\Filament\Support\FieldInfoHint;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -54,14 +55,16 @@ final class StepBasicInfoBuilder
                                 'unique' => __('Slug formulir sudah digunakan. Gunakan slug lain.'),
                                 'regex' => __('Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung (-).'),
                             ])
-                            ->helperText(__('Menjadi alamat publik /formulir/{slug} di Web Frontend.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Menjadi alamat halaman formulir di website, contoh: /formulir/survei-pasien.'),
+                                fn (): string => __('Slug URL Web'),
+                            )),
 
                         Select::make('mode')
                             ->label(__('Mode Formulir'))
                             ->options(DynamicFormMode::options())
                             ->default(DynamicFormMode::Questionnaire->value)
-                            ->required()
-                            ->helperText(__('Pilih kategori peruntukan formulir (Kuesioner / Survei atau Kritik & Saran).')),
+                            ->required(),
 
                         Select::make('locale')
                             ->label(__('Bahasa Formulir'))
@@ -71,7 +74,10 @@ final class StepBasicInfoBuilder
                             ])
                             ->default('id')
                             ->required()
-                            ->helperText(__('Setiap formulir menggunakan satu bahasa. Gunakan aksi Duplikat Form untuk versi bahasa lain.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Setiap formulir memakai satu bahasa. Gunakan aksi Duplikat Form untuk membuat versi bahasa lain.'),
+                                fn (): string => __('Bahasa Formulir'),
+                            )),
 
                         self::makeDescriptionRichEditor(
                             'description',

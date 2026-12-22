@@ -2,12 +2,12 @@
 
 namespace App\Filament\Resources\Promotions\Schemas;
 
+use App\Filament\Support\FieldInfoHint;
 use App\Filament\Support\WebpUploadFieldHelper;
 use App\Models\PromotionCategory;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -27,19 +27,17 @@ class PromotionForm
         return $schema
             ->components([
                 Section::make(__('Informasi Promosi - Bahasa Indonesia (ID)'))
-                    ->description(__('Lengkapi nama, ringkasan, dan deskripsi promosi dalam Bahasa Indonesia.'))
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
-
                         TextInput::make('title.id')
                             ->label(__('Nama Promosi (Indonesia)'))
-                            ->placeholder(__('Promo Terbaru, Promo Perawatan..'))
+                            ->placeholder(__('Contoh: Promo Medical Check Up'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
                             ->live(onBlur: true)
-                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state) {
+                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state): void {
                                 if (($operation === 'create' || empty($get('slug.id'))) && filled($state)) {
                                     $set('slug.id', Str::slug($state));
                                 }
@@ -47,17 +45,15 @@ class PromotionForm
 
                         TextInput::make('slug.id')
                             ->label(__('Identifier / Slug (Indonesia)'))
-                            ->placeholder(__('Klik pada form dan teks akan terisi otomatis'))
+                            ->placeholder(__('Otomatis dari judul'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(100)
                             ->unique(column: 'slug->id', ignoreRecord: true)
-                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')])
-                            ->helperText(__('Dapat diedit jika diperlukan')),
+                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')]),
 
                         Textarea::make('shorts.id')
                             ->label(__('Deskripsi Singkat (Indonesia)'))
-                            ->placeholder(__('Deskripsi singkat mengenai promosi'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
@@ -71,19 +67,17 @@ class PromotionForm
                     ]),
 
                 Section::make(__('Informasi Promosi - Bahasa Inggris (EN)'))
-                    ->description(__('Lengkapi nama, ringkasan, dan deskripsi promosi dalam Bahasa Inggris.'))
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
-
                         TextInput::make('title.en')
                             ->label(__('Nama Promosi (English)'))
-                            ->placeholder(__('Contoh: Latest Promo, Care Package Promo..'))
+                            ->placeholder(__('Contoh: Medical Check-Up Promo'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
                             ->live(onBlur: true)
-                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state) {
+                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state): void {
                                 if (($operation === 'create' || empty($get('slug.en'))) && filled($state)) {
                                     $set('slug.en', Str::slug($state));
                                 }
@@ -91,17 +85,15 @@ class PromotionForm
 
                         TextInput::make('slug.en')
                             ->label(__('Identifier / Slug (English)'))
-                            ->placeholder(__('Klik pada form dan teks akan terisi otomatis'))
+                            ->placeholder(__('Otomatis dari judul'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(100)
                             ->unique(column: 'slug->en', ignoreRecord: true)
-                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')])
-                            ->helperText(__('Dapat diedit jika diperlukan')),
+                            ->validationMessages(['unique' => __('Identifier (Slug) sudah digunakan. Pilih identifier lain.')]),
 
                         Textarea::make('shorts.en')
                             ->label(__('Deskripsi Singkat (English)'))
-                            ->placeholder(__('Deskripsi singkat mengenai promosi'))
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
@@ -115,7 +107,6 @@ class PromotionForm
                     ]),
 
                 Section::make(__('Kategori & Rincian Harga Paket'))
-                    ->description(__('Tentukan kategori layanan untuk filter di website serta rincian harga paket bila tersedia.'))
                     ->columnSpanFull()
                     ->schema([
                         Select::make('promotion_category_id')
@@ -129,7 +120,10 @@ class PromotionForm
                             ->preload()
                             ->nullable()
                             ->placeholder(__('Pilih kategori layanan (opsional)'))
-                            ->helperText(__('Kategori dipakai sebagai chip filter dan label pada kartu promo di website.'))
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Kategori tampil sebagai chip filter dan label kartu promo di website.'),
+                                fn (): string => __('Kategori Promosi'),
+                            ))
                             ->createOptionForm([
                                 TextInput::make('name_id')
                                     ->label(__('Nama Kategori (Indonesia)'))
@@ -171,7 +165,10 @@ class PromotionForm
 
                         Repeater::make('price_items')
                             ->label(__('Rincian Harga Paket (Opsional)'))
-                            ->helperText(__('Maksimal 3 item pertama ditampilkan pada baris harga kartu Promo Unggulan; seluruh item tampil pada halaman detail. Kosongkan bila tidak menampilkan harga.'))
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Maksimal 3 item pertama tampil di kartu Promo Unggulan; seluruh item tampil pada halaman detail.'),
+                                fn (): string => __('Rincian Harga Paket (Opsional)'),
+                            ))
                             ->defaultItems(0)
                             ->addActionLabel(__('Tambah Item Harga'))
                             ->reorderableWithButtons()
@@ -186,7 +183,7 @@ class PromotionForm
 
                                 TextInput::make('label_en')
                                     ->label(__('Nama Varian (English)'))
-                                    ->placeholder(__('Opsional, fallback ke ID'))
+                                    ->placeholder(__('Opsional (pakai bahasa ID jika kosong)'))
                                     ->maxLength(120),
 
                                 TextInput::make('price')
@@ -204,22 +201,24 @@ class PromotionForm
                     ->schema([
                         DatePicker::make('start_date')
                             ->label(__('Tanggal Promo Dimulai'))
-                            ->helperText(__('Boleh dikosongkan: promo langsung berlaku sejak diaktifkan.')),
+                            ->placeholder(__('Langsung berlaku jika kosong'))
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Boleh dikosongkan agar promo langsung berlaku sejak diaktifkan.'),
+                                fn (): string => __('Tanggal Promo Dimulai'),
+                            )),
 
                         DatePicker::make('end_date')
                             ->label(__('Tanggal Promo Berakhir'))
+                            ->placeholder(__('Tayang terus jika kosong'))
                             ->afterOrEqual('start_date')
                             ->live()
-                            ->helperText(__('Boleh dikosongkan. Promo berakhir pada tanggal ini (hari terakhir masih tampil).')),
-
-                        Placeholder::make('end_date_warning')
-                            ->hiddenLabel()
-                            ->content(__('Tanggal berakhir kosong: promo ini akan tampil terus di website sampai Anda menonaktifkannya secara manual dengan toggle "Aktif".'))
-                            ->visible(fn (Get $get): bool => blank($get('end_date')))
-                            ->columnSpanFull(),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Boleh dikosongkan. Jika diisi, promo tetap tampil sampai akhir tanggal tersebut.'),
+                                fn (): string => __('Tanggal Promo Berakhir'),
+                            )),
 
                         Checkbox::make('confirm_no_end_date')
-                            ->label(__('Saya memahami promo ini akan tampil terus sampai saya menonaktifkannya secara manual lewat toggle Aktif.'))
+                            ->label(__('Saya memahami promo tanpa tanggal berakhir akan tampil terus sampai dinonaktifkan secara manual.'))
                             ->visible(fn (Get $get): bool => blank($get('end_date')))
                             ->accepted(fn (Get $get): bool => blank($get('end_date')))
                             ->validationMessages(['accepted' => __('Centang konfirmasi ini bila tanggal berakhir dikosongkan.')])
@@ -242,29 +241,23 @@ class PromotionForm
                             ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                             ->helperText(WebpUploadFieldHelper::helperText('1200x1500'))
                             ->columnSpanFull(),
-
-                        WebpUploadFieldHelper::statusPlaceholder(),
                     ]),
 
                 Section::make(__('Publikasi'))
                     ->columnSpanFull()
-                    ->description(__('Atur apakah promosi ini akan ditampilkan pada halaman website'))
                     ->schema([
-                        Placeholder::make('trash_notice')
-                            ->label(__('Penghapusan'))
-                            ->content(__('Konten yang dihapus tidak tampil di website. Hanya Super Admin yang dapat memulihkannya.'))
-                            ->columnSpanFull(),
-
                         Toggle::make('is_active')
-                            ->label(__('Aktif dan Tampilkan di halaman website'))
+                            ->label(__('Tampilkan di website'))
                             ->default(false)
-                            ->helperText(__('Non-aktifkan untuk menyembunyikan promosi ini dari halaman website tanpa menghapus datanya'))
                             ->columnSpanFull(),
 
                         Toggle::make('is_featured')
                             ->label(__('Jadikan Promo Unggulan'))
                             ->default(false)
-                            ->helperText(__('Ditampilkan sebagai kartu sorotan utama di bagian atas halaman Promosi. Menyalakan opsi ini akan otomatis menggantikan promo unggulan sebelumnya.'))
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Tampil sebagai sorotan utama di halaman Promosi dan otomatis menggantikan promo unggulan sebelumnya.'),
+                                fn (): string => __('Jadikan Promo Unggulan'),
+                            ))
                             ->columnSpanFull(),
                     ]),
             ]);

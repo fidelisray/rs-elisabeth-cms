@@ -98,7 +98,7 @@ test.describe('04 - Facility WA Authoring (CMS -> WEB), Modal Stacking Guard, Li
                 page.locator('.filepond--item[data-filepond-item-state="processing-complete"]'),
             ).toHaveCount(1, { timeout: 25_000 });
 
-            await page.getByRole('switch', { name: /Aktif dan Tampilkan/i }).click();
+            await page.getByRole('switch', { name: /Tampilkan di website|Aktif dan Tampilkan/i }).click();
 
             await page.getByRole('button', { name: /^Buat$/ }).first().click();
             await page.waitForURL((url) => url.pathname.endsWith('/admin/facility-services'), {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Models\OnlineLibrary;
+use App\Support\HardDeleteGuard;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
@@ -57,12 +58,16 @@ class OnlineLibraryPolicy
 
     public function forceDelete(AuthUser $authUser, OnlineLibrary $onlineLibrary): bool
     {
-        return $this->isSuperAdmin($authUser) && $authUser->can('ForceDelete:OnlineLibrary');
+        return $this->isSuperAdmin($authUser)
+            && $authUser->can('ForceDelete:OnlineLibrary')
+            && HardDeleteGuard::isAllowedContext();
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
     {
-        return $this->isSuperAdmin($authUser) && $authUser->can('ForceDeleteAny:OnlineLibrary');
+        return $this->isSuperAdmin($authUser)
+            && $authUser->can('ForceDeleteAny:OnlineLibrary')
+            && HardDeleteGuard::isAllowedContext();
     }
 
     public function restoreAny(AuthUser $authUser): bool

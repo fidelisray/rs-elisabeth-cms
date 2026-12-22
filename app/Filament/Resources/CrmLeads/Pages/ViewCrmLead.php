@@ -7,6 +7,7 @@ namespace App\Filament\Resources\CrmLeads\Pages;
 use App\Filament\Resources\CrmLeads\CrmLeadResource;
 use App\Models\CrmLead;
 use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
@@ -82,6 +83,8 @@ class ViewCrmLead extends ViewRecord
                 ->extraAttributes([
                     'class' => 'rse-lead-pipeline-btn',
                 ]),
+
+            DeleteAction::make(),
         ];
     }
 }

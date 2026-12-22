@@ -25,7 +25,7 @@ final class ContentPreviewAction
             ->color('gray')
             ->outlined()
             ->modalHeading(__('Pratinjau Konten di Website Publik'))
-            ->modalDescription(__('Buka halaman konten pada website publik rs-elisabeth-web dalam Bahasa Indonesia (ID) atau Bahasa Inggris (EN). Konten Draf dan Terjadwal memakai tautan bertoken sementara yang aman.'))
+            ->modalDescription(__('Buka pratinjau halaman di website publik dalam Bahasa Indonesia (ID) atau Bahasa Inggris (EN). Konten Draf dan Terjadwal memakai tautan sementara yang berlaku terbatas.'))
             ->modalSubmitAction(false)
             ->modalCancelActionLabel(__('Tutup'))
             ->modalContent(function (Model $record) use ($module): View {

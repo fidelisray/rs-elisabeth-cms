@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Doctors\Schemas;
 
+use App\Filament\Support\FieldInfoHint;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -16,8 +17,7 @@ class DoctorForm
     {
         return $schema
             ->components([
-                Section::make(__('Identitas Resmi Dokter (API Internal RS)'))
-                    ->description(__('Data identitas bersumber dari API internal RS (Read-Only) dan disinkronkan secara otomatis.'))
+                Section::make(__('Identitas Resmi Dokter (SIMRS)'))
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
@@ -43,25 +43,29 @@ class DoctorForm
                     ]),
 
                 Section::make(__('Biografi / Tentang Dokter'))
-                    ->description(__('Lengkapi ringkasan profil dokter dalam Bahasa Indonesia dan Bahasa Inggris. Apabila salah satu bahasa diisi, bahasa pasangannya wajib dilengkapi.'))
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
                         Textarea::make('bio.id')
                             ->label(__('Biografi / Tentang Dokter (Indonesia)'))
-                            ->placeholder(__('Dokter spesialis dengan fokus layanan klinis dan pendampingan pasien secara menyeluruh...'))
                             ->rows(4)
-                            ->clearErrorOnInput(),
+                            ->clearErrorOnInput()
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Apabila salah satu bahasa diisi, bahasa pasangannya wajib dilengkapi.'),
+                                fn (): string => __('Biografi / Tentang Dokter (Indonesia)'),
+                            )),
 
                         Textarea::make('bio.en')
                             ->label(__('Biografi / Tentang Dokter (English)'))
-                            ->placeholder(__('Specialist physician focused on comprehensive clinical care and patient guidance...'))
                             ->rows(4)
-                            ->clearErrorOnInput(),
+                            ->clearErrorOnInput()
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Apabila salah satu bahasa diisi, bahasa pasangannya wajib dilengkapi.'),
+                                fn (): string => __('Biografi / Tentang Dokter (English)'),
+                            )),
                     ]),
 
                 Section::make(__('Fokus Keahlian / Subspesialisasi'))
-                    ->description(__('Daftar fokus keahlian, subspesialisasi, atau tindakan klinis unggulan yang melengkapi spesialisasi resmi SIMRS.'))
                     ->columnSpanFull()
                     ->schema([
                         Repeater::make('specializations')
@@ -91,7 +95,6 @@ class DoctorForm
                     ]),
 
                 Section::make(__('Riwayat Pendidikan'))
-                    ->description(__('Cantumkan riwayat pendidikan kedokteran dan spesialisasi secara berurutan agar mudah dipindai pasien pada modal profil dokter.'))
                     ->columnSpanFull()
                     ->schema([
                         Repeater::make('education')
@@ -151,11 +154,14 @@ class DoctorForm
                     ]),
 
                 Section::make(__('Sertifikat & Penghargaan (Opsional)'))
-                    ->description(__('Bagian ini bersifat opsional dan tidak mengurangi indikator kelengkapan profil dokter apabila dibiarkan kosong.'))
                     ->columnSpanFull()
                     ->schema([
                         Repeater::make('certifications')
                             ->label(__('Daftar Sertifikat & Penghargaan'))
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Bersifat opsional dan tidak mengurangi indikator kelengkapan profil dokter.'),
+                                fn (): string => __('Daftar Sertifikat & Penghargaan'),
+                            ))
                             ->schema([
                                 TextInput::make('title.id')
                                     ->label(__('Nama Sertifikat / Penghargaan (Indonesia)'))
@@ -210,12 +216,11 @@ class DoctorForm
                             ->columnSpanFull(),
                     ]),
 
-                Section::make(__('Status Tampil di Website'))
+                Section::make(__('Publikasi'))
                     ->columnSpanFull()
                     ->schema([
                         Toggle::make('is_active')
                             ->label(__('Tampilkan Profil Dokter di Website'))
-                            ->helperText(__('Jika dinonaktifkan, profil dokter tidak akan ditampilkan pada website publik.'))
                             ->default(true),
                     ]),
             ]);

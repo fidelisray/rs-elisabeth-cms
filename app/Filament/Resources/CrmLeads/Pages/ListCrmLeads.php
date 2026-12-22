@@ -12,7 +12,6 @@ use App\Models\User;
 use App\Services\Export\CrmLeadExportService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
-use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
@@ -47,7 +46,7 @@ class ListCrmLeads extends ListRecords
                 ->visible(fn (): bool => Gate::allows('export', CrmLead::class))
                 ->authorize(fn (): bool => Gate::allows('export', CrmLead::class))
                 ->modalHeading(__('Ekspor Data Prospek Pasien'))
-                ->modalDescription(__('Ekspor otomatis mengikuti filter aktif tabel saat ini. Header kolom selalu baku Bahasa Indonesia dan setiap ekspor dicatat ke Log Audit tanpa PII.'))
+                ->modalDescription(__('Ekspor otomatis mengikuti filter aktif tabel saat ini. Header kolom selalu baku Bahasa Indonesia dan setiap ekspor dicatat ke Log Audit tanpa data pribadi pasien.'))
                 ->modalSubmitActionLabel(__('Unduh Berkas'))
                 ->schema([
                     Select::make('format')
@@ -62,12 +61,7 @@ class ListCrmLeads extends ListRecords
 
                     Checkbox::make('anonymized')
                         ->label(__('Mode Anonim (Sembunyikan Nama Prospek, Nomor Telepon, dan Email)'))
-                        ->helperText(__('Aktifkan untuk menghasilkan lampiran evaluasi kampanye tanpa identitas pribadi prospek.'))
                         ->default(false),
-
-                    Placeholder::make('audit_lead_export_notice')
-                        ->hiddenLabel()
-                        ->content(__('Setiap ekspor dicatat ke Log Audit tanpa menyalin nama, nomor telepon, email, maupun pesan prospek.')),
                 ])
                 ->action(function (array $data) {
                     /** @var User $actor */

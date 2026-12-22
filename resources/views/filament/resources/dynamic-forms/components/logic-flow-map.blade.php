@@ -89,7 +89,7 @@
             padding: 0.375rem 0.625rem;
             border-radius: 0.375rem;
             background-color: var(--rse-fm-surface);
-            border-left: 3px solid var(--rse-brand-secondary, #159e74);
+            border: 1px solid var(--rse-fm-border);
             font-size: 0.8125rem;
             line-height: 1.4;
         }

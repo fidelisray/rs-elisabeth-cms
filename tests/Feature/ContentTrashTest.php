@@ -4,17 +4,35 @@ namespace Tests\Feature;
 
 use App\Actions\HardDeleteContent;
 use App\Exceptions\HardDeleteForbiddenException;
+use App\Filament\Resources\Articles\Pages\ListArticles;
+use App\Filament\Resources\BannerPromotions\Pages\ListBannerPromotions;
+use App\Filament\Resources\CrmLeads\Pages\ListCrmLeads;
+use App\Filament\Resources\CrmLeads\Pages\ViewCrmLead;
+use App\Filament\Resources\CrmLeadTopics\Pages\ListCrmLeadTopics;
+use App\Filament\Resources\FacilityServices\Pages\ListFacilityServices;
 use App\Filament\Resources\News\Pages\CreateNews;
 use App\Filament\Resources\News\Pages\ListNews;
+use App\Filament\Resources\OnlineLibraries\Pages\ListOnlineLibraries;
+use App\Filament\Resources\PromotionCategories\Pages\ListPromotionCategories;
+use App\Filament\Resources\Promotions\Pages\ListPromotions;
+use App\Filament\Resources\RoomFacilities\Pages\ListRoomFacilities;
+use App\Filament\Resources\SiteThemes\Pages\ListSiteThemes;
 use App\Jobs\SendCacheInvalidationWebhookJob;
 use App\Models\Article;
 use App\Models\AuditLog;
 use App\Models\BannerPromotion;
+use App\Models\CrmLead;
+use App\Models\CrmLeadTopic;
+use App\Models\DynamicForm;
 use App\Models\FacilityService;
 use App\Models\News;
+use App\Models\OnlineLibrary;
 use App\Models\Promotion;
+use App\Models\PromotionCategory;
 use App\Models\RoomFacility;
+use App\Models\SiteTheme;
 use App\Models\User;
+use App\Support\HardDeleteGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -323,12 +341,68 @@ class ContentTrashTest extends TestCase
         Bus::assertDispatchedTimes(SendCacheInvalidationWebhookJob::class, 2);
     }
 
-    public function test_marketing_form_shows_trash_notice_on_content_forms(): void
+    public function test_content_forms_do_not_show_redundant_trash_notice(): void
     {
         $this->actAs('marketing@rs-elisabeth.com');
 
         Livewire::test(CreateNews::class)
-            ->assertSee('Hanya Super Admin yang dapat memulihkannya.');
+            ->assertDontSee('Hanya Super Admin yang dapat memulihkannya.');
+    }
+
+    /**
+     * @return array<string, array{0: class-string, 1: class-string, 2: list<string>}>
+     */
+    public static function trashableTableResources(): array
+    {
+        return [
+            'articles' => [ListArticles::class, Article::class, ['edit']],
+            'banner_promotions' => [ListBannerPromotions::class, BannerPromotion::class, ['edit']],
+            'facility_services' => [ListFacilityServices::class, FacilityService::class, ['edit']],
+            'news' => [ListNews::class, News::class, ['edit']],
+            'promotions' => [ListPromotions::class, Promotion::class, ['edit']],
+            'room_facilities' => [ListRoomFacilities::class, RoomFacility::class, ['edit']],
+            'site_themes' => [ListSiteThemes::class, SiteTheme::class, ['edit']],
+            'promotion_categories' => [ListPromotionCategories::class, PromotionCategory::class, ['edit']],
+            'crm_lead_topics' => [ListCrmLeadTopics::class, CrmLeadTopic::class, ['edit']],
+            'online_libraries' => [ListOnlineLibraries::class, OnlineLibrary::class, ['edit', 'preview_pdf', 'download_pdf']],
+            'crm_leads' => [ListCrmLeads::class, CrmLead::class, ['view', 'whatsapp', 'updatePipeline', 'delete']],
+        ];
+    }
+
+    /**
+     * @param  class-string  $listPageClass
+     * @param  class-string  $modelClass
+     * @param  list<string>  $hiddenActiveActions
+     */
+    #[DataProvider('trashableTableResources')]
+    public function test_trashed_rows_hide_active_row_actions_and_show_trash_actions(
+        string $listPageClass,
+        string $modelClass,
+        array $hiddenActiveActions,
+    ): void {
+        $this->superAdmin();
+
+        $attributes = $modelClass === OnlineLibrary::class
+            ? ['file_path' => 'online-libraries/sample.pdf', 'file_name' => 'sample.pdf']
+            : [];
+
+        $record = $modelClass::factory()->create($attributes);
+        $record->delete();
+        $trashed = $modelClass::withTrashed()->findOrFail($record->getKey());
+
+        $test = Livewire::test($listPageClass)
+            ->filterTable('trashed', false)
+            ->assertTableActionVisible('restore', $trashed)
+            ->assertTableActionVisible('forceDelete', $trashed);
+
+        $this->assertNull(
+            $test->instance()->getTable()->getRecordUrl($trashed),
+            "Trashed row recordUrl must be null on {$listPageClass} to prevent HTTP 404 clicks.",
+        );
+
+        foreach ($hiddenActiveActions as $actionName) {
+            $test->assertTableActionHidden($actionName, $trashed);
+        }
     }
 
     public function test_bulk_hard_delete_action_removes_each_selected_record_with_audit(): void
@@ -391,15 +465,23 @@ class ContentTrashTest extends TestCase
             'news' => [News::class, 'News'],
             'article' => [Article::class, 'Article'],
             'promotion' => [Promotion::class, 'Promotion'],
+            'promotion_category' => [PromotionCategory::class, 'PromotionCategory'],
             'banner' => [BannerPromotion::class, 'BannerPromotion'],
             'facility' => [FacilityService::class, 'FacilityService'],
             'room' => [RoomFacility::class, 'RoomFacility'],
+            'online_library' => [OnlineLibrary::class, 'OnlineLibrary'],
+            'site_theme' => [SiteTheme::class, 'SiteTheme'],
+            'dynamic_form' => [DynamicForm::class, 'DynamicForm'],
+            'crm_lead_topic' => [CrmLeadTopic::class, 'CrmLeadTopic'],
+            'crm_lead' => [CrmLead::class, 'CrmLead'],
         ];
     }
 
     #[DataProvider('contentModels')]
     public function test_restore_and_force_delete_policies_allow_only_super_admin(string $modelClass): void
     {
+        $this->assertTrue(HardDeleteGuard::isAllowedContext());
+
         $this->superAdmin();
         $record = $modelClass::factory()->create();
         $record->delete();
@@ -408,11 +490,144 @@ class ContentTrashTest extends TestCase
         $admin = auth()->user();
         $this->assertTrue($admin->can('restore', $trashed));
         $this->assertTrue($admin->can('forceDelete', $trashed));
+        $this->assertTrue($admin->can('forceDeleteAny', $modelClass));
 
         $this->actAs('marketing@rs-elisabeth.com');
         $marketing = auth()->user();
         $this->assertFalse($marketing->can('restore', $trashed));
         $this->assertFalse($marketing->can('forceDelete', $trashed));
+        $this->assertFalse($marketing->can('forceDeleteAny', $modelClass));
+
+        $this->actAs('it@rs-elisabeth.com');
+        $itStaff = auth()->user();
+        $this->assertFalse($itStaff->can('restore', $trashed));
+        $this->assertFalse($itStaff->can('forceDelete', $trashed));
+        $this->assertFalse($itStaff->can('forceDeleteAny', $modelClass));
+    }
+
+    public function test_hard_delete_content_removes_online_library_pdf_file_from_media_disk(): void
+    {
+        $this->superAdmin();
+        $pdfPath = 'online-libraries/test-hard-delete-cleanup.pdf';
+        Storage::disk('media-test')->put($pdfPath, '%PDF-1.4 sample');
+
+        $library = OnlineLibrary::factory()->create([
+            'file_path' => $pdfPath,
+            'file_name' => 'test-hard-delete-cleanup.pdf',
+        ]);
+        $library->delete();
+
+        $trashed = OnlineLibrary::withTrashed()->findOrFail($library->id);
+        $this->assertTrue(app(HardDeleteContent::class)->handle($trashed));
+
+        $this->assertDatabaseMissing('online_libraries', ['id' => $library->id]);
+        Storage::disk('media-test')->assertMissing($pdfPath);
+
+        $audit = AuditLog::where('action', 'content.force_deleted')
+            ->where('subject_id', $library->id)
+            ->first();
+        $this->assertNotNull($audit);
+        $this->assertSame('online_libraries', $audit->metadata['module'] ?? null);
+    }
+
+    public function test_super_admin_can_filter_only_trashed_and_force_delete_promotion_category_and_crm_lead_topic_in_panel(): void
+    {
+        $this->superAdmin();
+
+        $category = PromotionCategory::factory()->create();
+        $category->delete();
+
+        Livewire::test(ListPromotionCategories::class)
+            ->filterTable('trashed', false)
+            ->callTableAction('forceDelete', PromotionCategory::withTrashed()->findOrFail($category->id));
+
+        $this->assertDatabaseMissing('promotion_categories', ['id' => $category->id]);
+
+        $topic = CrmLeadTopic::factory()->create();
+        $topic->delete();
+
+        Livewire::test(ListCrmLeadTopics::class)
+            ->filterTable('trashed', false)
+            ->callTableAction('forceDelete', CrmLeadTopic::withTrashed()->findOrFail($topic->id));
+
+        $this->assertDatabaseMissing('crm_lead_topics', ['id' => $topic->id]);
+    }
+
+    public function test_super_admin_can_soft_delete_restore_and_force_delete_crm_lead_in_panel_without_pii_in_audit(): void
+    {
+        $this->superAdmin();
+
+        $lead = CrmLead::factory()->create([
+            'full_name' => 'Ibu Ratna Rahasia Uji',
+            'phone_number' => '081234500999',
+            'email' => 'ratna.rahasia@example.test',
+            'message' => 'Permintaan informasi rahasia uji hard delete.',
+        ]);
+
+        // Soft-delete dari halaman ViewCrmLead.
+        Livewire::test(ViewCrmLead::class, ['record' => $lead->getRouteKey()])
+            ->callAction('delete');
+
+        $this->assertSoftDeleted('crm_leads', ['id' => $lead->id]);
+
+        // Pulihkan dari Trash pada tabel ListCrmLeads.
+        Livewire::test(ListCrmLeads::class)
+            ->filterTable('trashed', false)
+            ->callTableAction('restore', CrmLead::withTrashed()->findOrFail($lead->id));
+
+        $this->assertDatabaseHas('crm_leads', ['id' => $lead->id, 'deleted_at' => null]);
+
+        $restoreAudit = AuditLog::where('action', 'content.restored')
+            ->where('subject_id', $lead->id)
+            ->first();
+        $this->assertNotNull($restoreAudit);
+        $this->assertSame('crm_leads', $restoreAudit->metadata['module'] ?? null);
+        $this->assertSame($lead->lead_code, $restoreAudit->metadata['lead_code'] ?? null);
+
+        $serializedRestoreMeta = (string) json_encode($restoreAudit->metadata);
+        $this->assertStringNotContainsString('Ibu Ratna Rahasia Uji', $serializedRestoreMeta);
+        $this->assertStringNotContainsString('081234500999', $serializedRestoreMeta);
+        $this->assertStringNotContainsString('ratna.rahasia@example.test', $serializedRestoreMeta);
+        $this->assertStringNotContainsString('Permintaan informasi rahasia uji hard delete.', $serializedRestoreMeta);
+
+        // Soft-delete dari baris tabel lalu ForceDelete permanen.
+        Livewire::test(ListCrmLeads::class)
+            ->callTableAction('delete', $lead->fresh())
+            ->filterTable('trashed', false)
+            ->callTableAction('forceDelete', CrmLead::withTrashed()->findOrFail($lead->id));
+
+        $this->assertDatabaseMissing('crm_leads', ['id' => $lead->id]);
+
+        $audit = AuditLog::where('action', 'content.force_deleted')
+            ->where('subject_id', $lead->id)
+            ->first();
+        $this->assertNotNull($audit);
+        $this->assertSame('crm_leads', $audit->metadata['module'] ?? null);
+
+        $serializedMetadata = json_encode($audit->metadata);
+        $this->assertStringNotContainsString('Ibu Ratna Rahasia Uji', (string) $serializedMetadata);
+        $this->assertStringNotContainsString('081234500999', (string) $serializedMetadata);
+        $this->assertStringNotContainsString('ratna.rahasia@example.test', (string) $serializedMetadata);
+        $this->assertStringNotContainsString('Permintaan informasi rahasia uji hard delete.', (string) $serializedMetadata);
+    }
+
+    public function test_marketing_cannot_see_or_trigger_delete_trash_actions_on_crm_lead_panel(): void
+    {
+        $marketing = $this->actAs('marketing@rs-elisabeth.com');
+        $marketing->givePermissionTo(['ViewAny:CrmLead', 'View:CrmLead', 'Update:CrmLead']);
+
+        $lead = CrmLead::factory()->create();
+
+        Livewire::test(ListCrmLeads::class)
+            ->assertTableActionHidden('delete', $lead)
+            ->assertTableActionHidden('restore', $lead)
+            ->assertTableActionHidden('forceDelete', $lead)
+            ->assertTableBulkActionHidden('delete')
+            ->assertTableBulkActionHidden('restore')
+            ->assertTableBulkActionHidden('forceDelete');
+
+        Livewire::test(ViewCrmLead::class, ['record' => $lead->getRouteKey()])
+            ->assertActionHidden('delete');
     }
 
     public function test_seeded_permissions_match_the_role_matrix(): void

@@ -261,8 +261,6 @@ class SiteThemeForm
                             ->helperText(WebpUploadFieldHelper::helperText('960x540'))
                             ->columnSpanFull(),
 
-                        WebpUploadFieldHelper::statusPlaceholder('greeting_artwork_path'),
-
                         TextInput::make('greeting_artwork_alt.id')
                             ->label(__('Deskripsi Gambar (Indonesia)'))
                             ->placeholder(__('Contoh: Ilustrasi ucapan Natal RS St. Elisabeth'))

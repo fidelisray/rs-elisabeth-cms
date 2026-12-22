@@ -219,7 +219,7 @@ class BilingualTableIndicatorTest extends TestCase
             ->assertCanNotSeeTableRecords([$resolvedFeedback]);
     }
 
-    public function test_image_upload_forms_show_webp_helper_text_and_stored_format_status_on_edit(): void
+    public function test_image_upload_forms_show_concise_webp_helper_text_without_redundant_status_placeholder(): void
     {
         $webpArticle = Article::factory()->create([
             'image_path' => 'articles/sample.webp',
@@ -227,8 +227,9 @@ class BilingualTableIndicatorTest extends TestCase
 
         Livewire::test(EditArticle::class, ['record' => $webpArticle->getRouteKey()])
             ->assertOk()
-            ->assertSee('otomatis dioptimalkan ke format WebP saat disimpan')
-            ->assertSee('Gambar tersimpan sudah berformat WebP teroptimasi.');
+            ->assertSee('Otomatis dikonversi ke WebP saat disimpan')
+            ->assertDontSee('Status Optimasi WebP')
+            ->assertDontSee('Gambar tersimpan sudah berformat WebP teroptimasi.');
 
         $jpgArticle = Article::factory()->create([
             'image_path' => 'articles/legacy.jpg',
@@ -236,6 +237,7 @@ class BilingualTableIndicatorTest extends TestCase
 
         Livewire::test(EditArticle::class, ['record' => $jpgArticle->getRouteKey()])
             ->assertOk()
-            ->assertSee('Format gambar saat ini (JPG) akan otomatis dikonversi ke WebP');
+            ->assertSee('Otomatis dikonversi ke WebP saat disimpan')
+            ->assertDontSee('Status Optimasi WebP');
     }
 }

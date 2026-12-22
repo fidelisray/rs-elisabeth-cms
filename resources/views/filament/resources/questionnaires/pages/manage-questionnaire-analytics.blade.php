@@ -834,7 +834,7 @@
                                 @foreach ($suggestionsPaginator as $resp)
                                     @php
                                         $unitLabel = QuestionnaireResponse::TYPES[$resp->questionnaire_type] ?? $resp->questionnaire_type;
-                                        $srcLabel = $resp->source === 'web_public' ? __('Website') : __('Kode QR');
+                                        $srcLabel = $resp->source === 'web_public' ? __('Website') : __('QR Code');
                                         $posPct = $resp->total_answers_count > 0
                                             ? (int) round(($resp->positive_answers_count / $resp->total_answers_count) * 100)
                                             : null;

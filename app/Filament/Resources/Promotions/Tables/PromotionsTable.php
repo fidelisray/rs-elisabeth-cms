@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Promotions\Tables;
 
+use App\Filament\Resources\Promotions\PromotionResource;
 use App\Filament\Support\AccessibleTableColumns;
 use App\Filament\Support\BilingualTableColumns;
 use App\Filament\Support\ContentTrashActions;
@@ -25,6 +26,7 @@ class PromotionsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->recordUrl(ContentTrashActions::recordUrl(PromotionResource::class))
             ->columns([
                 AccessibleTableColumns::thumbnail('image_path', 60, 85, 'title'),
 
@@ -114,7 +116,8 @@ class PromotionsTable
                     }),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->visible(fn (Promotion $record): bool => ! $record->trashed()),
                 ContentTrashActions::restoreAction(),
                 ContentTrashActions::forceDeleteAction(),
             ])

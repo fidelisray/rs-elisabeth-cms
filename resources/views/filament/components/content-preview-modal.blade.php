@@ -4,9 +4,9 @@
         'published' => $isSiteTheme
             ? __('Tayang Langsung (Pratinjau Multi-Halaman :ttl Menit)', ['ttl' => $ttlMinutes])
             : __('Tayang Langsung'),
-        'scheduled' => __('Terjadwal (Token Pratinjau :ttl Menit)', ['ttl' => $ttlMinutes]),
-        'ended' => __('Berakhir (Token Pratinjau :ttl Menit)', ['ttl' => $ttlMinutes]),
-        default => __('Draf (Token Pratinjau :ttl Menit)', ['ttl' => $ttlMinutes]),
+        'scheduled' => __('Terjadwal (Tautan Berlaku :ttl Menit)', ['ttl' => $ttlMinutes]),
+        'ended' => __('Berakhir (Tautan Berlaku :ttl Menit)', ['ttl' => $ttlMinutes]),
+        default => __('Draf (Tautan Berlaku :ttl Menit)', ['ttl' => $ttlMinutes]),
     };
 
     $localeLabels = [
@@ -130,11 +130,11 @@
                 </div>
             @elseif ($reason === 'missing_public_url')
                 <p style="font-size: 0.8125rem; color: var(--rse-pm-secondary); margin: 0;">
-                    {{ __('URL publik website belum dikonfigurasi (WEB_FRONTEND_PUBLIC_URL). Hubungi Tim IT untuk mengaktifkan tautan pratinjau.') }}
+                    {{ __('Tautan pratinjau website belum diaktifkan di server. Hubungi Tim IT untuk mengaktifkannya.') }}
                 </p>
             @elseif ($reason === 'missing_preview_secret')
                 <p style="font-size: 0.8125rem; color: var(--rse-pm-secondary); margin: 0;">
-                    {{ __('Kunci tanda tangan pratinjau draf belum dikonfigurasi (WEB_FRONTEND_PREVIEW_SECRET). Hubungi Tim IT.') }}
+                    {{ __('Pratinjau konten draf belum diaktifkan di server. Hubungi Tim IT untuk mengaktifkannya.') }}
                 </p>
             @else
                 <p style="font-size: 0.8125rem; color: var(--rse-pm-secondary); margin: 0;">

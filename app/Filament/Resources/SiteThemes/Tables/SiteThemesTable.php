@@ -25,9 +25,10 @@ class SiteThemesTable
         $timezone = SiteTheme::appTimezone();
 
         return $table
+            ->recordUrl(ContentTrashActions::recordUrl(SiteThemeResource::class))
             ->columns([
                 TextColumn::make('name')
-                    ->label(__('Nama Kampanye'))
+                    ->label(__('Nama Tema'))
                     ->description(fn (SiteTheme $record): string => $record->campaign_version)
                     ->searchable(['name', 'campaign_version'])
                     ->sortable(),
@@ -114,7 +115,8 @@ class SiteThemesTable
             ->recordActions([
                 ContentPreviewAction::make('site_themes')
                     ->visible(fn (SiteTheme $record): bool => ! $record->trashed()),
-                EditAction::make(),
+                EditAction::make()
+                    ->visible(fn (SiteTheme $record): bool => ! $record->trashed()),
                 SiteThemeResource::makeBumpVersionAction(),
                 ContentTrashActions::restoreAction(),
                 ContentTrashActions::forceDeleteAction(),

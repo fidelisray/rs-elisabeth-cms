@@ -815,7 +815,7 @@
                                         {{ __('Belum ada respons kuesioner untuk unit :unit.', ['unit' => $activeUnitData['label']]) }}
                                     </p>
                                     <p class="rse-ws-empty-body">
-                                        {{ __('Hasil survei yang diisi pasien melalui situs web atau kode QR akan direkap otomatis di sini.') }}
+                                        {{ __('Hasil survei yang diisi pasien melalui situs web atau QR Code akan direkap otomatis di sini.') }}
                                     </p>
                                 </div>
                             </div>
@@ -975,7 +975,7 @@
                                         <div>
                                             <p class="rse-ws-empty-title">{{ __('Belum ada respons formulir kustom masuk.') }}</p>
                                             <p class="rse-ws-empty-body">
-                                                {{ __('Respons yang masuk melalui tautan formulir atau kode QR akan tampil di sini.') }}
+                                                {{ __('Respons yang masuk melalui tautan formulir atau QR Code akan tampil di sini.') }}
                                             </p>
                                         </div>
                                     </div>

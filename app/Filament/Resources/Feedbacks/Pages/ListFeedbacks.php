@@ -41,7 +41,7 @@ class ListFeedbacks extends ListRecords
                 ->visible(fn (): bool => Gate::allows('export', Feedback::class))
                 ->authorize(fn (): bool => Gate::allows('export', Feedback::class))
                 ->modalHeading(__('Unduh Laporan Eksekutif SLA & Kritik Saran (PDF)'))
-                ->modalDescription(__('Menghasilkan ringkasan mutu A4 siap akreditasi (kepatuhan SLA, prioritas, unit PIC, dan kategori keluhan) tanpa identitas pribadi pasien.'))
+                ->modalDescription(__('Ringkasan mutu A4 baku Bahasa Indonesia (kepatuhan SLA, prioritas, unit PIC, dan kategori keluhan), tanpa data pribadi pasien/catatan internal, dan tercatat di Log Audit.'))
                 ->modalSubmitActionLabel(__('Unduh PDF'))
                 ->schema([
                     Select::make('period_preset')
@@ -68,10 +68,6 @@ class ListFeedbacks extends ListRecords
                     Checkbox::make('include_signature')
                         ->label(__('Sertakan blok tanda tangan pengesahan (Komite Mutu / Direktur RS)'))
                         ->default(true),
-
-                    Placeholder::make('pdf_privacy_notice')
-                        ->hiddenLabel()
-                        ->content(__('Isi dokumen PDF tetap baku Bahasa Indonesia untuk keseragaman akreditasi RS, bebas PII pasien dan catatan internal, serta tercatat pada Log Audit.')),
                 ])
                 ->action(function (array $data) {
                     /** @var User $actor */
@@ -106,13 +102,13 @@ class ListFeedbacks extends ListRecords
                 ->visible(fn (): bool => Gate::allows('export', Feedback::class))
                 ->authorize(fn (): bool => Gate::allows('export', Feedback::class))
                 ->modalHeading(__('Ekspor Data Kritik & Saran'))
-                ->modalDescription(__('Ekspor otomatis mengikuti seluruh filter aktif tabel saat ini. Header file selalu baku Bahasa Indonesia dan setiap ekspor dicatat ke Log Audit tanpa PII.'))
+                ->modalDescription(__('Ekspor otomatis mengikuti seluruh filter aktif tabel saat ini. Header file selalu baku Bahasa Indonesia dan setiap ekspor dicatat ke Log Audit tanpa data pribadi pasien.'))
                 ->modalSubmitActionLabel(__('Unduh Berkas'))
                 ->schema([
                     Select::make('format')
                         ->label(__('Format Berkas'))
                         ->options(fn (): array => [
-                            'xlsx' => __('Excel (.xlsx) — Direkomendasikan'),
+                            'xlsx' => __('Excel (.xlsx) (Direkomendasikan)'),
                             'csv' => __('CSV (UTF-8)'),
                         ])
                         ->default('xlsx')
@@ -121,7 +117,6 @@ class ListFeedbacks extends ListRecords
 
                     Checkbox::make('anonymized')
                         ->label(__('Mode Anonim (Sembunyikan Nama Pelapor, Nama Pasien, dan Nomor Telepon)'))
-                        ->helperText(__('Aktifkan untuk menghasilkan lampiran siap presentasi rapat manajemen atau akreditasi tanpa identitas pribadi pasien.'))
                         ->default(false),
 
                     Placeholder::make('internal_note_notice')

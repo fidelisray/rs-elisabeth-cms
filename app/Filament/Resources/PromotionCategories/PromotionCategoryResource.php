@@ -12,6 +12,7 @@ use App\Filament\Resources\PromotionCategories\Pages\ListPromotionCategories;
 use App\Filament\Support\AccessibleTableColumns;
 use App\Filament\Support\BilingualTableColumns;
 use App\Filament\Support\ContentTrashActions;
+use App\Filament\Support\FieldInfoHint;
 use App\Filament\Support\GlobalSearchMeta;
 use App\Models\PromotionCategory;
 use App\Support\ApiCacheInvalidator;
@@ -117,7 +118,6 @@ class PromotionCategoryResource extends Resource
         return $schema
             ->components([
                 Section::make(__('Nama Kategori Promosi (Dwibahasa)'))
-                    ->description(__('Nama kategori yang muncul sebagai chip filter dan label kartu di halaman Promo & Paket Layanan.'))
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
@@ -135,7 +135,10 @@ class PromotionCategoryResource extends Resource
                         TextInput::make('name.en')
                             ->label(__('Nama Kategori (English)'))
                             ->maxLength(150)
-                            ->helperText(__('Opsional. Jika kosong, website berbahasa Inggris akan menggunakan nama Bahasa Indonesia.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Opsional. Jika kosong, website berbahasa Inggris memakai nama Bahasa Indonesia.'),
+                                fn (): string => __('Nama Kategori (English)'),
+                            )),
                     ]),
 
                 Section::make(__('Pengaturan & Urutan Tampil'))
@@ -148,7 +151,10 @@ class PromotionCategoryResource extends Resource
                             ->maxLength(120)
                             ->unique(table: 'promotion_categories', column: 'slug', ignoreRecord: true)
                             ->alphaDash()
-                            ->helperText(__('Dipakai pada parameter URL filter ?kategori=slug di website.')),
+                            ->hint(FieldInfoHint::make(
+                                fn (): string => __('Otomatis dibuat dari nama kategori dan dipakai sebagai link filter promo di website.'),
+                                fn (): string => __('Slug / Kode Kategori'),
+                            )),
 
                         TextInput::make('sort_order')
                             ->label(__('Urutan Tampil'))
@@ -161,8 +167,7 @@ class PromotionCategoryResource extends Resource
                         Toggle::make('is_active')
                             ->label(__('Aktif di Website'))
                             ->default(true)
-                            ->inline(false)
-                            ->helperText(__('Hanya kategori aktif yang ditampilkan pada bar filter website.')),
+                            ->inline(false),
                     ]),
             ]);
     }
@@ -170,6 +175,7 @@ class PromotionCategoryResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->recordUrl(ContentTrashActions::recordUrl(static::class))
             ->reorderable('sort_order')
             ->defaultSort('sort_order', 'asc')
             ->afterReordering(function (): void {
@@ -220,7 +226,8 @@ class PromotionCategoryResource extends Resource
                     ->placeholder(__('Semua')),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->visible(fn (PromotionCategory $record): bool => ! $record->trashed()),
                 ContentTrashActions::restoreAction(),
                 ContentTrashActions::forceDeleteAction(),
             ])

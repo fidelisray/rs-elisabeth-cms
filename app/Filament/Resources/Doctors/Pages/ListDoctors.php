@@ -25,7 +25,7 @@ class ListDoctors extends ListRecords
                 ->visible(fn (): bool => auth()->user()?->can('Update:Doctor') ?? false)
                 ->requiresConfirmation()
                 ->modalHeading(__('Sinkronisasi Data Dokter dari SIMRS'))
-                ->modalDescription(__('Sistem akan menarik data dokter terbaru dari API internal RS. Data profil marketing yang sudah Anda isi (Biografi, Fokus Keahlian, Riwayat Pendidikan, Sertifikat & Penghargaan) dijamin aman dan tidak akan tertimpa.'))
+                ->modalDescription(__('Sistem akan menarik data dokter terbaru dari SIMRS. Data profil marketing yang sudah Anda isi (Biografi, Fokus Keahlian, Riwayat Pendidikan, Sertifikat & Penghargaan) tetap aman dan tidak akan tertimpa.'))
                 ->modalSubmitActionLabel(__('Mulai Sinkronisasi'))
                 ->action(function (DoctorSyncService $syncService) {
                     $result = $syncService->syncFromMedInfras();

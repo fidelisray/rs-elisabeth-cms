@@ -501,7 +501,7 @@ class CrmLeadModuleTest extends TestCase
             ->assertSee('Kualifikasi')
             ->assertSee('Saya membutuhkan informasi terkait ruang perawatan eksekutif')
             ->assertSee('Prospek masuk dari situs web')
-            ->assertSee('Tidak ada data topik, judul konten, atau UTM.')
+            ->assertSee('Tidak ada data topik, judul konten, atau sumber tautan.')
             ->assertSee('Tampilkan 4 kolom kosong')
             ->assertActionVisible('whatsapp')
             ->assertActionVisible('updatePipeline')

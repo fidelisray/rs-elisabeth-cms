@@ -96,7 +96,7 @@ class ListQuestionnaires extends ListRecords
 
                     Placeholder::make('baseline_import_notice')
                         ->hiddenLabel()
-                        ->content(__('Prioritas Live-First: jika pada bulan tertentu sudah ada respons live dari pasien, sistem otomatis menggunakan data live dan tidak pernah menggandakan hitungan.')),
+                        ->content(__('Prioritas Data Langsung: jika pada bulan tertentu sudah ada pengisian langsung dari pasien, sistem otomatis memakainya tanpa menggandakan hitungan.')),
                 ])
                 ->action(function (array $data): void {
                     /** @var User $actor */
@@ -166,7 +166,7 @@ class ListQuestionnaires extends ListRecords
                 ->visible(fn (): bool => Gate::allows('export', QuestionnaireResponse::class))
                 ->authorize(fn (): bool => Gate::allows('export', QuestionnaireResponse::class))
                 ->modalHeading(__('Unduh Laporan Eksekutif Kepuasan Pasien (PDF)'))
-                ->modalDescription(__('Pilih Laporan Eksekutif Periode (A4 Portrait lengkap 5 bagian & 45 butir) atau Matriks Capaian Tahunan Jan-Des (A4 Landscape format Marketing).'))
+                ->modalDescription(__('Isi PDF baku Bahasa Indonesia, tanpa data pribadi pasien atau saran teks bebas, dan tercatat di Log Audit.'))
                 ->modalSubmitActionLabel(__('Unduh PDF'))
                 ->fillForm(function (): array {
                     $filters = (array) ($this->tableFilters ?? []);
@@ -259,7 +259,7 @@ class ListQuestionnaires extends ListRecords
                         ->label(__('Kanal Pengisian'))
                         ->options(fn (): array => [
                             'all' => __('Semua Kanal'),
-                            'qr_barcode' => __('Kode QR'),
+                            'qr_barcode' => __('QR Code'),
                             'web_public' => __('Website'),
                         ])
                         ->default('all')
@@ -274,10 +274,6 @@ class ListQuestionnaires extends ListRecords
                     Checkbox::make('include_signature')
                         ->label(__('Sertakan blok tanda tangan pengesahan (Komite Mutu / Direktur RS)'))
                         ->default(true),
-
-                    Placeholder::make('pdf_privacy_notice')
-                        ->hiddenLabel()
-                        ->content(__('Isi dokumen PDF tetap baku Bahasa Indonesia untuk keseragaman akreditasi RS, bebas saran teks bebas/PII pasien, serta tercatat pada Log Audit.')),
                 ])
                 ->action(function (array $data) {
                     /** @var User $actor */
@@ -337,13 +333,13 @@ class ListQuestionnaires extends ListRecords
                 ->visible(fn (): bool => Gate::allows('export', QuestionnaireResponse::class))
                 ->authorize(fn (): bool => Gate::allows('export', QuestionnaireResponse::class))
                 ->modalHeading(__('Ekspor Data Kuesioner Kepuasan'))
-                ->modalDescription(__('Excel (.xlsx) menghasilkan 1 workbook terpadu berisi Matriks Bulanan Jan-Des (formula aktif), Demografi & Likert 1-4, serta sheet data mentah per unit. CSV menghasilkan data mentah datar.'))
+                ->modalDescription(__('Excel (.xlsx) memuat Matriks Bulanan Jan-Des, Demografi & Likert 1-4, serta data mentah per unit. Header baku Bahasa Indonesia dan tercatat di Log Audit.'))
                 ->modalSubmitActionLabel(__('Unduh Berkas'))
                 ->schema([
                     Select::make('format')
                         ->label(__('Format Berkas'))
                         ->options(fn (): array => [
-                            'xlsx' => __('Excel (.xlsx) — Direkomendasikan'),
+                            'xlsx' => __('Excel (.xlsx) (Direkomendasikan)'),
                             'csv' => __('CSV (UTF-8)'),
                         ])
                         ->default('xlsx')
@@ -363,10 +359,6 @@ class ListQuestionnaires extends ListRecords
                         ->label(__('Sertakan data baseline historis pada bulan yang belum memiliki respons live'))
                         ->default(true)
                         ->visible(fn (Get $get): bool => $get('format') !== 'csv'),
-
-                    Placeholder::make('audit_export_notice')
-                        ->hiddenLabel()
-                        ->content(__('Header kolom dan skala pertanyaan tetap baku Bahasa Indonesia (siap olah Pivot Table). Setiap ekspor dicatat ke Log Audit.')),
                 ])
                 ->action(function (array $data) {
                     /** @var User $actor */

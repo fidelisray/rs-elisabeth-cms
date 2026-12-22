@@ -16,8 +16,10 @@
         "playwright.config.ts",
         "playwright.integration.config.ts",
         "playwright.docker-cross-project.config.ts",
+        "playwright.docker-human.config.ts",
         "tests/e2e/**/*.ts",
         "tests/e2e-integration/**/*.ts",
-        "tests/e2e-docker-cross-project/**/*.ts"
+        "tests/e2e-docker-cross-project/**/*.ts",
+        "tests/e2e-docker-human/**/*.ts"
     ]
 }
