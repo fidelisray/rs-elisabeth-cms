@@ -168,6 +168,12 @@ class CreateDynamicForm extends CreateRecord
 
     protected function getRedirectUrl(): string
     {
-        return $this->getResource()::getUrl('index');
+        $resource = $this->getResource();
+
+        if ($resource::canView($this->getRecord())) {
+            return $resource::getUrl('view', ['record' => $this->getRecord()]);
+        }
+
+        return $resource::getUrl('index');
     }
 }

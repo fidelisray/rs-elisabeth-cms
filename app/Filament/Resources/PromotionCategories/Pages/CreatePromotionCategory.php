@@ -19,11 +19,6 @@ class CreatePromotionCategory extends CreateRecord
         return [];
     }
 
-    protected function getRedirectUrl(): string
-    {
-        return $this->getResource()::getUrl('index');
-    }
-
     /**
      * PromotionCategory hanya mewajibkan name.id; name.en bersifat opsional dengan fallback ID.
      *

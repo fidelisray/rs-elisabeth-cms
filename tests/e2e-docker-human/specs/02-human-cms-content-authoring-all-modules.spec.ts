@@ -46,7 +46,7 @@ test.describe('02 - Pure UI Content Authoring across All 9 CMS Modules (Zero See
             await uploadFilePond(page, fixtures.samplePngPath);
             await setFilamentToggle(page, 'is_active', true);
 
-            await submitCreateForm(page, /\/admin\/banner-promotions(\/\d+(\/edit)?)?$/);
+            await submitCreateForm(page, /\/admin\/banner-promotions$/);
 
             updateRunState((s) => {
                 s.banner = { titleId, titleEn, slugId, slugEn };
@@ -82,7 +82,7 @@ test.describe('02 - Pure UI Content Authoring across All 9 CMS Modules (Zero See
             await uploadFilePond(page, fixtures.samplePngPath);
             await setFilamentToggle(page, 'is_active', true);
 
-            await submitCreateForm(page, /\/admin\/articles(\/\d+(\/edit)?)?$/);
+            await submitCreateForm(page, /\/admin\/articles$/);
 
             updateRunState((s) => {
                 s.article = { titleId, titleEn, slugId, slugEn };
@@ -119,7 +119,7 @@ test.describe('02 - Pure UI Content Authoring across All 9 CMS Modules (Zero See
 
             // Simpan dulu sebagai Draf (is_published OFF).
             await setFilamentToggle(page, 'is_published', false);
-            await submitCreateForm(page, /\/admin\/news(\/\d+(\/edit)?)?$/);
+            await submitCreateForm(page, /\/admin\/news$/);
 
             if (!page.url().includes('/edit')) {
                 await searchTable(page, titleId);
@@ -175,7 +175,7 @@ test.describe('02 - Pure UI Content Authoring across All 9 CMS Modules (Zero See
                 await page.locator('input[id$="name.en"]').fill(nameEn);
                 await page.locator('input[id$="slug"]').fill(slug);
                 await setFilamentToggle(page, 'is_active', true);
-                await submitCreateForm(page, /\/admin\/promotion-categories(\/\d+(\/edit)?)?$/);
+                await submitCreateForm(page, /\/admin\/promotion-categories$/);
             };
 
             const catMain = {
@@ -224,7 +224,7 @@ test.describe('02 - Pure UI Content Authoring across All 9 CMS Modules (Zero See
                 await uploadFilePond(page, fixtures.samplePngPath);
                 await setFilamentToggle(page, 'is_active', true);
                 await setFilamentToggle(page, 'is_featured', featured);
-                await submitCreateForm(page, /\/admin\/promotions(\/\d+(\/edit)?)?$/);
+                await submitCreateForm(page, /\/admin\/promotions$/);
             };
 
             const promo1 = {
@@ -293,7 +293,7 @@ test.describe('02 - Pure UI Content Authoring across All 9 CMS Modules (Zero See
             await uploadFilePond(page, fixtures.samplePngPath);
             await setFilamentToggle(page, 'is_active', true);
 
-            await submitCreateForm(page, /\/admin\/facility-services(\/\d+(\/edit)?)?$/);
+            await submitCreateForm(page, /\/admin\/facility-services$/);
 
             updateRunState((s) => {
                 s.facility = { nameId, nameEn, slugId, slugEn };
@@ -335,7 +335,7 @@ test.describe('02 - Pure UI Content Authoring across All 9 CMS Modules (Zero See
             await page.locator('input[id$="max_companion"]').fill('2');
             await setFilamentToggle(page, 'is_active', true);
 
-            await submitCreateForm(page, /\/admin\/room-facilities(\/\d+(\/edit)?)?$/);
+            await submitCreateForm(page, /\/admin\/room-facilities$/);
 
             updateRunState((s) => {
                 s.room = { nameId, nameEn, slugId, slugEn, amenityId, amenityEn };
@@ -368,7 +368,7 @@ test.describe('02 - Pure UI Content Authoring across All 9 CMS Modules (Zero See
 
                 await uploadFilePond(page, fixtures.samplePdfPath);
                 await setFilamentToggle(page, 'is_published', true);
-                await submitCreateForm(page, /\/admin\/online-libraries(\/\d+(\/edit)?)?$/);
+                await submitCreateForm(page, /\/admin\/online-libraries$/);
             };
 
             const libMain = {
@@ -414,7 +414,7 @@ test.describe('02 - Pure UI Content Authoring across All 9 CMS Modules (Zero See
             await page.locator('textarea[id$="greeting_message.id"]').fill('Damai dan sukacita Natal menyertai seluruh pasien dan keluarga.');
             await page.locator('textarea[id$="greeting_message.en"]').fill('May Christmas peace and joy accompany all patients and families.');
 
-            await submitCreateForm(page, /\/admin\/site-themes(\/\d+(\/edit)?)?$/);
+            await submitCreateForm(page, /\/admin\/site-themes$/);
 
             updateRunState((s) => {
                 s.siteTheme = { name: themeName, version, greetingTitleId, greetingTitleEn };
@@ -429,7 +429,7 @@ test.describe('02 - Pure UI Content Authoring across All 9 CMS Modules (Zero See
                 await page.locator('input[id$="name.en"]').fill(nameEn);
                 await page.locator('input[id$="slug"]').fill(slug);
                 await setFilamentToggle(page, 'is_active', true);
-                await submitCreateForm(page, /\/admin\/crm-lead-topics(\/\d+(\/edit)?)?$/);
+                await submitCreateForm(page, /\/admin\/crm-lead-topics$/);
             };
 
             const topicMain = {

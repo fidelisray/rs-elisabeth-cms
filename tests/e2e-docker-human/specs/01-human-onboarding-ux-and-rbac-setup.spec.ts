@@ -89,7 +89,7 @@ test.describe('01 - Pure UI Onboarding, Panel i18n/Theme, 3-Role RBAC Setup & Su
 
             await submitCreateForm(
                 page,
-                /\/admin\/shield\/roles(\/\d+(\/edit)?)?$/,
+                /\/admin\/shield\/roles$/,
             );
 
             // Buat role viewer (Read-Only murni: hanya ViewAny & View tanpa Create/Update/Delete/Export).
@@ -123,7 +123,7 @@ test.describe('01 - Pure UI Onboarding, Panel i18n/Theme, 3-Role RBAC Setup & Su
 
             await submitCreateForm(
                 page,
-                /\/admin\/shield\/roles(\/\d+(\/edit)?)?$/,
+                /\/admin\/shield\/roles$/,
             );
 
             await page.goto(`${cfg.cmsBaseUrl}/admin/shield/roles`, { waitUntil: 'networkidle' });
@@ -166,7 +166,7 @@ test.describe('01 - Pure UI Onboarding, Panel i18n/Theme, 3-Role RBAC Setup & Su
                 await roleSelect.selectOption(roleVal!);
 
                 await page.locator('main input[type="password"]').first().fill(password);
-                await submitCreateForm(page, /\/admin\/users(\/\d+(\/edit)?)?$/);
+                await submitCreateForm(page, /\/admin\/users$/);
             };
 
             await createStaffUser('Staf Marketing Human', cfg.marketingEmail, 'marketing', cfg.marketingPassword);

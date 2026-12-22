@@ -161,11 +161,12 @@ test.describe('Dynamic Forms 4-Step Wizard, Preview & Share QR Modal', () => {
         const submitBtn = page.locator('button[data-rse-df-submit="1"]').first();
         await expect(submitBtn).toBeVisible();
         await Promise.all([
-            page.waitForURL((url) => url.pathname.endsWith('/admin/dynamic-forms'), { timeout: 15_000 }),
+            page.waitForURL((url) => /\/admin\/dynamic-forms\/\d+$/.test(url.pathname), { timeout: 15_000 }),
             submitBtn.click(),
         ]);
 
-        await expect(page.locator('table')).toContainText(`Survei Uji Performa ${uniqueSuffix}`);
+        await expect(page.locator('main')).toContainText(`Survei Uji Performa ${uniqueSuffix}`);
+        await expect(page.getByRole('button', { name: /Pratinjau Interaktif|Interactive Preview/i }).first()).toBeVisible();
         errors.assertZeroErrors();
     });
 

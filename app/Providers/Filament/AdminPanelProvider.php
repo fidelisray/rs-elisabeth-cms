@@ -46,6 +46,8 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
+            ->resourceCreatePageRedirect('index')
+            ->resourceEditPageRedirect('index')
             ->login()
             ->profile(CustomProfile::class, isSimple: false) // Aktifkan halaman profil (ganti password) dengan CustomProfile
             ->authenticatedRoutes(function (): void {

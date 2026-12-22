@@ -271,9 +271,4 @@ class EditDynamicForm extends EditRecord
 
         return $updated;
     }
-
-    protected function getRedirectUrl(): ?string
-    {
-        return $this->getResource()::getUrl('index');
-    }
 }

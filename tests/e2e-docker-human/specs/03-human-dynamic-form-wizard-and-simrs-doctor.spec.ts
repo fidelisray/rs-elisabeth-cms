@@ -118,8 +118,42 @@ test.describe('03 - Pure UI Dynamic Form 4-Step Wizard Builder & SIMRS Doctor Im
             const submitBtn = page.locator('button[data-rse-df-submit="1"]').first();
             await expect(submitBtn).toBeVisible();
             await Promise.all([
-                page.waitForURL((u) => /\/admin\/dynamic-forms$/.test(u.pathname), { timeout: 30_000 }),
+                page.waitForURL((u) => /\/admin\/dynamic-forms\/\d+$/.test(u.pathname), { timeout: 30_000 }),
                 submitBtn.click(),
+            ]);
+            await page.waitForLoadState('networkidle');
+
+            // Verifikasi mendarat di ViewDynamicForm dengan ringkasan, Tautan & QR Code, serta Pratinjau Interaktif.
+            await expect(page.locator('main')).toContainText(formTitle, { timeout: 15_000 });
+            const shareBtnOnView = page.getByRole('button', { name: /Tautan & QR Code|Link & QR Code/i }).first();
+            await expect(shareBtnOnView).toBeVisible({ timeout: 10_000 });
+
+            const previewBtnOnView = page.getByRole('button', { name: /Pratinjau Interaktif|Interactive Preview/i }).first();
+            await expect(previewBtnOnView).toBeVisible({ timeout: 10_000 });
+            await previewBtnOnView.click();
+            const previewModal = page.locator('.fi-modal-window').last();
+            await expect(previewModal).toBeVisible({ timeout: 15_000 });
+            await expect(previewModal).toContainText(formTitle);
+            await page.keyboard.press('Escape');
+            await expect(previewModal).toBeHidden({ timeout: 10_000 });
+
+            // Buka halaman EditDynamicForm dari View, simpan perubahan, dan pastikan redirect kembali ke Index (/admin/dynamic-forms).
+            const editLinkOnView = page.locator('a[href*="/admin/dynamic-forms/"][href$="/edit"]').first();
+            await expect(editLinkOnView).toBeVisible({ timeout: 10_000 });
+            await Promise.all([
+                page.waitForURL((u) => /\/admin\/dynamic-forms\/\d+\/edit$/.test(u.pathname), { timeout: 25_000 }),
+                editLinkOnView.click(),
+            ]);
+            await page.waitForLoadState('networkidle');
+
+            // Lompat langsung ke Step 4 (hasSkippableSteps = true pada EditDynamicForm) lalu simpan.
+            await page.locator('.fi-sc-wizard-header-step-btn').nth(3).click();
+            await expect(page.locator('[data-rse-step4-loaded="1"]')).toBeVisible({ timeout: 15_000 });
+            const saveEditBtn = page.locator('button[data-rse-df-submit="1"]').first();
+            await expect(saveEditBtn).toBeVisible({ timeout: 10_000 });
+            await Promise.all([
+                page.waitForURL((u) => /\/admin\/dynamic-forms$/.test(u.pathname), { timeout: 30_000 }),
+                saveEditBtn.click(),
             ]);
             await page.waitForLoadState('networkidle');
             await expect(page.locator('table tbody')).toContainText(formTitle, { timeout: 15_000 });

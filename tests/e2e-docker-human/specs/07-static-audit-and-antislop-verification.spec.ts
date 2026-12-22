@@ -10,6 +10,7 @@ import {
     searchTable,
     setFilamentToggle,
     softDeleteFromEditPage,
+    submitCreateForm,
 } from '../support/helpers';
 
 const cfg = getDockerHumanConfig();
@@ -284,7 +285,11 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             await row1.getByRole('button', { name: /^(Nonaktifkan|Deactivate)$/i }).first().click();
             const deactivateModal = page.locator('.fi-modal-window').last();
             await expect(deactivateModal).toBeVisible();
-            await deactivateModal.getByRole('button', { name: /Konfirmasi|Confirm|Nonaktifkan|Deactivate/i }).first().click();
+            await Promise.all([
+                page.waitForResponse((res) => res.url().includes('/livewire') && res.request().method() === 'POST' && res.status() === 200),
+                deactivateModal.getByRole('button', { name: /Konfirmasi|Confirm|Nonaktifkan|Deactivate/i }).first().click(),
+            ]);
+            await expect(deactivateModal).toBeHidden({ timeout: 15_000 });
             await page.waitForLoadState('networkidle');
 
             await viewerPage.goto(`${cfg.cmsBaseUrl}/admin`, { waitUntil: 'networkidle' });
@@ -297,7 +302,11 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             await row2.getByRole('button', { name: /^(Aktifkan|Activate)$/i }).first().click();
             const activateModal = page.locator('.fi-modal-window').last();
             await expect(activateModal).toBeVisible();
-            await activateModal.getByRole('button', { name: /Konfirmasi|Confirm|Aktifkan|Activate/i }).first().click();
+            await Promise.all([
+                page.waitForResponse((res) => res.url().includes('/livewire') && res.request().method() === 'POST' && res.status() === 200),
+                activateModal.getByRole('button', { name: /Konfirmasi|Confirm|Aktifkan|Activate/i }).first().click(),
+            ]);
+            await expect(activateModal).toBeHidden({ timeout: 15_000 });
             await page.waitForLoadState('networkidle');
 
             await loginToCmsPanel(viewerPage, state.viewerEmail, state.viewerPassword);
@@ -310,7 +319,11 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             await row3.getByRole('button', { name: /Reset Password/i }).first().click();
             const resetModal = page.locator('.fi-modal-window').last();
             await expect(resetModal).toBeVisible();
-            await resetModal.getByRole('button', { name: /Konfirmasi|Confirm|Reset/i }).first().click();
+            await Promise.all([
+                page.waitForResponse((res) => res.url().includes('/livewire') && res.request().method() === 'POST' && res.status() === 200),
+                resetModal.getByRole('button', { name: /Konfirmasi|Confirm|Reset/i }).first().click(),
+            ]);
+            await expect(resetModal).toBeHidden({ timeout: 15_000 });
             await page.waitForLoadState('networkidle');
 
             await viewerPage.goto(`${cfg.cmsBaseUrl}/admin`, { waitUntil: 'networkidle' });
@@ -321,31 +334,25 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             await completeForcePasswordChangeIfNeeded(viewerPage, tempPass1);
             await expect(viewerPage.locator('h1[data-rse-dashboard-greeting]')).toBeVisible({ timeout: 20_000 });
 
-            // 5. Jalur EditUser: nonaktifkan -> sesi terpental; lalu aktifkan + ubah password -> wajib ForcePasswordChange.
+            // 5. Jalur EditUser: nonaktifkan -> redirect ke Index & sesi terpental; lalu buka ulang EditUser -> aktifkan + ubah password -> redirect ke Index & wajib ForcePasswordChange.
             await page.goto(`${cfg.cmsBaseUrl}/admin/users`, { waitUntil: 'networkidle' });
             await searchTable(page, state.viewerEmail);
             await page.locator('table tbody tr', { hasText: state.viewerEmail }).first().locator('a[href*="/edit"]').first().click();
             await page.waitForLoadState('networkidle');
 
             await setFilamentToggle(page, 'is_active', false);
-            await Promise.all([
-                page.waitForResponse((res) => res.url().includes('/livewire') && res.request().method() === 'POST' && res.status() === 200),
-                page.locator('main form button[type="submit"]').first().click(),
-            ]);
-            await expect(page.getByText(/Disimpan|Saved/i).first()).toBeVisible({ timeout: 10_000 });
-            await page.waitForLoadState('networkidle');
+            await submitCreateForm(page, /\/admin\/users$/);
 
             await viewerPage.goto(`${cfg.cmsBaseUrl}/admin`, { waitUntil: 'networkidle' });
             expect(viewerPage.url(), 'Staff session must be revoked when deactivated via EditUser').toContain('/admin/login');
 
+            await searchTable(page, state.viewerEmail);
+            await page.locator('table tbody tr', { hasText: state.viewerEmail }).first().locator('a[href*="/edit"]').first().click();
+            await page.waitForLoadState('networkidle');
+
             await setFilamentToggle(page, 'is_active', true);
             await page.locator('input[type="password"][id*="password"]').first().fill(tempPass2);
-            await Promise.all([
-                page.waitForResponse((res) => res.url().includes('/livewire') && res.request().method() === 'POST' && res.status() === 200),
-                page.locator('main form button[type="submit"]').first().click(),
-            ]);
-            await expect(page.getByText(/Disimpan|Saved/i).first()).toBeVisible({ timeout: 10_000 });
-            await page.waitForLoadState('networkidle');
+            await submitCreateForm(page, /\/admin\/users$/);
             await page.waitForTimeout(400);
 
             await loginToCmsPanel(viewerPage, state.viewerEmail, tempPass2);
@@ -918,6 +925,58 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             ]);
 
             errors.assertZeroErrors('spec07-case-7.7');
+        } finally {
+            await admin.context.close();
+        }
+    });
+
+    test('Case 7.8: Post-Edit redirect standardization (EditArticle, EditUser, EditRole -> Index) & Preview boundary', async ({
+        browser,
+    }) => {
+        const state = loadRunState();
+        const admin = await openAuthenticatedContext(
+            browser,
+            cfg.superAdminStatePath,
+            cfg.adminEmail,
+            cfg.newPassword,
+            'spec07-redirect-parity',
+        );
+        const { page, errors } = admin;
+
+        try {
+            // 1. Articles: baris tabel Index TIDAK memiliki tombol Pratinjau di Web, sedangkan EditArticle tetap memilikinya dan redirect ke Index pasca-simpan.
+            await page.goto(`${cfg.cmsBaseUrl}/admin/articles`, { waitUntil: 'networkidle' });
+            await searchTable(page, state.article.titleId);
+            const articleRow = page.locator('table tbody tr', { hasText: state.article.titleId }).first();
+            await expect(articleRow).toBeVisible({ timeout: 15_000 });
+            await expect(articleRow.getByRole('button', { name: /Pratinjau di Web|Preview on Web/i })).toHaveCount(0);
+
+            await articleRow.locator('a[href*="/admin/articles/"][href$="/edit"]').first().click();
+            await page.waitForLoadState('networkidle');
+            await expect(page.getByRole('button', { name: /Pratinjau di Web|Preview on Web/i }).first()).toBeVisible({
+                timeout: 10_000,
+            });
+            await submitCreateForm(page, /\/admin\/articles$/);
+
+            // 2. Users: EditUser staf viewer wajib redirect ketat ke /admin/users pasca-simpan.
+            await page.goto(`${cfg.cmsBaseUrl}/admin/users`, { waitUntil: 'networkidle' });
+            await searchTable(page, cfg.viewerEmail);
+            const viewerUserRow = page.locator('table tbody tr', { hasText: cfg.viewerEmail }).first();
+            await expect(viewerUserRow).toBeVisible({ timeout: 15_000 });
+            await viewerUserRow.locator('a[href*="/admin/users/"][href$="/edit"]').first().click();
+            await page.waitForLoadState('networkidle');
+            await submitCreateForm(page, /\/admin\/users$/);
+
+            // 3. Roles: EditRole peran viewer wajib redirect ketat ke /admin/shield/roles pasca-simpan.
+            await page.goto(`${cfg.cmsBaseUrl}/admin/shield/roles`, { waitUntil: 'networkidle' });
+            await searchTable(page, 'viewer');
+            const viewerRoleRow = page.locator('table tbody tr', { hasText: /Viewer/i }).first();
+            await expect(viewerRoleRow).toBeVisible({ timeout: 15_000 });
+            await viewerRoleRow.locator('a[href*="/admin/shield/roles/"][href$="/edit"]').first().click();
+            await page.waitForLoadState('networkidle');
+            await submitCreateForm(page, /\/admin\/shield\/roles$/);
+
+            errors.assertZeroErrors('spec07-case-7.8');
         } finally {
             await admin.context.close();
         }
