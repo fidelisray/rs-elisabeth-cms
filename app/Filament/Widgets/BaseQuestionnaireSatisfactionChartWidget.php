@@ -122,6 +122,10 @@ abstract class BaseQuestionnaireSatisfactionChartWidget extends ChartWidget
 
     public function openQrModal(): void
     {
+        if (in_array($this->unit, SurveyQrCodeService::UNITS, true)) {
+            $this->qrUnit = $this->unit;
+        }
+
         $this->showQrModal = true;
     }
 

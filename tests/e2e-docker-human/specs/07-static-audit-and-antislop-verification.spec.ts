@@ -1113,6 +1113,90 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             ]);
             await expect(page.locator('.rse-dfa-segment-banner')).toBeHidden({ timeout: 10_000 });
 
+            // 5. Tombol permanen QR Code Survei pada /admin/questionnaires (non-empty state pasca Spec 05).
+            await page.goto(`${cfg.cmsBaseUrl}/admin/questionnaires`, { waitUntil: 'networkidle' });
+            const trendWidget = page.locator('[data-rse-satisfaction-chart="resource"]');
+            await expect(trendWidget).toBeVisible({ timeout: 15_000 });
+            await expect(trendWidget.locator('[data-rse-chart-empty]')).toHaveCount(0);
+
+            const headerQrBtn = page.locator('[data-rse-header-qr-trigger="1"]').first();
+            await expect(headerQrBtn).toBeVisible({ timeout: 10_000 });
+
+            // Pilih filter unit IGD pada grafik -> klik tombol header QR Code Survei -> modal wajib otomatis membuka tab IGD.
+            const igdChartFilter = trendWidget.locator('[data-rse-chart-unit="igd"]');
+            await Promise.all([
+                page.waitForResponse((res) => res.url().includes('/livewire') && res.request().method() === 'POST' && res.status() === 200),
+                igdChartFilter.click(),
+            ]);
+            await expect(igdChartFilter).toHaveAttribute('aria-pressed', 'true');
+
+            await headerQrBtn.click();
+            const surveyQrModal = page.locator('[data-rse-survey-qr-modal]');
+            await expect(surveyQrModal).toBeVisible({ timeout: 15_000 });
+            await expect(surveyQrModal.locator('[data-rse-qr-unit="igd"]')).toHaveAttribute('aria-pressed', 'true');
+            await expect(surveyQrModal).toContainText('/kuesioner/igd?source=qr_barcode');
+            await expect(surveyQrModal.locator('img').first()).toBeVisible();
+
+            // Uji perpindahan tab Rawat Jalan & Rawat Inap + Salin Tautan + Unduh PNG & SVG.
+            await surveyQrModal.locator('[data-rse-qr-unit="rawat-jalan"]').click();
+            await expect(surveyQrModal.locator('[data-rse-qr-unit="rawat-jalan"]')).toHaveAttribute('aria-pressed', 'true');
+            await expect(surveyQrModal).toContainText('/kuesioner/rawat-jalan?source=qr_barcode');
+
+            await surveyQrModal.locator('[data-rse-qr-unit="rawat-inap"]').click();
+            await expect(surveyQrModal.locator('[data-rse-qr-unit="rawat-inap"]')).toHaveAttribute('aria-pressed', 'true');
+            await expect(surveyQrModal).toContainText('/kuesioner/rawat-inap?source=qr_barcode');
+
+            await surveyQrModal.getByRole('button', { name: /Salin Tautan|Copy Link/i }).click();
+            await expect(surveyQrModal.getByText(/Tautan Disalin|Link Copied/i)).toBeVisible({ timeout: 5_000 });
+
+            const [pngDownload] = await Promise.all([
+                page.waitForEvent('download', { timeout: 15_000 }),
+                surveyQrModal.getByRole('button', { name: /Unduh PNG|Download PNG/i }).click(),
+            ]);
+            expect(pngDownload.suggestedFilename()).toBe('qr-survei-rawat-inap.png');
+
+            const [svgDownload] = await Promise.all([
+                page.waitForEvent('download', { timeout: 15_000 }),
+                surveyQrModal.getByRole('button', { name: /Unduh SVG|Download SVG/i }).click(),
+            ]);
+            expect(svgDownload.suggestedFilename()).toBe('qr-survei-rawat-inap.svg');
+
+            await page.keyboard.press('Escape');
+            await expect(surveyQrModal).toBeHidden({ timeout: 10_000 });
+
+            // Cek paritas i18n EN ("Survey QR Code") lalu kembalikan ke ID.
+            await Promise.all([
+                page.waitForLoadState('networkidle'),
+                page.locator('[data-rse-locale-switcher] button[data-locale-option="en"]').first().click(),
+            ]);
+            await expect(page.locator('[data-rse-header-qr-trigger="1"]').first()).toContainText('Survey QR Code');
+
+            await Promise.all([
+                page.waitForLoadState('networkidle'),
+                page.locator('[data-rse-locale-switcher] button[data-locale-option="id"]').first().click(),
+            ]);
+            await expect(page.locator('[data-rse-header-qr-trigger="1"]').first()).toContainText('QR Code Survei');
+
+            // Cek reflow mobile 390x844 tanpa horizontal overflow pada context terpisah.
+            const mobileCtx = await browser.newContext({
+                storageState: cfg.superAdminStatePath,
+                viewport: { width: 390, height: 844 },
+                ignoreHTTPSErrors: true,
+            });
+            const mobilePage = await mobileCtx.newPage();
+            const mobileErrors = attachHumanErrorTracker(mobilePage, 'spec07-case-7.9-mobile-qr');
+            try {
+                await mobilePage.goto(`${cfg.cmsBaseUrl}/admin/questionnaires`, { waitUntil: 'networkidle' });
+                await expect(mobilePage.locator('[data-rse-header-qr-trigger="1"]').first()).toBeVisible({ timeout: 15_000 });
+                const mobileOverflow = await mobilePage.evaluate(
+                    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                );
+                expect(mobileOverflow, 'Mobile 390px /admin/questionnaires must have 0 horizontal overflow').toBeLessThanOrEqual(2);
+                mobileErrors.assertZeroErrors('spec07-case-7.9-mobile-qr');
+            } finally {
+                await mobileCtx.close();
+            }
+
             errors.assertZeroErrors('spec07-case-7.9');
         } finally {
             await admin.context.close();

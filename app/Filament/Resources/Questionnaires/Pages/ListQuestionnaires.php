@@ -57,6 +57,18 @@ class ListQuestionnaires extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('surveyQrCode')
+                ->label(__('QR Code Survei'))
+                ->icon(Heroicon::OutlinedQrCode)
+                ->color('gray')
+                ->outlined()
+                ->visible(fn (): bool => Gate::allows('viewAny', QuestionnaireResponse::class))
+                ->authorize(fn (): bool => Gate::allows('viewAny', QuestionnaireResponse::class))
+                ->extraAttributes(['data-rse-header-qr-trigger' => '1'])
+                ->action(function (): void {
+                    $this->dispatch('rse-open-survey-qr-modal');
+                }),
+
             Action::make('monthlyAnalytics')
                 ->label(__('Analisa Bulanan'))
                 ->icon(Heroicon::OutlinedTableCells)

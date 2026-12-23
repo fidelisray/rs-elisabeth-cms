@@ -239,6 +239,29 @@ test.describe('01 - Pure UI Onboarding, Panel i18n/Theme, 3-Role RBAC Setup & Su
             await viewerCtx.close();
         });
 
+        await test.step('7. Verifikasi Empty State /admin/questionnaires: tombol header QR Code Survei & CTA empty state keduanya membuka modal', async () => {
+            await page.goto(`${cfg.cmsBaseUrl}/admin/questionnaires`, { waitUntil: 'networkidle' });
+            const emptyState = page.locator('[data-rse-satisfaction-chart="resource"] [data-rse-chart-empty]');
+            await expect(emptyState).toBeVisible({ timeout: 15_000 });
+
+            // 1) Uji CTA empty state "Lihat QR Code Survei"
+            await emptyState.locator('[data-rse-open-qr-modal]').click();
+            const modalFromEmpty = page.locator('[data-rse-survey-qr-modal]');
+            await expect(modalFromEmpty).toBeVisible({ timeout: 10_000 });
+            await page.keyboard.press('Escape');
+            await expect(modalFromEmpty).toBeHidden({ timeout: 10_000 });
+
+            // 2) Uji tombol header permanen "QR Code Survei"
+            const headerQrBtn = page.locator('[data-rse-header-qr-trigger="1"]').first();
+            await expect(headerQrBtn).toBeVisible({ timeout: 10_000 });
+            await headerQrBtn.click();
+            const modalFromHeader = page.locator('[data-rse-survey-qr-modal]');
+            await expect(modalFromHeader).toBeVisible({ timeout: 10_000 });
+            await expect(modalFromHeader).toContainText('/kuesioner/rawat-jalan?source=qr_barcode');
+            await page.keyboard.press('Escape');
+            await expect(modalFromHeader).toBeHidden({ timeout: 10_000 });
+        });
+
         errors.assertZeroErrors('spec01');
     });
 });

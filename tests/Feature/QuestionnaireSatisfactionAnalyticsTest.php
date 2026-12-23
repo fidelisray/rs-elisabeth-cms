@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\Questionnaires\Pages\ListQuestionnaires;
 use App\Filament\Resources\Questionnaires\QuestionnaireResource;
 use App\Filament\Widgets\DashboardQuestionnaireSatisfactionChartWidget;
 use App\Filament\Widgets\QuestionnaireCategoryChartWidget;
@@ -642,5 +643,56 @@ class QuestionnaireSatisfactionAnalyticsTest extends TestCase
             ->assertSee('Di bawah target')
             ->assertSee('7% di bawah target')
             ->assertSee('Target Mutu SPM (80%)');
+    }
+
+    public function test_permanent_survey_qr_code_header_action_works_when_responses_exist_and_syncs_active_unit(): void
+    {
+        config(['web_frontend.public_url' => 'https://rs-elisabeth.test']);
+
+        $now = Carbon::now('Asia/Jakarta');
+        QuestionnaireResponse::factory()->create([
+            'questionnaire_type' => 'rawat-jalan',
+            'ratings' => ['q1' => 'Sangat Puas', 'q2' => 'Puas'],
+            'submitted_at' => $now->copy()->subMinutes(10),
+        ]);
+        QuestionnaireResponse::factory()->create([
+            'questionnaire_type' => 'igd',
+            'ratings' => ['q1' => 'Sangat Puas', 'q2' => 'Puas'],
+            'submitted_at' => $now->copy()->subMinutes(5),
+        ]);
+        QuestionnaireAnalyticsService::invalidateCache();
+
+        foreach ([$this->superAdmin, $this->marketing] as $actor) {
+            $this->actingAs($actor);
+
+            Livewire::test(ListQuestionnaires::class)
+                ->assertActionVisible('surveyQrCode')
+                ->callAction('surveyQrCode')
+                ->assertDispatched('rse-open-survey-qr-modal');
+        }
+
+        // Saat data sudah ada (non-empty), empty state hilang namun event header tetap membuka modal dan menyinkronkan unit aktif grafik.
+        $this->actingAs($this->superAdmin);
+        Livewire::test(QuestionnaireSatisfactionChartWidget::class)
+            ->assertDontSee('data-rse-open-qr-modal', false)
+            ->call('setUnit', 'igd')
+            ->assertSet('unit', 'igd')
+            ->dispatch('rse-open-survey-qr-modal')
+            ->assertSet('showQrModal', true)
+            ->assertSet('qrUnit', 'igd')
+            ->assertSee('data-rse-survey-qr-modal', false)
+            ->assertSee('https://rs-elisabeth.test/kuesioner/igd?source=qr_barcode')
+            ->call('selectQrUnit', 'rawat-inap')
+            ->assertSet('qrUnit', 'rawat-inap')
+            ->assertSee('https://rs-elisabeth.test/kuesioner/rawat-inap?source=qr_barcode')
+            ->call('closeQrModal')
+            ->assertSet('showQrModal', false);
+
+        // Verifikasi paritas i18n EN pada header halaman Kuesioner Kepuasan.
+        app()->forgetScopedInstances();
+        $enResponse = $this->withSession([SetAdminPanelLocale::SESSION_KEY => 'en'])
+            ->get(QuestionnaireResource::getUrl('index'))
+            ->assertOk();
+        $enResponse->assertSee('Survey QR Code');
     }
 }

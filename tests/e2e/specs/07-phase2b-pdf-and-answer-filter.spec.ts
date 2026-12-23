@@ -28,8 +28,22 @@ test.describe('Phase 2B: Module Executive PDF Reports & Dynamic Form Answer-Valu
             await page.keyboard.press('Escape');
             await expect(feedbackModal).toBeHidden();
 
-            // 2. Kuesioner Kepuasan: tombol Laporan PDF tampil dan membuka modal dua mode PDF (Portrait & Landscape).
+            // 2. Kuesioner Kepuasan: tombol permanen QR Code Survei dan tombol Laporan PDF tampil meski data sudah terisi.
             await page.goto('/admin/questionnaires', { waitUntil: 'networkidle' });
+
+            const headerQrBtn = page.locator('[data-rse-header-qr-trigger="1"]').first();
+            await expect(headerQrBtn).toBeVisible();
+            await headerQrBtn.click();
+
+            const qrModal = page.locator('[data-rse-survey-qr-modal]');
+            await expect(qrModal).toBeVisible();
+            await qrModal.locator('[data-rse-qr-unit="igd"]').click();
+            await expect(qrModal.locator('[data-rse-qr-unit="igd"]')).toHaveAttribute('aria-pressed', 'true');
+            await qrModal.locator('[data-rse-qr-unit="rawat-inap"]').click();
+            await expect(qrModal.locator('[data-rse-qr-unit="rawat-inap"]')).toHaveAttribute('aria-pressed', 'true');
+            await page.keyboard.press('Escape');
+            await expect(qrModal).toBeHidden();
+
             const questPdfBtn = page.getByRole('button', { name: /Laporan PDF|PDF Report/i }).first();
             await expect(questPdfBtn).toBeVisible();
             await questPdfBtn.click();
