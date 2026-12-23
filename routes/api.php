@@ -17,12 +17,7 @@ use App\Http\Controllers\Api\Cms\PromotionApiController;
 use App\Http\Controllers\Api\Cms\QuestionnaireApiController;
 use App\Http\Controllers\Api\Cms\RoomFacilityApiController;
 use App\Http\Controllers\Api\Cms\SiteThemeApiController;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
 
 Route::prefix('v1/cms')
     // Batas per IP berjalan lebih dulu (untuk semua request, termasuk yang gagal HMAC).

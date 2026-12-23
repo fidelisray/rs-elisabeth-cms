@@ -58,6 +58,7 @@ fi
 #    Ini dilakukan SETELAH artisan commands selesai agar index.php dan
 #    semua asset tersedia lengkap di shared volume.
 echo "[7/7] Syncing public assets to shared volume for Nginx..."
+rm -rf /var/www/html/public_shared/build
 cp -rp /var/www/html/public/. /var/www/html/public_shared/
 
 # Pastikan permission storage & bootstrap/cache tetap dimiliki oleh www-data

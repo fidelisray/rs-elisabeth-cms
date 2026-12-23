@@ -32,7 +32,10 @@ class ApiErrorHandlingTest extends TestCase
 
     public function test_unauthenticated_sanctum_route_returns_401_not_500(): void
     {
-        $response = $this->getJson('/api/user');
+        Route::get('/api/_test/sanctum-auth', fn () => response()->json(['ok' => true]))
+            ->middleware('auth:sanctum');
+
+        $response = $this->getJson('/api/_test/sanctum-auth');
 
         $this->assertEnvelope($response, 401);
     }

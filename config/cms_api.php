@@ -18,7 +18,7 @@ return [
     | Dipasang SETELAH verifikasi HMAC, sehingga request tanpa signature valid
     | ditolak 401 tanpa menghabiskan kuota klien yang sah.
     */
-    'rate_limit_per_minute' => (int) env('CMS_API_RATE_LIMIT', 60),
+    'rate_limit_per_minute' => (int) env('CMS_API_RATE_LIMIT', 300),
 
     /*
     |--------------------------------------------------------------------------
@@ -27,7 +27,7 @@ return [
     | Batas per IP untuk SEMUA request termasuk yang gagal HMAC. Lebih longgar
     | dari batas per klien karena beberapa klien bisa berbagi satu IP (NAT/proxy).
     */
-    'rate_limit_per_ip_per_minute' => (int) env('CMS_API_RATE_LIMIT_PER_IP', 300),
+    'rate_limit_per_ip_per_minute' => (int) env('CMS_API_RATE_LIMIT_PER_IP', 600),
 
     /*
     |--------------------------------------------------------------------------

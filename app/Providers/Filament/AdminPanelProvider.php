@@ -18,7 +18,7 @@ use App\Support\Theme\BrandColors;
 use App\Support\Theme\InitialsAvatarProvider;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Enums\ThemeMode;
-use Filament\FontProviders\GoogleFontProvider;
+use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -89,8 +89,8 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarWidth('264px')
             ->font(
                 'Plus Jakarta Sans',
-                url: 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
-                provider: GoogleFontProvider::class,
+                url: asset('fonts/plus-jakarta-sans/index.css'),
+                provider: LocalFontProvider::class,
             )
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->defaultThemeMode(ThemeMode::Dark)

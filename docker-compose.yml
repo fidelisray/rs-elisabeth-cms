@@ -1,3 +1,9 @@
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   # ---------------------------------------------------------
   # 1. CMS APPLICATION (PHP-FPM)
@@ -13,6 +19,8 @@ services:
     # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
     container_name: rses_cms_app
     restart: unless-stopped
+    mem_limit: 1536m
+    logging: *default-logging
     env_file:
       - .env
     environment:
@@ -56,6 +64,8 @@ services:
     # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
     container_name: rses_cms_worker
     restart: unless-stopped
+    mem_limit: 512m
+    logging: *default-logging
     user: "www-data"
     init: true
     stop_grace_period: 60s
@@ -98,6 +108,8 @@ services:
     # image: 172.17.12.17:5051/fidelisray/rs-elisabeth-cms/rs-elisabeth-cms-app:e7cb51d
     container_name: rses_cms_scheduler
     restart: unless-stopped
+    mem_limit: 256m
+    logging: *default-logging
     user: "www-data"
     init: true
     env_file:
@@ -127,6 +139,8 @@ services:
     image: nginx:alpine
     container_name: rses_cms_nginx
     restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
     ports:
       - "2302:80"
     networks:
@@ -163,6 +177,8 @@ services:
     image: postgres:15-alpine
     container_name: rses_cms_db
     restart: unless-stopped
+    mem_limit: 1024m
+    logging: *default-logging
     stop_grace_period: 60s
     # SECURITY: Port 5432 TIDAK di-expose ke jaringan host di production (jangan bind 0.0.0.0:5432).
     # cms_app bisa connect via nama service 'rses_cms_db' dalam Docker network.

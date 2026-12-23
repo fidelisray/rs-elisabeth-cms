@@ -124,7 +124,9 @@ class ApiRateLimitAndPageTest extends TestCase
         $config = require config_path('cms_api.php');
 
         $this->assertArrayHasKey('rate_limit_per_minute', $config);
-        $this->assertSame(60, $config['rate_limit_per_minute']);
+        $this->assertSame(300, $config['rate_limit_per_minute']);
+        $this->assertArrayHasKey('rate_limit_per_ip_per_minute', $config);
+        $this->assertSame(600, $config['rate_limit_per_ip_per_minute']);
     }
 
     // ---------------------------------------------------------- page

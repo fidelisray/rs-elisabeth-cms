@@ -8,21 +8,25 @@ use App\Enums\FeedbackTicketStatus;
 use App\Http\Controllers\Admin\DownloadDynamicFormUploadController;
 use App\Models\DynamicForm;
 use App\Models\DynamicFormSubmission;
-use App\Models\DynamicFormSubmissionAnswer;
 use App\Models\DynamicFormVersion;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class DynamicFormAnalyticsService
 {
+    private const RECENT_SAMPLES_LIMIT = 15;
+
+    private const OTHER_SAMPLES_LIMIT = 5;
+
     public function __construct(
         private readonly DynamicFormVersionService $versionService,
         private readonly ?DynamicFormAnswerFilterService $answerFilterService = null,
     ) {}
 
     /**
-     * Hasilkan ringkasan metrik dan analitik per pertanyaan berdasarkan filter aktif.
+     * Hasilkan ringkasan metrik dan analitik per pertanyaan berdasarkan filter aktif
+     * menggunakan satu lintasan streaming cursor agar memori tetap konstan pada volume tinggi.
      *
      * @param  array{version_id?: int|string|null, date_from?: ?string, date_to?: ?string, answer_filter?: array<string, mixed>|null}  $filters
      * @return array<string, mixed>
@@ -66,25 +70,69 @@ class DynamicFormAnalyticsService
             fn (array $f): bool => ($f['type'] ?? '') !== DynamicFormFieldType::InfoBlock->value
         ));
 
-        $submissionIdSubquery = (clone $submissionQuery)->select('id');
-        $answersByField = DynamicFormSubmissionAnswer::query()
-            ->where('dynamic_form_id', $form->id)
-            ->whereIn('submission_id', $submissionIdSubquery)
-            ->with(['submission:id,ticket_number,submitted_at'])
-            ->orderByDesc('submission_id')
-            ->get()
-            ->groupBy('field_key');
+        $fieldTypes = [];
+        $accumulators = [];
+        $matrixColScoreMaps = [];
+
+        foreach ($inputFields as $field) {
+            $fieldKey = (string) $field['field_key'];
+            $type = DynamicFormFieldType::tryFrom((string) ($field['type'] ?? 'short_text'))
+                ?? DynamicFormFieldType::ShortText;
+            $fieldTypes[$fieldKey] = $type;
+            $accumulators[$fieldKey] = $this->createFieldAccumulator($type);
+
+            if ($type === DynamicFormFieldType::MatrixGrid) {
+                $matrixColScoreMaps[$fieldKey] = $this->extractMatrixColumnScores((array) ($field['options'] ?? []));
+            }
+        }
+
+        if ($totalSubmissions > 0 && $fieldTypes !== []) {
+            $submissionIdSubquery = (clone $submissionQuery)->select('id')->toBase();
+
+            $answerCursor = DB::table('dynamic_form_submission_answers as a')
+                ->join('dynamic_form_submissions as s', 's.id', '=', 'a.submission_id')
+                ->where('a.dynamic_form_id', $form->id)
+                ->whereIn('a.submission_id', $submissionIdSubquery)
+                ->whereIn('a.field_key', array_keys($fieldTypes))
+                ->select([
+                    'a.submission_id',
+                    'a.field_key',
+                    'a.row_key',
+                    'a.value_text',
+                    'a.value_number',
+                    'a.value_json',
+                    's.ticket_number',
+                    's.submitted_at',
+                ])
+                ->orderByDesc('a.submission_id')
+                ->orderBy('a.id')
+                ->cursor();
+
+            foreach ($answerCursor as $row) {
+                $fieldKey = (string) $row->field_key;
+                if (! isset($fieldTypes[$fieldKey])) {
+                    continue;
+                }
+
+                $this->accumulateAnswerRow(
+                    $fieldTypes[$fieldKey],
+                    $accumulators[$fieldKey],
+                    $row,
+                    $matrixColScoreMaps[$fieldKey] ?? [],
+                );
+            }
+        }
 
         $questionSummaries = [];
         $totalAnswerCount = 0;
 
         foreach ($inputFields as $field) {
             $fieldKey = (string) $field['field_key'];
-            $rows = $answersByField->get($fieldKey, collect());
-            $distinctSubmissionCount = $rows->pluck('submission_id')->unique()->count();
+            $accumulator = $accumulators[$fieldKey];
+            $distinctSubmissionCount = (int) $accumulator['answered_count'];
             $totalAnswerCount += $distinctSubmissionCount;
 
-            $questionSummaries[] = $this->buildFieldSummary($field, $rows, $distinctSubmissionCount);
+            $questionSummaries[] = $this->finalizeFieldSummary($field, $fieldTypes[$fieldKey], $accumulator, $distinctSubmissionCount);
         }
 
         $avgFillRate = null;
@@ -245,13 +293,226 @@ class DynamicFormAnalyticsService
     }
 
     /**
-     * @param  array<string, mixed>  $field
-     * @param  Collection<int, DynamicFormSubmissionAnswer>  $rows
      * @return array<string, mixed>
      */
-    private function buildFieldSummary(array $field, $rows, int $answeredCount): array
+    private function createFieldAccumulator(DynamicFormFieldType $type): array
     {
-        $type = DynamicFormFieldType::tryFrom((string) ($field['type'] ?? 'short_text')) ?? DynamicFormFieldType::ShortText;
+        $base = [
+            'answered_count' => 0,
+            'last_submission_id' => null,
+        ];
+
+        return match ($type) {
+            DynamicFormFieldType::Radio, DynamicFormFieldType::Dropdown, DynamicFormFieldType::Checkbox => array_merge($base, [
+                'counts' => [],
+                'other_samples' => [],
+            ]),
+            DynamicFormFieldType::LinearScale, DynamicFormFieldType::Rating => array_merge($base, [
+                'sum' => 0.0,
+                'numeric_count' => 0,
+                'bucket_counts' => [],
+                'exact_value_counts' => [],
+            ]),
+            DynamicFormFieldType::MatrixGrid => array_merge($base, [
+                'matrix_rows' => [],
+            ]),
+            DynamicFormFieldType::FileUpload => array_merge($base, [
+                'file_rows_seen' => 0,
+                'recent_files' => [],
+            ]),
+            default => array_merge($base, [
+                'recent_responses' => [],
+            ]),
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<string, float>
+     */
+    private function extractMatrixColumnScores(array $options): array
+    {
+        $colScoreMap = [];
+
+        foreach ((array) ($options['columns'] ?? []) as $col) {
+            $colKey = (string) ($col['key'] ?? '');
+            if ($colKey !== '' && isset($col['score']) && is_numeric($col['score'])) {
+                $colScoreMap[$colKey] = (float) $col['score'];
+            }
+        }
+
+        return $colScoreMap;
+    }
+
+    /**
+     * @param  array<string, mixed>  $accumulator
+     * @param  array<string, float>  $matrixColScoreMap
+     */
+    private function accumulateAnswerRow(
+        DynamicFormFieldType $type,
+        array &$accumulator,
+        object $row,
+        array $matrixColScoreMap,
+    ): void {
+        $submissionId = (int) $row->submission_id;
+
+        if ($accumulator['last_submission_id'] !== $submissionId) {
+            $accumulator['answered_count']++;
+            $accumulator['last_submission_id'] = $submissionId;
+        }
+
+        $decodedJson = $this->decodeJsonValue($row->value_json);
+
+        switch ($type) {
+            case DynamicFormFieldType::Radio:
+            case DynamicFormFieldType::Dropdown:
+                $key = (string) ($row->value_text ?? '');
+                if ($key === '') {
+                    return;
+                }
+
+                $accumulator['counts'][$key] = ($accumulator['counts'][$key] ?? 0) + 1;
+
+                if (
+                    $key === DynamicFormLogicEvaluator::OTHER_CHOICE_KEY
+                    && is_array($decodedJson)
+                    && filled($decodedJson['other_text'] ?? null)
+                    && count($accumulator['other_samples']) < self::OTHER_SAMPLES_LIMIT
+                ) {
+                    $accumulator['other_samples'][] = (string) $decodedJson['other_text'];
+                }
+
+                return;
+
+            case DynamicFormFieldType::Checkbox:
+                $json = is_array($decodedJson) ? $decodedJson : [];
+                $selected = (array) ($json['selected'] ?? []);
+
+                foreach ($selected as $key) {
+                    $keyStr = (string) $key;
+                    $accumulator['counts'][$keyStr] = ($accumulator['counts'][$keyStr] ?? 0) + 1;
+                }
+
+                if (
+                    in_array(DynamicFormLogicEvaluator::OTHER_CHOICE_KEY, $selected, true)
+                    && filled($json['other_text'] ?? null)
+                    && count($accumulator['other_samples']) < self::OTHER_SAMPLES_LIMIT
+                ) {
+                    $accumulator['other_samples'][] = (string) $json['other_text'];
+                }
+
+                return;
+
+            case DynamicFormFieldType::LinearScale:
+            case DynamicFormFieldType::Rating:
+                if ($row->value_number === null) {
+                    return;
+                }
+
+                $floatVal = (float) $row->value_number;
+                $bucket = (int) round($floatVal);
+                $canonicalKey = $this->canonicalNumericKey($floatVal);
+
+                $accumulator['sum'] += $floatVal;
+                $accumulator['numeric_count']++;
+                $accumulator['bucket_counts'][$bucket] = ($accumulator['bucket_counts'][$bucket] ?? 0) + 1;
+                $accumulator['exact_value_counts'][$canonicalKey] = ($accumulator['exact_value_counts'][$canonicalKey] ?? 0) + 1;
+
+                return;
+
+            case DynamicFormFieldType::MatrixGrid:
+                $rowKey = (string) ($row->row_key ?? '');
+                if (! isset($accumulator['matrix_rows'][$rowKey])) {
+                    $accumulator['matrix_rows'][$rowKey] = [
+                        'answered_count' => 0,
+                        'last_submission_id' => null,
+                        'col_counts' => [],
+                        'score_sum' => 0.0,
+                        'score_count' => 0,
+                    ];
+                }
+
+                $matrixRow = &$accumulator['matrix_rows'][$rowKey];
+                if ($matrixRow['last_submission_id'] !== $submissionId) {
+                    $matrixRow['answered_count']++;
+                    $matrixRow['last_submission_id'] = $submissionId;
+                }
+
+                $selectedCols = is_array($decodedJson)
+                    ? $decodedJson
+                    : (filled($row->value_text) ? [(string) $row->value_text] : []);
+
+                foreach ($selectedCols as $colKey) {
+                    $colKeyStr = (string) $colKey;
+                    $matrixRow['col_counts'][$colKeyStr] = ($matrixRow['col_counts'][$colKeyStr] ?? 0) + 1;
+                    if (isset($matrixColScoreMap[$colKeyStr])) {
+                        $matrixRow['score_sum'] += $matrixColScoreMap[$colKeyStr];
+                        $matrixRow['score_count']++;
+                    }
+                }
+                unset($matrixRow);
+
+                return;
+
+            case DynamicFormFieldType::FileUpload:
+                if ($accumulator['file_rows_seen'] >= self::RECENT_SAMPLES_LIMIT || count($accumulator['recent_files']) >= self::RECENT_SAMPLES_LIMIT) {
+                    return;
+                }
+
+                $accumulator['file_rows_seen']++;
+                $files = is_array($decodedJson) ? $decodedJson : [];
+                $submittedAt = $row->submitted_at !== null ? Carbon::parse((string) $row->submitted_at) : null;
+
+                foreach ($files as $file) {
+                    if (count($accumulator['recent_files']) >= self::RECENT_SAMPLES_LIMIT) {
+                        break;
+                    }
+                    if (! is_array($file)) {
+                        continue;
+                    }
+
+                    $mimeType = (string) ($file['mime_type'] ?? '');
+                    $accumulator['recent_files'][] = [
+                        'submission_id' => $submissionId,
+                        'ticket_number' => $row->ticket_number,
+                        'submitted_at' => $submittedAt,
+                        'upload_id' => $file['upload_id'] ?? null,
+                        'original_name' => (string) ($file['original_name'] ?? 'berkas'),
+                        'mime_type' => $mimeType,
+                        'size_bytes' => (int) ($file['size_bytes'] ?? 0),
+                        'can_inline_preview' => DownloadDynamicFormUploadController::supportsInlinePreview($mimeType),
+                    ];
+                }
+
+                return;
+
+            default:
+                if (count($accumulator['recent_responses']) >= self::RECENT_SAMPLES_LIMIT) {
+                    return;
+                }
+
+                $accumulator['recent_responses'][] = [
+                    'submission_id' => $submissionId,
+                    'ticket_number' => $row->ticket_number,
+                    'submitted_at' => $row->submitted_at !== null ? Carbon::parse((string) $row->submitted_at) : null,
+                    'value' => (string) ($row->value_text ?? ''),
+                ];
+
+                return;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $field
+     * @param  array<string, mixed>  $accumulator
+     * @return array<string, mixed>
+     */
+    private function finalizeFieldSummary(
+        array $field,
+        DynamicFormFieldType $type,
+        array $accumulator,
+        int $answeredCount,
+    ): array {
         $options = (array) ($field['options'] ?? []);
 
         $base = [
@@ -265,59 +526,49 @@ class DynamicFormAnalyticsService
         ];
 
         return match ($type) {
-            DynamicFormFieldType::Radio, DynamicFormFieldType::Dropdown => array_merge(
+            DynamicFormFieldType::Radio, DynamicFormFieldType::Dropdown, DynamicFormFieldType::Checkbox => array_merge(
                 $base,
-                $this->summarizeSingleChoice($rows, $options, $answeredCount)
-            ),
-            DynamicFormFieldType::Checkbox => array_merge(
-                $base,
-                $this->summarizeMultiChoice($rows, $options, $answeredCount)
+                $this->finalizeChoiceSummary($accumulator, $options, $answeredCount)
             ),
             DynamicFormFieldType::LinearScale, DynamicFormFieldType::Rating => array_merge(
                 $base,
-                $this->summarizeNumericScale($type, $rows, $options, $answeredCount)
+                $this->finalizeNumericScaleSummary($type, $accumulator, $options, $answeredCount)
             ),
             DynamicFormFieldType::MatrixGrid => array_merge(
                 $base,
-                $this->summarizeMatrix($rows, $options)
+                $this->finalizeMatrixSummary($accumulator, $options)
             ),
             DynamicFormFieldType::FileUpload => array_merge(
                 $base,
-                $this->summarizeFiles($rows)
+                [
+                    'chart_kind' => 'files',
+                    'recent_files' => $accumulator['recent_files'],
+                ]
             ),
             default => array_merge(
                 $base,
-                $this->summarizeTextResponses($rows)
+                [
+                    'chart_kind' => 'text_list',
+                    'recent_responses' => $accumulator['recent_responses'],
+                ]
             ),
         };
     }
 
     /**
-     * @param  Collection<int, DynamicFormSubmissionAnswer>  $rows
+     * @param  array<string, mixed>  $accumulator
      * @param  array<string, mixed>  $options
      * @return array<string, mixed>
      */
-    private function summarizeSingleChoice($rows, array $options, int $answeredCount): array
+    private function finalizeChoiceSummary(array $accumulator, array $options, int $answeredCount): array
     {
-        $counts = [];
-        $otherTexts = [];
-
-        foreach ($rows as $row) {
-            $key = (string) ($row->value_text ?? '');
-            if ($key === '') {
-                continue;
-            }
-            $counts[$key] = ($counts[$key] ?? 0) + 1;
-
-            if ($key === DynamicFormLogicEvaluator::OTHER_CHOICE_KEY && is_array($row->value_json) && filled($row->value_json['other_text'] ?? null)) {
-                if (count($otherTexts) < 5) {
-                    $otherTexts[] = (string) $row->value_json['other_text'];
-                }
-            }
-        }
+        /** @var array<string, int> $counts */
+        $counts = (array) ($accumulator['counts'] ?? []);
+        $otherTexts = (array) ($accumulator['other_samples'] ?? []);
 
         $distribution = [];
         $knownKeys = [];
+
         foreach ((array) ($options['choices'] ?? []) as $choice) {
             $key = (string) ($choice['key'] ?? '');
             $label = (string) ($choice['label'] ?? $key);
@@ -362,111 +613,36 @@ class DynamicFormAnalyticsService
     }
 
     /**
-     * @param  Collection<int, DynamicFormSubmissionAnswer>  $rows
+     * @param  array<string, mixed>  $accumulator
      * @param  array<string, mixed>  $options
      * @return array<string, mixed>
      */
-    private function summarizeMultiChoice($rows, array $options, int $answeredCount): array
-    {
-        $counts = [];
-        $otherTexts = [];
-
-        foreach ($rows as $row) {
-            $json = is_array($row->value_json) ? $row->value_json : [];
-            $selected = (array) ($json['selected'] ?? []);
-            foreach ($selected as $key) {
-                $keyStr = (string) $key;
-                $counts[$keyStr] = ($counts[$keyStr] ?? 0) + 1;
-            }
-            if (in_array(DynamicFormLogicEvaluator::OTHER_CHOICE_KEY, $selected, true) && filled($json['other_text'] ?? null)) {
-                if (count($otherTexts) < 5) {
-                    $otherTexts[] = (string) $json['other_text'];
-                }
-            }
-        }
-
-        $distribution = [];
-        $knownKeys = [];
-        foreach ((array) ($options['choices'] ?? []) as $choice) {
-            $key = (string) ($choice['key'] ?? '');
-            $label = (string) ($choice['label'] ?? $key);
-            $knownKeys[$key] = true;
-            $count = $counts[$key] ?? 0;
-
-            $distribution[] = [
-                'key' => $key,
-                'label' => $label,
-                'count' => $count,
-                'percent' => $answeredCount > 0 ? round(($count / $answeredCount) * 100, 1) : 0.0,
-            ];
-        }
-
-        if (! empty($options['allow_other']) || isset($counts[DynamicFormLogicEvaluator::OTHER_CHOICE_KEY])) {
-            $otherCount = $counts[DynamicFormLogicEvaluator::OTHER_CHOICE_KEY] ?? 0;
-            $knownKeys[DynamicFormLogicEvaluator::OTHER_CHOICE_KEY] = true;
-            $distribution[] = [
-                'key' => DynamicFormLogicEvaluator::OTHER_CHOICE_KEY,
-                'label' => (string) ($options['other_label'] ?? 'Lainnya'),
-                'count' => $otherCount,
-                'percent' => $answeredCount > 0 ? round(($otherCount / $answeredCount) * 100, 1) : 0.0,
-            ];
-        }
-
-        foreach ($counts as $key => $count) {
-            if (! isset($knownKeys[$key])) {
-                $distribution[] = [
-                    'key' => $key,
-                    'label' => "{$key} (Opsi versi lama)",
-                    'count' => $count,
-                    'percent' => $answeredCount > 0 ? round(($count / $answeredCount) * 100, 1) : 0.0,
-                ];
-            }
-        }
-
-        return [
-            'chart_kind' => 'choice_distribution',
-            'distribution' => $distribution,
-            'other_samples' => $otherTexts,
-        ];
-    }
-
-    /**
-     * @param  Collection<int, DynamicFormSubmissionAnswer>  $rows
-     * @param  array<string, mixed>  $options
-     * @return array<string, mixed>
-     */
-    private function summarizeNumericScale(DynamicFormFieldType $type, $rows, array $options, int $answeredCount): array
-    {
+    private function finalizeNumericScaleSummary(
+        DynamicFormFieldType $type,
+        array $accumulator,
+        array $options,
+        int $answeredCount,
+    ): array {
         $min = $type === DynamicFormFieldType::Rating ? 1 : (int) ($options['min_value'] ?? 1);
         $max = $type === DynamicFormFieldType::Rating
             ? (int) ($options['max_stars'] ?? 5)
             : (int) ($options['max_value'] ?? 5);
 
-        $values = [];
         $bucketCounts = [];
         for ($i = $min; $i <= $max; $i++) {
             $bucketCounts[$i] = 0;
         }
 
-        foreach ($rows as $row) {
-            if ($row->value_number === null) {
-                continue;
-            }
-            $val = (int) round((float) $row->value_number);
-            $values[] = (float) $row->value_number;
-            $bucketCounts[$val] = ($bucketCounts[$val] ?? 0) + 1;
+        foreach ((array) ($accumulator['bucket_counts'] ?? []) as $score => $scoreCount) {
+            $bucketCounts[(int) $score] = ($bucketCounts[(int) $score] ?? 0) + (int) $scoreCount;
         }
 
-        sort($values);
-        $count = count($values);
-        $average = $count > 0 ? round(array_sum($values) / $count, 2) : null;
-        $median = null;
-        if ($count > 0) {
-            $mid = intdiv($count, 2);
-            $median = $count % 2 === 0
-                ? round(($values[$mid - 1] + $values[$mid]) / 2, 2)
-                : round($values[$mid], 2);
-        }
+        $count = (int) ($accumulator['numeric_count'] ?? 0);
+        $average = $count > 0 ? round(((float) $accumulator['sum']) / $count, 2) : null;
+        $median = $this->calculateMedianFromFrequencyMap(
+            (array) ($accumulator['exact_value_counts'] ?? []),
+            $count,
+        );
 
         ksort($bucketCounts);
         $distribution = [];
@@ -492,24 +668,58 @@ class DynamicFormAnalyticsService
     }
 
     /**
-     * @param  Collection<int, DynamicFormSubmissionAnswer>  $rows
-     * @param  array<string, mixed>  $options
-     * @return array<string, mixed>
+     * @param  array<string, int>  $frequencyMap
      */
-    private function summarizeMatrix($rows, array $options): array
+    private function calculateMedianFromFrequencyMap(array $frequencyMap, int $totalCount): ?float
     {
-        $matrixRows = (array) ($options['rows'] ?? []);
-        $matrixCols = (array) ($options['columns'] ?? []);
+        if ($totalCount <= 0 || $frequencyMap === []) {
+            return null;
+        }
 
-        $colScoreMap = [];
-        foreach ($matrixCols as $col) {
-            $colKey = (string) ($col['key'] ?? '');
-            if ($colKey !== '' && isset($col['score']) && is_numeric($col['score'])) {
-                $colScoreMap[$colKey] = (float) $col['score'];
+        uksort($frequencyMap, static fn (string $a, string $b): int => ((float) $a) <=> ((float) $b));
+
+        $mid = intdiv($totalCount, 2);
+        $isEven = ($totalCount % 2) === 0;
+        $targetLow = $isEven ? $mid : ($mid + 1);
+        $targetHigh = $mid + 1;
+
+        $cumulative = 0;
+        $lowerVal = null;
+        $upperVal = null;
+
+        foreach ($frequencyMap as $numKey => $freq) {
+            $cumulative += (int) $freq;
+            $val = (float) $numKey;
+
+            if ($lowerVal === null && $cumulative >= $targetLow) {
+                $lowerVal = $val;
+            }
+            if ($upperVal === null && $cumulative >= $targetHigh) {
+                $upperVal = $val;
+                break;
             }
         }
 
-        $groupedByRow = $rows->groupBy('row_key');
+        if ($lowerVal === null || $upperVal === null) {
+            return null;
+        }
+
+        return $isEven
+            ? round(($lowerVal + $upperVal) / 2, 2)
+            : round($upperVal, 2);
+    }
+
+    /**
+     * @param  array<string, mixed>  $accumulator
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
+    private function finalizeMatrixSummary(array $accumulator, array $options): array
+    {
+        $matrixRows = (array) ($options['rows'] ?? []);
+        $matrixCols = (array) ($options['columns'] ?? []);
+        $accumulatedRows = (array) ($accumulator['matrix_rows'] ?? []);
+
         $rowSummaries = [];
         $knownRowKeys = [];
 
@@ -517,16 +727,16 @@ class DynamicFormAnalyticsService
             $rowKey = (string) ($matrixRow['key'] ?? '');
             $knownRowKeys[$rowKey] = true;
             $rowLabel = (string) ($matrixRow['label'] ?? $rowKey);
-            $rowEntries = $groupedByRow->get($rowKey, collect());
-            $rowSummaries[] = $this->summarizeMatrixRow($rowKey, $rowLabel, $rowEntries, $matrixCols, $colScoreMap);
+            $rowState = $accumulatedRows[$rowKey] ?? null;
+            $rowSummaries[] = $this->finalizeMatrixRow($rowKey, $rowLabel, $rowState, $matrixCols);
         }
 
-        foreach ($groupedByRow as $legacyRowKey => $rowEntries) {
+        foreach ($accumulatedRows as $legacyRowKey => $rowState) {
             $legacyKey = (string) $legacyRowKey;
             if ($legacyKey === '' || isset($knownRowKeys[$legacyKey])) {
                 continue;
             }
-            $rowSummaries[] = $this->summarizeMatrixRow($legacyKey, "{$legacyKey} (Baris versi lama)", $rowEntries, $matrixCols, $colScoreMap);
+            $rowSummaries[] = $this->finalizeMatrixRow($legacyKey, "{$legacyKey} (Baris versi lama)", $rowState, $matrixCols);
         }
 
         return [
@@ -541,34 +751,21 @@ class DynamicFormAnalyticsService
     }
 
     /**
-     * @param  Collection<int, DynamicFormSubmissionAnswer>  $rowEntries
+     * @param  array<string, mixed>|null  $rowState
      * @param  array<int, array<string, mixed>>  $matrixCols
-     * @param  array<string, float>  $colScoreMap
      * @return array<string, mixed>
      */
-    private function summarizeMatrixRow(string $rowKey, string $rowLabel, $rowEntries, array $matrixCols, array $colScoreMap): array
+    private function finalizeMatrixRow(string $rowKey, string $rowLabel, ?array $rowState, array $matrixCols): array
     {
-        $rowRespondentCount = $rowEntries->pluck('submission_id')->unique()->count();
-        $colCounts = [];
-        $scores = [];
-
-        foreach ($rowEntries as $entry) {
-            $decoded = $entry->value_json;
-            $selectedCols = is_array($decoded) ? $decoded : (filled($entry->value_text) ? [(string) $entry->value_text] : []);
-
-            foreach ($selectedCols as $colKey) {
-                $colKeyStr = (string) $colKey;
-                $colCounts[$colKeyStr] = ($colCounts[$colKeyStr] ?? 0) + 1;
-                if (isset($colScoreMap[$colKeyStr])) {
-                    $scores[] = $colScoreMap[$colKeyStr];
-                }
-            }
-        }
+        $rowRespondentCount = (int) ($rowState['answered_count'] ?? 0);
+        $colCounts = (array) ($rowState['col_counts'] ?? []);
+        $scoreCount = (int) ($rowState['score_count'] ?? 0);
+        $scoreSum = (float) ($rowState['score_sum'] ?? 0.0);
 
         $cells = [];
         foreach ($matrixCols as $col) {
             $colKey = (string) ($col['key'] ?? '');
-            $count = $colCounts[$colKey] ?? 0;
+            $count = (int) ($colCounts[$colKey] ?? 0);
             $cells[] = [
                 'col_key' => $colKey,
                 'count' => $count,
@@ -580,60 +777,26 @@ class DynamicFormAnalyticsService
             'row_key' => $rowKey,
             'row_label' => $rowLabel,
             'answered_count' => $rowRespondentCount,
-            'avg_score' => $scores !== [] ? round(array_sum($scores) / count($scores), 2) : null,
+            'avg_score' => $scoreCount > 0 ? round($scoreSum / $scoreCount, 2) : null,
             'cells' => $cells,
         ];
     }
 
-    /**
-     * @param  Collection<int, DynamicFormSubmissionAnswer>  $rows
-     * @return array<string, mixed>
-     */
-    private function summarizeFiles($rows): array
+    private function decodeJsonValue(mixed $value): mixed
     {
-        $items = [];
-        foreach ($rows->take(15) as $row) {
-            $files = is_array($row->value_json) ? $row->value_json : [];
-            foreach ($files as $file) {
-                if (! is_array($file)) {
-                    continue;
-                }
-                $mimeType = (string) ($file['mime_type'] ?? '');
-                $items[] = [
-                    'submission_id' => $row->submission_id,
-                    'ticket_number' => $row->submission?->ticket_number,
-                    'submitted_at' => $row->submission?->submitted_at,
-                    'upload_id' => $file['upload_id'] ?? null,
-                    'original_name' => (string) ($file['original_name'] ?? 'berkas'),
-                    'mime_type' => $mimeType,
-                    'size_bytes' => (int) ($file['size_bytes'] ?? 0),
-                    'can_inline_preview' => DownloadDynamicFormUploadController::supportsInlinePreview($mimeType),
-                ];
-            }
+        if (is_array($value)) {
+            return $value;
         }
 
-        return [
-            'chart_kind' => 'files',
-            'recent_files' => array_slice($items, 0, 15),
-        ];
+        if (! is_string($value) || $value === '') {
+            return null;
+        }
+
+        return json_decode($value, true);
     }
 
-    /**
-     * @param  Collection<int, DynamicFormSubmissionAnswer>  $rows
-     * @return array<string, mixed>
-     */
-    private function summarizeTextResponses($rows): array
+    private function canonicalNumericKey(float $value): string
     {
-        $recent = $rows->take(15)->map(fn (DynamicFormSubmissionAnswer $row): array => [
-            'submission_id' => $row->submission_id,
-            'ticket_number' => $row->submission?->ticket_number,
-            'submitted_at' => $row->submission?->submitted_at,
-            'value' => (string) ($row->value_text ?? ''),
-        ])->values()->all();
-
-        return [
-            'chart_kind' => 'text_list',
-            'recent_responses' => $recent,
-        ];
+        return rtrim(rtrim(sprintf('%.4F', $value), '0'), '.');
     }
 }

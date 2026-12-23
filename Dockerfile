@@ -116,6 +116,10 @@ RUN mkdir -p /var/www/html/public_shared \
     && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public_shared \
     && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 
+# 10b. Terapkan konfigurasi OPcache produksi & PHP-FPM pool (profil host 4-8 GB RAM)
+COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/zz-opcache.ini
+COPY docker/php/zz-php-fpm.conf /usr/local/etc/php-fpm.d/zz-php-fpm.conf
+
 # 11. Salin entrypoint, pastikan line-ending LF (anti CRLF Windows), dan set executable
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh

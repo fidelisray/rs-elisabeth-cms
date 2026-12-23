@@ -981,4 +981,141 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             await admin.context.close();
         }
     });
+
+    test('Case 7.9: Go-Live P0 Hardening (0 Google Fonts CDN, Nginx gzip/immutable/security headers, 404 /api/user) & Streaming DynamicFormAnalytics live drill-down', async ({
+        browser,
+    }) => {
+        const state = loadRunState();
+        const admin = await openAuthenticatedContext(
+            browser,
+            cfg.superAdminStatePath,
+            cfg.adminEmail,
+            cfg.newPassword,
+            'spec07-golive-p0',
+        );
+        const { page, errors } = admin;
+
+        const externalFontRequests: string[] = [];
+        const localFontResponses: Array<{ url: string; status: number }> = [];
+        let themeCssUrl = '';
+
+        page.on('request', (req) => {
+            const url = req.url();
+            if (/fonts\.(googleapis|gstatic)\.com/i.test(url)) {
+                externalFontRequests.push(url);
+            }
+        });
+
+        page.on('response', (res) => {
+            const url = res.url();
+            if (url.includes('/fonts/plus-jakarta-sans/')) {
+                localFontResponses.push({ url, status: res.status() });
+            }
+            if (!themeCssUrl && /\/build\/assets\/theme-[^/?]+\.css/i.test(url)) {
+                themeCssUrl = url;
+            }
+        });
+
+        try {
+            // 1. Self-hosted Plus Jakarta Sans: 0 request ke Google Fonts CDN pada Dashboard & Articles.
+            await page.goto(`${cfg.cmsBaseUrl}/admin`, { waitUntil: 'networkidle' });
+            await page.goto(`${cfg.cmsBaseUrl}/admin/articles`, { waitUntil: 'networkidle' });
+
+            expect(externalFontRequests, 'Admin panel must never request external Google Fonts CDN').toEqual([]);
+            expect(
+                localFontResponses.some((r) => r.url.includes('/fonts/plus-jakarta-sans/index.css') && r.status === 200),
+                'Local Plus Jakarta Sans index.css must return HTTP 200',
+            ).toBe(true);
+
+            const fontLoaded = await page.evaluate(async () => {
+                await document.fonts.ready;
+                return Array.from(document.fonts).some(
+                    (f) => /Plus Jakarta Sans/i.test(f.family) && f.status === 'loaded',
+                );
+            });
+            expect(fontLoaded, 'Self-hosted Plus Jakarta Sans font must load cleanly in browser').toBe(true);
+
+            // 2. Hardening header Nginx: gzip pada bundle CSS, immutable cache pada aset/font, security headers, tanpa nomor versi Nginx.
+            expect(themeCssUrl, 'Compiled Vite theme CSS URL must be discovered').toBeTruthy();
+            const themeResp = await page.request.get(themeCssUrl, {
+                headers: { 'Accept-Encoding': 'gzip' },
+            });
+            expect(themeResp.status()).toBe(200);
+            const themeHeaders = themeResp.headers();
+            expect(themeHeaders['cache-control'] ?? '').toContain('immutable');
+            expect(themeHeaders['cache-control'] ?? '').toContain('max-age=31536000');
+            expect(themeHeaders['content-encoding'] ?? '').toContain('gzip');
+            expect(themeHeaders['referrer-policy'] ?? '').toContain('strict-origin-when-cross-origin');
+            expect(themeHeaders['permissions-policy'] ?? '').toContain('camera=()');
+            expect(themeHeaders['server'] ?? '').not.toMatch(/nginx\/\d/i);
+
+            const fontCssResp = await page.request.get(`${cfg.cmsBaseUrl}/fonts/plus-jakarta-sans/index.css`);
+            expect(fontCssResp.status()).toBe(200);
+            expect(fontCssResp.headers()['cache-control'] ?? '').toContain('immutable');
+
+            // 3. Permukaan serangan API: route sisa /api/user wajib 404.
+            const legacyUserApiResp = await page.request.get(`${cfg.cmsBaseUrl}/api/user`, {
+                headers: { Accept: 'application/json' },
+            });
+            expect(legacyUserApiResp.status(), 'Legacy /api/user route must return 404').toBe(404);
+
+            // 4. Streaming DynamicFormAnalyticsService (P1.1) live UI + drill-down filter jawaban.
+            await page.goto(`${cfg.cmsBaseUrl}/admin/dynamic-forms`, { waitUntil: 'networkidle' });
+            await searchTable(page, state.dynamicForm.title);
+            const dfRow = page.locator('table tbody tr', { hasText: state.dynamicForm.title }).first();
+            await expect(dfRow).toBeVisible({ timeout: 15_000 });
+
+            await Promise.all([
+                page.waitForURL(/\/admin\/dynamic-forms\/\d+\/analytics$/, { timeout: 25_000 }),
+                dfRow.getByRole('link', { name: /Analitik|Analytics/i }).first().click(),
+            ]);
+            await page.waitForLoadState('networkidle');
+
+            const analyticsText = await page.locator('main').innerText();
+            expect(analyticsText).toContain('Total Respons Terfilter');
+            expect(analyticsText).toContain('Poli Jantung');
+            expect(analyticsText).toContain('sample-human-private.pdf');
+            await expect(page.locator('a[href*="/dynamic-form-uploads/"]').first()).toBeVisible({ timeout: 10_000 });
+
+            // Drill-down filter berdasarkan jawaban Radio "Unit Poli Kunjungan" -> "Poli Jantung", lalu reset filter.
+            const fieldSelect = page.locator('#dfa-answer-field');
+            await expect(fieldSelect).toBeVisible({ timeout: 10_000 });
+            const radioFieldVal = await fieldSelect.locator('option').evaluateAll((opts) => {
+                const match = opts.find((o) => /Unit Poli Kunjungan/i.test(o.textContent || ''));
+                return match ? match.getAttribute('value') : null;
+            });
+            expect(radioFieldVal, 'Expected Unit Poli Kunjungan filter option').toBeTruthy();
+
+            await Promise.all([
+                page.waitForResponse((res) => res.url().includes('/livewire') && res.request().method() === 'POST' && res.status() === 200),
+                fieldSelect.selectOption(radioFieldVal!),
+            ]);
+
+            const valueSelect = page.locator('#dfa-answer-value');
+            await expect(valueSelect).toBeVisible({ timeout: 10_000 });
+            const jantungVal = await valueSelect.locator('option').evaluateAll((opts) => {
+                const match = opts.find((o) => /Poli Jantung/i.test(o.textContent || ''));
+                return match ? match.getAttribute('value') : null;
+            });
+            expect(jantungVal, 'Expected Poli Jantung answer filter option').toBeTruthy();
+
+            await Promise.all([
+                page.waitForResponse((res) => res.url().includes('/livewire') && res.request().method() === 'POST' && res.status() === 200),
+                valueSelect.selectOption(jantungVal!),
+            ]);
+
+            await expect(page.locator('.rse-dfa-segment-banner')).toBeVisible({ timeout: 10_000 });
+            await expect(page.locator('.rse-dfa-segment-banner')).toContainText(/Poli Jantung/i);
+
+            await Promise.all([
+                page.waitForResponse((res) => res.url().includes('/livewire') && res.request().method() === 'POST' && res.status() === 200),
+                page.locator('.rse-dfa-segment-banner button').first().click(),
+            ]);
+            await expect(page.locator('.rse-dfa-segment-banner')).toBeHidden({ timeout: 10_000 });
+
+            errors.assertZeroErrors('spec07-case-7.9');
+        } finally {
+            await admin.context.close();
+        }
+    });
 });
