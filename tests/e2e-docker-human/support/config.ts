@@ -24,7 +24,7 @@ export interface HumanRunState {
     siteTheme: { name: string; version: string; greetingTitleId: string; greetingTitleEn: string };
     crmTopicMain: { nameId: string; nameEn: string; slug: string };
     crmTopicLifecycle: { nameId: string; nameEn: string; slug: string };
-    dynamicForm: { title: string; slug: string };
+    dynamicForm: { title: string; slug: string; publicToken: string };
     doctor: { enriched: boolean; paramedicCode: string; name: string; focusId: string };
     feedback: { ticket: string; reporterPii: string; patientPii: string };
     crmLead: { leadCode: string; fullName: string };
@@ -153,7 +153,7 @@ export function createInitialRunState(): HumanRunState {
         siteTheme: { name: '', version: '', greetingTitleId: '', greetingTitleEn: '' },
         crmTopicMain: { nameId: '', nameEn: '', slug: '' },
         crmTopicLifecycle: { nameId: '', nameEn: '', slug: '' },
-        dynamicForm: { title: '', slug: '' },
+        dynamicForm: { title: '', slug: '', publicToken: '' },
         doctor: { enriched: false, paramedicCode: '', name: '', focusId: '' },
         feedback: { ticket: '', reporterPii: '', patientPii: '' },
         crmLead: { leadCode: '', fullName: '' },

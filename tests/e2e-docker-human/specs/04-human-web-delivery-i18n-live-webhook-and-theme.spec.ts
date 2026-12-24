@@ -94,7 +94,10 @@ test.describe('04 - Pure UI Delivery on WEB (:2301), SiteTheme Modal, i18n alter
             const pdfLinks = await page.locator('a[href*="/file?download=1"], a[href*=".pdf"], a[href*="online-libraries"]').count();
             expect(pdfLinks, 'Expected downloadable PDF link on Online Library page').toBeGreaterThan(0);
 
-            await page.goto(`${cfg.webBaseUrl}/formulir`, { waitUntil: 'networkidle' });
+            const legacyCatalogResp = await page.request.get(`${cfg.webBaseUrl}/formulir`);
+            expect(legacyCatalogResp.status()).toBe(404);
+
+            await page.goto(`${cfg.webBaseUrl}/forms/${state.dynamicForm.publicToken}`, { waitUntil: 'networkidle' });
             await expect(page.locator('body')).toContainText(state.dynamicForm.title);
 
             if (state.doctor.enriched && state.doctor.paramedicCode) {

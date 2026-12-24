@@ -29,10 +29,8 @@ test.describe('03 - Pure UI Dynamic Form 4-Step Wizard Builder & SIMRS Doctor Im
 
             // Step 1: Identitas Formulir.
             const titleInput = page.locator('input[id$="title"]').first();
-            const slugInput = page.locator('input[id$="slug"]').first();
             await titleInput.fill(formTitle);
             await titleInput.blur();
-            await slugInput.fill(formSlug);
 
             const nextBtn = page
                 .locator('.fi-sc-wizard-footer button')
@@ -111,8 +109,7 @@ test.describe('03 - Pure UI Dynamic Form 4-Step Wizard Builder & SIMRS Doctor Im
                 /Pertanyaan Input:\s*4|Input Questions:\s*4/,
             );
 
-            // Aktifkan tampil di katalog /formulir dan publikasikan langsung.
-            await setFilamentToggle(page, 'is_public_listed', true);
+            // Publikasikan langsung (tautan privat berbasis token dibuat otomatis).
             await setFilamentToggle(page, 'publish_now', true);
 
             const submitBtn = page.locator('button[data-rse-df-submit="1"]').first();
@@ -127,6 +124,17 @@ test.describe('03 - Pure UI Dynamic Form 4-Step Wizard Builder & SIMRS Doctor Im
             await expect(page.locator('main')).toContainText(formTitle, { timeout: 15_000 });
             const shareBtnOnView = page.getByRole('button', { name: /Tautan & QR Code|Link & QR Code/i }).first();
             await expect(shareBtnOnView).toBeVisible({ timeout: 10_000 });
+            await shareBtnOnView.click();
+            const shareModal = page.locator('.fi-modal-window:visible').last();
+            await expect(shareModal).toBeVisible({ timeout: 15_000 });
+            const publicUrlInput = shareModal.locator('#rse-share-public-url');
+            await expect(publicUrlInput).toBeVisible({ timeout: 10_000 });
+            const publicFormUrl = await publicUrlInput.inputValue();
+            const tokenMatch = publicFormUrl.match(/\/forms\/([A-Za-z0-9]{24})(?:$|\?)/);
+            expect(tokenMatch, `Expected /forms/<24-char token> URL in Share Modal, got: ${publicFormUrl}`).toBeTruthy();
+            const formPublicToken = tokenMatch![1];
+            await page.keyboard.press('Escape');
+            await expect(shareModal).toBeHidden({ timeout: 10_000 });
 
             const previewBtnOnView = page.getByRole('button', { name: /Pratinjau Interaktif|Interactive Preview/i }).first();
             await expect(previewBtnOnView).toBeVisible({ timeout: 10_000 });
@@ -159,7 +167,7 @@ test.describe('03 - Pure UI Dynamic Form 4-Step Wizard Builder & SIMRS Doctor Im
             await expect(page.locator('table tbody')).toContainText(formTitle, { timeout: 15_000 });
 
             updateRunState((s) => {
-                s.dynamicForm = { title: formTitle, slug: formSlug };
+                s.dynamicForm = { title: formTitle, slug: formSlug, publicToken: formPublicToken };
             });
         });
 

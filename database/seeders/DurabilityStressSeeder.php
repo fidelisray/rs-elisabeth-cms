@@ -1123,12 +1123,13 @@ class DurabilityStressSeeder extends Seeder
             return DynamicForm::create([
                 'title' => 'Survei Kepuasan Layanan Durabilitas Sentinel',
                 'slug' => 'survei-durabilitas-sentinel',
+                'public_token' => DynamicForm::generatePublicToken(),
                 'description' => '<p>Formulir dinamis multi-bagian untuk uji ketahanan analitik, filter GIN JSONB, dan unggah lampiran privat.</p>',
                 'mode' => DynamicFormMode::Questionnaire,
                 'locale' => 'id',
                 'status' => DynamicFormStatus::Draft,
                 'allow_multiple_submissions' => true,
-                'is_public_listed' => true,
+                'is_public_listed' => false,
                 'ticket_prefix' => 'DRF',
                 'confirmation_message' => 'Terima kasih, jawaban survei durabilitas Anda berhasil disimpan di CMS.',
                 'created_by_user_id' => $actorUserId,
@@ -1209,12 +1210,13 @@ class DurabilityStressSeeder extends Seeder
                 return DynamicForm::create([
                     'title' => "Formulir Kustom Durabilitas #{$f}",
                     'slug' => sprintf('formulir-durabilitas-%02d', $f),
+                    'public_token' => DynamicForm::generatePublicToken(),
                     'description' => "<p>Formulir tambahan uji durabilitas katalog nomor {$f}.</p>",
                     'mode' => $mode,
                     'locale' => $f % 4 === 0 ? 'en' : 'id',
                     'status' => DynamicFormStatus::Draft,
                     'allow_multiple_submissions' => true,
-                    'is_public_listed' => $f <= 10,
+                    'is_public_listed' => false,
                     'ticket_prefix' => 'DFB',
                     'confirmation_message' => 'Terima kasih atas partisipasi Anda.',
                     'created_by_user_id' => $actorUserId,
@@ -1352,6 +1354,7 @@ class DurabilityStressSeeder extends Seeder
         $sentinels['dynamic_form'] = [
             'id' => $sentinelForm->id,
             'slug' => $sentinelForm->slug,
+            'public_token' => $sentinelForm->public_token,
             'title' => $sentinelForm->title,
             'submissions_count' => $submissionCount,
         ];

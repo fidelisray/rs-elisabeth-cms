@@ -24,7 +24,7 @@ export interface DockerCrossSentinels {
         };
         feedback: { ticket: string; pii_canary: string };
         crm_lead: { lead_code: string; full_name: string };
-        dynamic_form: { id: number; slug: string; title: string; submissions_count: number };
+        dynamic_form: { id: number; slug: string; public_token: string; title: string; submissions_count: number };
     };
 }
 

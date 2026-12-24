@@ -155,7 +155,7 @@ test.describe('05 - WEB -> CMS Inbound Submissions, Private Upload, CRM Lead Pip
         });
 
         await test.step('4. Kirim Dynamic Form Multi-Step + Unggah Lampiran PDF Privat (s3_private) dari WEB ke CMS', async () => {
-            await page.goto(`${cfg.webBaseUrl}/formulir/${sentinels.sentinels.dynamic_form.slug}`, {
+            await page.goto(`${cfg.webBaseUrl}/forms/${sentinels.sentinels.dynamic_form.public_token}`, {
                 waitUntil: 'networkidle',
             });
             await expect(page.locator('#df_input_nama_responden')).toBeVisible();

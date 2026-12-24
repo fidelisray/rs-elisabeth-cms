@@ -148,7 +148,7 @@ test.describe('05 - WEB Public Forms -> CMS Triage, RBAC Feedback/CrmLead/Submis
         });
 
         await test.step('4. Kirim Dynamic Form hasil Wizard Spec 03 + Unggah PDF Privat (s3_private)', async () => {
-            await page.goto(`${cfg.webBaseUrl}/formulir/${state.dynamicForm.slug}`, { waitUntil: 'networkidle' });
+            await page.goto(`${cfg.webBaseUrl}/forms/${state.dynamicForm.publicToken}`, { waitUntil: 'networkidle' });
             await expect(page.locator('#dynamicFormApp')).toBeVisible();
 
             // Section 1: short_text + radio.

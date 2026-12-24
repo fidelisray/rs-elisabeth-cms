@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { getDockerCrossConfig } from '../support/config';
+import { getDockerCrossConfig, loadSentinels } from '../support/config';
 import { attachCrossErrorTracker, ensureSuperAdminLoggedIn } from '../support/helpers';
 
 const cfg = getDockerCrossConfig();
@@ -11,9 +11,16 @@ test.describe('06 - Mobile 390px Responsiveness (WEB & CMS) & Graceful Live SIMR
         const errors = attachCrossErrorTracker(page, 'spec06-mobile-and-simrs');
 
         await test.step('1. Reflow Mobile 390x844 pada halaman publik utama rs-elisabeth-web', async () => {
+            const sentinels = loadSentinels();
             await page.setViewportSize({ width: 390, height: 844 });
 
-            const webPaths = ['/', '/promotions', '/articles', '/kritik-dan-saran', '/formulir'];
+            const webPaths = [
+                '/',
+                '/promotions',
+                '/articles',
+                '/kritik-dan-saran',
+                `/forms/${sentinels.sentinels.dynamic_form.public_token}`,
+            ];
             for (const p of webPaths) {
                 await page.goto(`${cfg.webBaseUrl}${p}`, { waitUntil: 'networkidle' });
                 const closeModalBtn = page.locator('#thematicGreetingModal button.thematic-modal-close');

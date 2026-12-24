@@ -563,4 +563,22 @@ class GoLiveHardeningTest extends TestCase
             DB::prohibitDestructiveCommands(false);
         }
     }
+
+    public function test_swagger_documentation_endpoints_return_404_when_disabled(): void
+    {
+        config(['l5-swagger.enabled' => false]);
+
+        $this->get('/api/documentation')->assertNotFound();
+        $this->get('/docs/api-docs.json')->assertNotFound();
+    }
+
+    public function test_public_robots_txt_disallows_all_crawlers(): void
+    {
+        $robotsPath = public_path('robots.txt');
+        $this->assertFileExists($robotsPath);
+
+        $content = File::get($robotsPath);
+        $this->assertStringContainsString('User-agent: *', $content);
+        $this->assertStringContainsString('Disallow: /', $content);
+    }
 }

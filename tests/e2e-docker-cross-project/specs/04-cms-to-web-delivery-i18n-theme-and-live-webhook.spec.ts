@@ -87,7 +87,12 @@ test.describe('04 - CMS -> WEB Live Delivery: High-Volume Catalogs, i18n alterna
             await page.goto(`${cfg.webBaseUrl}/perpustakaan-online`, { waitUntil: 'networkidle' });
             await expect(page.locator('body')).toContainText(sentinels.sentinels.online_library.title_id);
 
-            await page.goto(`${cfg.webBaseUrl}/formulir`, { waitUntil: 'networkidle' });
+            const legacyCatalogResp = await page.request.get(`${cfg.webBaseUrl}/formulir`);
+            expect(legacyCatalogResp.status()).toBe(404);
+
+            await page.goto(`${cfg.webBaseUrl}/forms/${sentinels.sentinels.dynamic_form.public_token}`, {
+                waitUntil: 'networkidle',
+            });
             await expect(page.locator('body')).toContainText(sentinels.sentinels.dynamic_form.title);
         });
 

@@ -1,10 +1,16 @@
 <?php
 
+use App\Http\Middleware\EnsureApiDocsEnabled;
 use L5Swagger\CustomGeneratorInterface;
 use L5Swagger\Generator;
 use OpenApi\scan;
 
 return [
+    'enabled' => filter_var(
+        env('L5_SWAGGER_ENABLED', env('APP_ENV', 'production') !== 'production'),
+        FILTER_VALIDATE_BOOLEAN
+    ),
+
     'default' => 'default',
     'documentations' => [
         'default' => [
@@ -69,10 +75,10 @@ return [
              * Middleware allows to prevent unexpected access to API documentation
              */
             'middleware' => [
-                'api' => [],
-                'asset' => [],
-                'docs' => [],
-                'oauth2_callback' => [],
+                'api' => [EnsureApiDocsEnabled::class],
+                'asset' => [EnsureApiDocsEnabled::class],
+                'docs' => [EnsureApiDocsEnabled::class],
+                'oauth2_callback' => [EnsureApiDocsEnabled::class],
             ],
 
             /*
