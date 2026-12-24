@@ -248,7 +248,7 @@ test.describe('05 - WEB Public Forms -> CMS Triage, RBAC Feedback/CrmLead/Submis
             await expect(followUpBtn).toBeVisible();
             await followUpBtn.click();
 
-            const followUpModal = page.locator('.rse-feedback-modal, .fi-modal-window').last();
+            const followUpModal = page.locator('.rse-feedback-modal:visible, .fi-modal-window:visible').last();
             await expect(followUpModal).toBeVisible({ timeout: 10_000 });
             await followUpModal.locator('label', { hasText: /Diproses|In Progress/i }).first().click();
             await followUpModal

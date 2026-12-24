@@ -47,7 +47,7 @@ test.describe('Patient Submissions Privacy & Strict Super Admin Follow-Up', () =
             await expect(feedbackExportButton).toBeVisible();
             await feedbackExportButton.click();
 
-            const exportModal = page.locator('.fi-modal-window').last();
+            const exportModal = page.locator('.fi-modal-window:visible').last();
             await expect(exportModal).toBeVisible();
             await expect(exportModal).toContainText(/Mode Anonim|Anonymized Mode/i);
             await page.keyboard.press('Escape');

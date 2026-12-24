@@ -19,7 +19,7 @@ test.describe('Phase 2C: Scheduled Publish, Live Preview, Dynamic Form Templates
             await expect(previewBtn).toBeVisible();
             await previewBtn.click();
 
-            const modal = page.locator('.fi-modal-window').last();
+            const modal = page.locator('.fi-modal-window:visible').last();
             await expect(modal).toBeVisible();
             await expect(modal.locator('[data-rse-preview-locale="id"]')).toBeVisible();
             await expect(modal.locator('[data-rse-preview-locale="en"]')).toBeVisible();
@@ -39,7 +39,7 @@ test.describe('Phase 2C: Scheduled Publish, Live Preview, Dynamic Form Templates
             await expect(templateBtn).toBeVisible();
             await templateBtn.click();
 
-            const modal = page.locator('.fi-modal-window').last();
+            const modal = page.locator('.fi-modal-window:visible').last();
             await expect(modal).toBeVisible();
             await expect(modal).toContainText(/Preset Template|Template Preset/i);
 

@@ -10,10 +10,13 @@ use App\Filament\Widgets\DashboardKpiOverviewWidget;
 use App\Filament\Widgets\DashboardQuestionnaireSatisfactionChartWidget;
 use App\Filament\Widgets\DashboardRecentActivityWidget;
 use App\Filament\Widgets\PatientVoiceWorkspaceWidget;
+use App\Http\Controllers\Admin\DesktopAlertFeedController;
 use App\Http\Controllers\Admin\DownloadDynamicFormUploadController;
 use App\Http\Controllers\Admin\SwitchPanelLocaleController;
 use App\Http\Middleware\EnforcePasswordChange;
 use App\Http\Middleware\SetAdminPanelLocale;
+use App\Models\User;
+use App\Services\OperationalAlertService;
 use App\Support\Theme\BrandColors;
 use App\Support\Theme\InitialsAvatarProvider;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
@@ -50,10 +53,14 @@ class AdminPanelProvider extends PanelProvider
             ->resourceEditPageRedirect('index')
             ->login()
             ->profile(CustomProfile::class, isSimple: false) // Aktifkan halaman profil (ganti password) dengan CustomProfile
+            ->databaseNotifications()
+            ->databaseNotificationsPolling(max(15, (int) config('ops_alerts.desktop_polling_seconds', 60)).'s')
             ->authenticatedRoutes(function (): void {
                 Route::post('/locale', SwitchPanelLocaleController::class)->name('locale.switch');
                 Route::get('/dynamic-form-uploads/{upload}/download', DownloadDynamicFormUploadController::class)
                     ->name('dynamic-forms.uploads.download');
+                Route::get('/ops-alerts/desktop-feed', DesktopAlertFeedController::class)
+                    ->name('ops-alerts.desktop-feed');
             })
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
@@ -81,6 +88,21 @@ class AdminPanelProvider extends PanelProvider
                     }
 
                     return view('filament.resources.dynamic-forms.styles.wizard-builder-styles')->render();
+                },
+            )
+            ->renderHook(
+                PanelsRenderHook::BODY_END,
+                static function (): string {
+                    if (! (bool) config('ops_alerts.enabled', true)) {
+                        return '';
+                    }
+
+                    $user = auth()->user();
+                    if (! $user instanceof User || ! OperationalAlertService::userCanReceiveDesktopAlerts($user)) {
+                        return '';
+                    }
+
+                    return view('filament.components.desktop-alert-bridge')->render();
                 },
             )
             ->brandName('RS Elisabeth CMS')

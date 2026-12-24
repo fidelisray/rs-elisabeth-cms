@@ -11,6 +11,7 @@ RUN apk add --no-cache \
         bash \
         curl \
         git \
+        tzdata \
         zip \
         unzip \
         libpq \
@@ -37,6 +38,8 @@ RUN apk add --no-cache \
         libxml2-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" pdo_pgsql mbstring exif pcntl bcmath gd intl zip opcache \
+    && pecl install redis \
+    && docker-php-ext-enable redis \
     && apk del --no-network .build-deps \
     && rm -rf /tmp/* /var/cache/apk/* \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \

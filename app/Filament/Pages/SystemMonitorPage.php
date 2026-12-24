@@ -6,7 +6,9 @@ namespace App\Filament\Pages;
 
 use App\Enums\AdminNavigationGroup;
 use App\Models\AuditLog;
+use App\Models\User;
 use App\Services\IntegrationTelemetryService;
+use App\Services\OperationalAlertService;
 use App\Services\WebFrontendWebhookService;
 use App\Support\ApiCacheInvalidator;
 use BackedEnum;
@@ -92,6 +94,8 @@ class SystemMonitorPage extends Page
             'online_libraries' => __('Perpustakaan Online'),
             'dynamic_forms' => __('Formulir Kuesioner Kustom'),
             'site_themes' => __('Tema Website'),
+            'lead_topics' => __('Topik Prospek'),
+            'questionnaires' => __('Kuesioner Kepuasan'),
         ];
     }
 
@@ -106,6 +110,27 @@ class SystemMonitorPage extends Page
                 ->icon(Heroicon::OutlinedArrowPath)
                 ->color('gray')
                 ->action(fn () => null),
+
+            Action::make('sendTestAlert')
+                ->label(__('Uji Notifikasi'))
+                ->icon(Heroicon::OutlinedBellAlert)
+                ->color('gray')
+                ->action(function (): void {
+                    $user = Auth::user();
+                    if (! $user instanceof User) {
+                        return;
+                    }
+
+                    app(OperationalAlertService::class)->sendDesktopTestNotification($user);
+
+                    Notification::make()
+                        ->success()
+                        ->title(__('Notifikasi uji dikirim'))
+                        ->body(__('Periksa ikon Lonceng di pojok kanan atas dan notifikasi desktop Windows bila sudah diaktifkan.'))
+                        ->send();
+
+                    $this->js("window.dispatchEvent(new CustomEvent('rse:poll-desktop-alerts'));");
+                }),
 
             Action::make('invalidateWebCache')
                 ->label(__('Invalidasi Cache Web'))

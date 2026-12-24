@@ -381,7 +381,7 @@ class GoLiveHardeningTest extends TestCase
         $this->assertInstanceOf(Carbon::class, $texts['recent_responses'][0]['submitted_at']);
     }
 
-    public function test_console_schedule_registers_all_four_production_maintenance_and_sync_jobs_in_wib(): void
+    public function test_console_schedule_registers_all_six_production_maintenance_alert_and_sync_jobs_in_wib(): void
     {
         /** @var Schedule $schedule */
         $schedule = app(Schedule::class);
@@ -392,6 +392,8 @@ class GoLiveHardeningTest extends TestCase
             'app:dynamic-forms:cleanup-uploads',
             'app:content:publish-scheduled',
             'queue:prune-failed --hours=168',
+            'app:ops:check-alerts',
+            'app:ops:prune-notifications',
         ];
 
         foreach ($expectedCommands as $commandFragment) {

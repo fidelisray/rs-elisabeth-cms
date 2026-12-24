@@ -275,4 +275,90 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
 
         errors.assertZeroErrors();
     });
+
+    test('activates Windows Desktop Notifications and fires OS toast via System Monitor Uji Notifikasi with deduplication', async ({ page }) => {
+        const errors = attachErrorTracker(page);
+
+        await page.addInitScript(() => {
+            const fired: Array<{ title: string; body: string; tag: string }> = [];
+            (window as unknown as Record<string, unknown>).__rseFiredNotifications = fired;
+
+            class MockNotification {
+                static permission: NotificationPermission = 'default';
+                static async requestPermission(): Promise<NotificationPermission> {
+                    MockNotification.permission = 'granted';
+                    return 'granted';
+                }
+                onclick: (() => void) | null = null;
+                constructor(title: string, options?: NotificationOptions) {
+                    fired.push({
+                        title,
+                        body: options?.body ?? '',
+                        tag: options?.tag ?? '',
+                    });
+                }
+                close(): void {}
+            }
+
+            Object.defineProperty(window, 'Notification', {
+                configurable: true,
+                writable: true,
+                value: MockNotification,
+            });
+        });
+
+        await page.goto('/admin/system-monitor', { waitUntil: 'networkidle' });
+        await expect(page.locator('[data-rse-desktop-alert-control]')).toBeVisible();
+
+        const enableBtn = page.locator('[data-rse-enable-desktop-alerts]');
+        await expect(enableBtn).toBeVisible();
+        await enableBtn.click();
+        await expect(enableBtn).toBeHidden();
+
+        // Tunggu polling pasca-aktivasi izin selesai agar baseline hitungan stabil lintas proyek test.
+        await page.evaluate(async () => {
+            const api = (window as unknown as Record<string, { pollNow?: () => Promise<void> }>).rseDesktopAlerts;
+            if (api?.pollNow) {
+                await api.pollNow();
+            }
+        });
+
+        const countBeforeClick = await page.evaluate(() => {
+            const list = (window as unknown as Record<string, Array<unknown>>).__rseFiredNotifications ?? [];
+            return list.length;
+        });
+
+        await page.getByRole('button', { name: /Uji Notifikasi|Test Notification/i }).click();
+
+        await expect
+            .poll(async () => {
+                return await page.evaluate(() => {
+                    const list = (window as unknown as Record<string, Array<{ title: string; body: string; tag: string }>>).__rseFiredNotifications ?? [];
+                    return list.length;
+                });
+            }, { timeout: 10_000 })
+            .toBe(countBeforeClick + 1);
+
+        const firedAfterTest = await page.evaluate(() => {
+            return (window as unknown as Record<string, Array<{ title: string; body: string; tag: string }>>).__rseFiredNotifications ?? [];
+        });
+
+        expect(firedAfterTest.some((item) => /Uji Notifikasi Operasional CMS|CMS Operational Notification Test/i.test(item.title))).toBeTruthy();
+
+        const countBeforeRepoll = firedAfterTest.length;
+        await page.evaluate(async () => {
+            const api = (window as unknown as Record<string, { pollNow?: () => Promise<void> }>).rseDesktopAlerts;
+            if (api?.pollNow) {
+                await api.pollNow();
+            }
+        });
+
+        const countAfterRepoll = await page.evaluate(() => {
+            const list = (window as unknown as Record<string, Array<unknown>>).__rseFiredNotifications ?? [];
+            return list.length;
+        });
+
+        expect(countAfterRepoll).toBe(countBeforeRepoll);
+        errors.assertZeroErrors();
+    });
 });

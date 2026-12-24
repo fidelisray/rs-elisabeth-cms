@@ -131,7 +131,7 @@ test.describe('03 - Pure UI Dynamic Form 4-Step Wizard Builder & SIMRS Doctor Im
             const previewBtnOnView = page.getByRole('button', { name: /Pratinjau Interaktif|Interactive Preview/i }).first();
             await expect(previewBtnOnView).toBeVisible({ timeout: 10_000 });
             await previewBtnOnView.click();
-            const previewModal = page.locator('.fi-modal-window').last();
+            const previewModal = page.locator('.fi-modal-window:visible').last();
             await expect(previewModal).toBeVisible({ timeout: 15_000 });
             await expect(previewModal).toContainText(formTitle);
             await page.keyboard.press('Escape');

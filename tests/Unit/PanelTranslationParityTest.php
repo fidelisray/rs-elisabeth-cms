@@ -30,6 +30,7 @@ class PanelTranslationParityTest extends TestCase
         'app/Services/Export',
         'app/Services/FeedbackService.php',
         'app/Services/IntegrationTelemetryService.php',
+        'app/Services/OperationalAlertService.php',
         'app/Services/QuestionnaireAnalyticsService.php',
         'app/Services/SurveyQrCodeService.php',
         'resources/views/filament',

@@ -92,7 +92,7 @@ async function assertTrashedRowHasOnlyTrashActions(row: Locator, label: string):
 
 async function restoreRowFromTrashedTable(page: Page, row: Locator): Promise<void> {
     await row.getByRole('button', { name: /Pulihkan|Restore/i }).first().click();
-    const modal = page.locator('.fi-modal-window').last();
+    const modal = page.locator('.fi-modal-window:visible').last();
     await expect(modal).toBeVisible({ timeout: 10_000 });
     await modal.getByRole('button', { name: /Pulihkan|Restore|Konfirmasi|Confirm/i }).first().click();
     await page.waitForLoadState('networkidle');
@@ -176,7 +176,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             const activeRow = page.locator('table tbody tr', { hasText: leadCode }).first();
             await expect(activeRow).toBeVisible({ timeout: 15_000 });
             await activeRow.getByRole('button', { name: /^(Hapus|Delete)$/i }).first().click();
-            const confirmDel = page.locator('.fi-modal-window').last();
+            const confirmDel = page.locator('.fi-modal-window:visible').last();
             await expect(confirmDel).toBeVisible({ timeout: 10_000 });
             await confirmDel.getByRole('button', { name: /^(Hapus|Delete|Ya, hapus|Confirm)$/i }).first().click();
             await page.waitForLoadState('networkidle');
@@ -226,7 +226,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
         await expect(restoredRow).toBeVisible({ timeout: 15_000 });
 
         await restoredRow.getByRole('button', { name: /Inspeksi Metadata|Inspect Metadata/i }).first().click();
-        const modal = page.locator('.fi-modal-window').last();
+        const modal = page.locator('.fi-modal-window:visible').last();
         await expect(modal).toBeVisible({ timeout: 10_000 });
 
         const modalText = await modal.innerText();
@@ -283,7 +283,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             await expect(row1).toBeVisible({ timeout: 15_000 });
 
             await row1.getByRole('button', { name: /^(Nonaktifkan|Deactivate)$/i }).first().click();
-            const deactivateModal = page.locator('.fi-modal-window').last();
+            const deactivateModal = page.locator('.fi-modal-window:visible').last();
             await expect(deactivateModal).toBeVisible();
             await Promise.all([
                 page.waitForResponse((res) => res.url().includes('/livewire') && res.request().method() === 'POST' && res.status() === 200),
@@ -300,7 +300,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             await searchTable(page, state.viewerEmail);
             const row2 = page.locator('table tbody tr', { hasText: state.viewerEmail }).first();
             await row2.getByRole('button', { name: /^(Aktifkan|Activate)$/i }).first().click();
-            const activateModal = page.locator('.fi-modal-window').last();
+            const activateModal = page.locator('.fi-modal-window:visible').last();
             await expect(activateModal).toBeVisible();
             await Promise.all([
                 page.waitForResponse((res) => res.url().includes('/livewire') && res.request().method() === 'POST' && res.status() === 200),
@@ -317,7 +317,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             await searchTable(page, state.viewerEmail);
             const row3 = page.locator('table tbody tr', { hasText: state.viewerEmail }).first();
             await row3.getByRole('button', { name: /Reset Password/i }).first().click();
-            const resetModal = page.locator('.fi-modal-window').last();
+            const resetModal = page.locator('.fi-modal-window:visible').last();
             await expect(resetModal).toBeVisible();
             await Promise.all([
                 page.waitForResponse((res) => res.url().includes('/livewire') && res.request().method() === 'POST' && res.status() === 200),
@@ -371,7 +371,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
 
             const pwAuditRow = page.locator('table tbody tr', { hasText: 'user.password_reset' }).first();
             await pwAuditRow.getByRole('button', { name: /Inspeksi Metadata|Inspect Metadata/i }).first().click();
-            const auditModal = page.locator('.fi-modal-window').last();
+            const auditModal = page.locator('.fi-modal-window:visible').last();
             await expect(auditModal).toBeVisible();
             const modalText = await auditModal.innerText();
             expect(modalText).not.toContain('123456');
@@ -544,7 +544,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             for (const item of exportPages) {
                 await page.goto(`${cfg.cmsBaseUrl}${item.path}`, { waitUntil: 'networkidle' });
                 await page.getByRole('button', { name: /Ekspor Data|Export Data/i }).first().click();
-                const modal = page.locator('.fi-modal-window').last();
+                const modal = page.locator('.fi-modal-window:visible').last();
                 await expect(modal).toBeVisible({ timeout: 10_000 });
 
                 const modalText = await modal.innerText();
@@ -820,7 +820,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             await artRow.locator('a[href*="/edit"]').first().click();
             await page.waitForLoadState('networkidle');
             await page.getByRole('button', { name: /Pratinjau di Web|Preview on Web/i }).first().click();
-            const previewModal = page.locator('.fi-modal-window').last();
+            const previewModal = page.locator('.fi-modal-window:visible').last();
             await expect(previewModal).toBeVisible({ timeout: 10_000 });
             const previewText = await previewModal.innerText();
             expect(previewText).toContain('Buka pratinjau halaman di website publik');
@@ -835,7 +835,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             expect(themesHeaderText).not.toContain('Nama Kampanye');
 
             await page.getByRole('button', { name: /Kembali ke Tema Default|Reset to Default Theme/i }).first().click();
-            const resetThemeModal = page.locator('.fi-modal-window').last();
+            const resetThemeModal = page.locator('.fi-modal-window:visible').last();
             await expect(resetThemeModal).toBeVisible({ timeout: 10_000 });
             const resetThemeText = await resetThemeModal.innerText();
             expect(resetThemeText).toContain('Jadwal tema mendatang');
@@ -846,7 +846,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             await searchTable(page, state.siteTheme.name);
             const themeRow = page.locator('table tbody tr', { hasText: state.siteTheme.name }).first();
             await themeRow.getByRole('button', { name: /Tampilkan Ulang Modal|Show Popup Again/i }).first().click();
-            const bumpModal = page.locator('.fi-modal-window').last();
+            const bumpModal = page.locator('.fi-modal-window:visible').last();
             await expect(bumpModal).toBeVisible({ timeout: 10_000 });
             const bumpText = await bumpModal.innerText();
             expect(bumpText).toContain('popup ucapan');
@@ -861,7 +861,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             const shareBtn = dfRow.getByRole('button', { name: /Tautan & QR Code|Link & QR Code/i }).first();
             await expect(shareBtn).toBeVisible({ timeout: 10_000 });
             await shareBtn.click();
-            const shareModal = page.locator('.fi-modal-window').last();
+            const shareModal = page.locator('.fi-modal-window:visible').last();
             await expect(shareModal).toBeVisible({ timeout: 10_000 });
             const shareText = await shareModal.innerText();
             expect(shareText).toContain('Alamat Halaman Web');
@@ -906,7 +906,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             // 9. Feedback detail (Sumber: Website, 0 web_public), modal Tindak Lanjut Keluhan Pasien ringkas, & Export/PDF modals non-IT
             await page.goto(`${cfg.cmsBaseUrl}/admin/feedbacks/feedback`, { waitUntil: 'networkidle' });
             await page.getByRole('button', { name: /Ekspor Data|Export Data/i }).first().click();
-            const fbExportModal = page.locator('.fi-modal-window').last();
+            const fbExportModal = page.locator('.fi-modal-window:visible').last();
             await expect(fbExportModal).toBeVisible({ timeout: 10_000 });
             const fbExportText = await fbExportModal.innerText();
             expect(fbExportText).toContain('tanpa data pribadi pasien');
@@ -942,7 +942,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
 
             await page.goto(`${cfg.cmsBaseUrl}/admin/questionnaires`, { waitUntil: 'networkidle' });
             await page.getByRole('button', { name: /Impor Baseline|Import Baseline/i }).first().click();
-            const baselineModal = page.locator('.fi-modal-window').last();
+            const baselineModal = page.locator('.fi-modal-window:visible').last();
             await expect(baselineModal).toBeVisible({ timeout: 10_000 });
             const baselineText = await baselineModal.innerText();
             expect(baselineText).toContain('Prioritas Data Langsung');
@@ -955,7 +955,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             const syncBtn = page.getByRole('button', { name: /Sinkronisasi Data Dokter|Sync Doctor Data/i }).first();
             if (await syncBtn.isVisible().catch(() => false)) {
                 await syncBtn.click();
-                const syncModal = page.locator('.fi-modal-window').last();
+                const syncModal = page.locator('.fi-modal-window:visible').last();
                 await expect(syncModal).toBeVisible({ timeout: 10_000 });
                 const syncText = await syncModal.innerText();
                 expect(syncText).toContain('dari SIMRS');

@@ -137,7 +137,7 @@ test.describe('02 - Pure UI Content Authoring across All 9 CMS Modules (Zero See
             await expect(previewBtn).toBeVisible();
             await previewBtn.click();
 
-            const previewModal = page.locator('.fi-modal-window').last();
+            const previewModal = page.locator('.fi-modal-window:visible').last();
             await expect(previewModal).toBeVisible({ timeout: 10_000 });
             const signedLink = previewModal.locator('a[href*="/preview"]').first();
             await expect(signedLink).toBeVisible({ timeout: 10_000 });

@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Models\Doctor;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -149,11 +150,61 @@ class IntegrationTelemetryService
     }
 
     /**
-     * Ringkasan read-only antrean tertahan di tabel jobs (tanpa payload mentah).
+     * Ringkasan read-only antrean tertahan lintas driver (redis atau database) tanpa payload mentah.
      *
      * @return array{total: int, webhook_count: int, oldest_age_seconds: int, oldest_at: ?string, is_stalled: bool}
      */
     public function getPendingJobsSummary(): array
+    {
+        $queueConnection = (string) config('queue.default', 'database');
+
+        if ($queueConnection === 'redis') {
+            return $this->getRedisPendingJobsSummary();
+        }
+
+        return $this->getDatabasePendingJobsSummary($queueConnection === 'sync');
+    }
+
+    /**
+     * Ringkasan 1 baris failed_jobs terbaru (tanpa payload mentah) untuk deteksi alert berkala.
+     *
+     * @return array{id: int, uuid: string, job: string, queue: string, failed_at: string, error_summary: string}|null
+     */
+    public function getLatestFailedJobSnapshot(): ?array
+    {
+        try {
+            if (! Schema::hasTable('failed_jobs')) {
+                return null;
+            }
+
+            $row = DB::table('failed_jobs')
+                ->select(['id', 'uuid', 'queue', 'payload', 'exception', 'failed_at'])
+                ->orderByDesc('id')
+                ->first();
+
+            if ($row === null) {
+                return null;
+            }
+
+            return [
+                'id' => (int) $row->id,
+                'uuid' => (string) ($row->uuid ?? '-'),
+                'job' => $this->extractJobName((string) ($row->payload ?? '')),
+                'queue' => (string) ($row->queue ?? 'default'),
+                'failed_at' => (string) ($row->failed_at ?? '-'),
+                'error_summary' => self::sanitizeMessage($this->extractFirstExceptionLine((string) ($row->exception ?? ''))),
+            ];
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Ringkasan antrean tertahan pada driver database (tabel jobs).
+     *
+     * @return array{total: int, webhook_count: int, oldest_age_seconds: int, oldest_at: ?string, is_stalled: bool}
+     */
+    private function getDatabasePendingJobsSummary(bool $isSyncQueue): array
     {
         $empty = ['total' => 0, 'webhook_count' => 0, 'oldest_age_seconds' => 0, 'oldest_at' => null, 'is_stalled' => false];
 
@@ -182,7 +233,6 @@ class IntegrationTelemetryService
 
             $age = $oldestAvailableAt > 0 ? max(0, time() - $oldestAvailableAt) : 0;
             $threshold = (int) config('web_frontend.pending_jobs_stale_seconds', 120);
-            $isSyncQueue = (string) config('queue.default', 'database') === 'sync';
 
             return [
                 'total' => $total,
@@ -194,6 +244,85 @@ class IntegrationTelemetryService
         } catch (\Throwable) {
             return $empty;
         }
+    }
+
+    /**
+     * Ringkasan antrean tertahan pada driver Redis (queues:<queue> + delayed + reserved).
+     *
+     * @return array{total: int, webhook_count: int, oldest_age_seconds: int, oldest_at: ?string, is_stalled: bool}
+     */
+    private function getRedisPendingJobsSummary(): array
+    {
+        $empty = ['total' => 0, 'webhook_count' => 0, 'oldest_age_seconds' => 0, 'oldest_at' => null, 'is_stalled' => false];
+
+        try {
+            $redisConnection = (string) config('queue.connections.redis.connection', 'default');
+            $queueName = (string) config('queue.connections.redis.queue', 'default');
+            $queueKey = 'queues:'.$queueName;
+
+            $redis = Redis::connection($redisConnection);
+            $readyCount = (int) $redis->llen($queueKey);
+            $delayedCount = (int) $redis->zcard($queueKey.':delayed');
+            $reservedCount = (int) $redis->zcard($queueKey.':reserved');
+
+            $total = $readyCount + $delayedCount + $reservedCount;
+            if ($total === 0) {
+                return $empty;
+            }
+
+            $samples = $readyCount > 0 ? (array) $redis->lrange($queueKey, 0, 49) : [];
+            $threshold = (int) config('web_frontend.pending_jobs_stale_seconds', 120);
+
+            return $this->summarizeRedisQueueSamples($total, $samples, $threshold);
+        } catch (\Throwable) {
+            return $empty;
+        }
+    }
+
+    /**
+     * Hitung metrik webhook & usia antrean dari sampel payload mentah Redis tanpa mengekspos isinya.
+     *
+     * @param  array<int, mixed>  $rawPayloads
+     * @return array{total: int, webhook_count: int, oldest_age_seconds: int, oldest_at: ?string, is_stalled: bool}
+     */
+    public function summarizeRedisQueueSamples(int $total, array $rawPayloads, int $thresholdSeconds, ?int $nowTimestamp = null): array
+    {
+        $now = $nowTimestamp ?? time();
+        $webhookCount = 0;
+        $oldestPushedAt = null;
+
+        foreach ($rawPayloads as $rawPayload) {
+            if (! is_string($rawPayload) || $rawPayload === '') {
+                continue;
+            }
+
+            if (str_contains($rawPayload, 'SendCacheInvalidationWebhookJob')) {
+                $webhookCount++;
+            }
+
+            $decoded = json_decode($rawPayload, true);
+            if (! is_array($decoded)) {
+                continue;
+            }
+
+            $pushedAt = $decoded['pushedAt'] ?? null;
+            if (is_numeric($pushedAt)) {
+                $ts = (int) floor((float) $pushedAt);
+                if ($ts > 0 && ($oldestPushedAt === null || $ts < $oldestPushedAt)) {
+                    $oldestPushedAt = $ts;
+                }
+            }
+        }
+
+        $age = $oldestPushedAt !== null ? max(0, $now - $oldestPushedAt) : 0;
+
+        return [
+            'total' => $total,
+            'webhook_count' => $webhookCount,
+            'oldest_age_seconds' => $age,
+            'oldest_at' => $oldestPushedAt !== null ? date('c', $oldestPushedAt) : null,
+            'is_stalled' => $oldestPushedAt !== null && $age >= $thresholdSeconds,
+        ];
     }
 
     /**

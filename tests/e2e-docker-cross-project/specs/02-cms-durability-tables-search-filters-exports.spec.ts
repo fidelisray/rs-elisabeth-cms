@@ -93,7 +93,7 @@ test.describe('02 - CMS Extreme Durability: 500-1000 Rows/Module Tables, Paginat
             const deleteBtn = page.getByRole('button', { name: /^(Hapus|Delete)$/i }).first();
             await expect(deleteBtn).toBeVisible();
             await deleteBtn.click();
-            const confirmModal = page.locator('.fi-modal-window').last();
+            const confirmModal = page.locator('.fi-modal-window:visible').last();
             await expect(confirmModal).toBeVisible();
             await confirmModal.getByRole('button', { name: /^(Hapus|Delete|Ya, hapus|Confirm)$/i }).first().click();
             await page.waitForURL(/\/admin\/news$/, { timeout: 25_000 });
@@ -134,7 +134,7 @@ test.describe('02 - CMS Extreme Durability: 500-1000 Rows/Module Tables, Paginat
                 .first();
             await expect(restoreBtn).toBeVisible();
             await restoreBtn.click();
-            const restoreModal = page.locator('.fi-modal-window').last();
+            const restoreModal = page.locator('.fi-modal-window:visible').last();
             await expect(restoreModal).toBeVisible();
             await restoreModal.getByRole('button', { name: /Pulihkan|Restore|Konfirmasi|Confirm/i }).first().click();
             await page.waitForLoadState('networkidle');
@@ -146,7 +146,7 @@ test.describe('02 - CMS Extreme Durability: 500-1000 Rows/Module Tables, Paginat
             const fbPdfBtn = page.getByRole('button', { name: /Laporan PDF|PDF Report/i }).first();
             await expect(fbPdfBtn).toBeVisible();
             await fbPdfBtn.click();
-            const fbPdfModal = page.locator('.fi-modal-window').last();
+            const fbPdfModal = page.locator('.fi-modal-window:visible').last();
             await expect(fbPdfModal).toBeVisible();
             await page.keyboard.press('Escape');
             await expect(fbPdfModal).toBeHidden();
@@ -154,7 +154,7 @@ test.describe('02 - CMS Extreme Durability: 500-1000 Rows/Module Tables, Paginat
             const fbExportBtn = page.getByRole('button', { name: /Ekspor Data|Export Data/i }).first();
             await expect(fbExportBtn).toBeVisible();
             await fbExportBtn.click();
-            const fbExportModal = page.locator('.fi-modal-window').last();
+            const fbExportModal = page.locator('.fi-modal-window:visible').last();
             await expect(fbExportModal).toBeVisible();
             const [fbDownload] = await Promise.all([
                 page.waitForEvent('download', { timeout: 45_000 }),
@@ -168,7 +168,7 @@ test.describe('02 - CMS Extreme Durability: 500-1000 Rows/Module Tables, Paginat
             const qPdfBtn = page.getByRole('button', { name: /Laporan PDF|PDF Report/i }).first();
             await expect(qPdfBtn).toBeVisible();
             await qPdfBtn.click();
-            const qPdfModal = page.locator('.fi-modal-window').last();
+            const qPdfModal = page.locator('.fi-modal-window:visible').last();
             await expect(qPdfModal).toBeVisible();
             await page.keyboard.press('Escape');
             await expect(qPdfModal).toBeHidden();
@@ -176,7 +176,7 @@ test.describe('02 - CMS Extreme Durability: 500-1000 Rows/Module Tables, Paginat
             const qExportBtn = page.getByRole('button', { name: /Ekspor Data|Export Data/i }).first();
             await expect(qExportBtn).toBeVisible();
             await qExportBtn.click();
-            const qExportModal = page.locator('.fi-modal-window').last();
+            const qExportModal = page.locator('.fi-modal-window:visible').last();
             await expect(qExportModal).toBeVisible();
             const [qDownload] = await Promise.all([
                 page.waitForEvent('download', { timeout: 45_000 }),

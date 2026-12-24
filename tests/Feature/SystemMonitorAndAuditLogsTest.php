@@ -346,6 +346,19 @@ class SystemMonitorAndAuditLogsTest extends TestCase
         $this->assertContains('lead_topics', ApiCacheInvalidator::modules());
         $this->assertContains('questionnaires', ApiCacheInvalidator::modules());
 
+        // Verifikasi SystemMonitorPage::moduleOptions() menyediakan opsi untuk seluruh 12 modul + 'all'
+        $moduleOptions = SystemMonitorPage::moduleOptions();
+        $this->assertArrayHasKey('lead_topics', $moduleOptions);
+        $this->assertArrayHasKey('questionnaires', $moduleOptions);
+        $this->assertCount(13, $moduleOptions);
+
+        // Verifikasi aksi header Uji Notifikasi mengirim notifikasi in-app ke akun aktif
+        $this->assertSame(0, $this->superAdmin->fresh()->unreadNotifications()->count());
+        Livewire::test(SystemMonitorPage::class)
+            ->callAction('sendTestAlert')
+            ->assertNotified('Notifikasi uji dikirim');
+        $this->assertSame(1, $this->superAdmin->fresh()->unreadNotifications()->count());
+
         // Verifikasi snapshot cache terekam via IntegrationTelemetryService
         $telemetry = app(IntegrationTelemetryService::class);
         $this->assertSame('success', $telemetry->getLastWebhookSnapshot()['status'] ?? null);

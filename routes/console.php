@@ -37,3 +37,17 @@ Schedule::command('queue:prune-failed --hours=168')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping()
     ->onOneServer();
+
+// Periksa kesehatan antrean tertahan, failed_jobs baru, dan eskalasi SLA keluhan Kritis/Tinggi tiap 15 menit.
+Schedule::command('app:ops:check-alerts')
+    ->everyFifteenMinutes()
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping()
+    ->onOneServer();
+
+// Bersihkan riwayat notifikasi in-app lama setiap Minggu pukul 03:15 WIB.
+Schedule::command('app:ops:prune-notifications')
+    ->weeklyOn(0, '03:15')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping()
+    ->onOneServer();

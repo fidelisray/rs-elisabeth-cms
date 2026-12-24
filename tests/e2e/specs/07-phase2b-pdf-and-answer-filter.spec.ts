@@ -20,7 +20,7 @@ test.describe('Phase 2B: Module Executive PDF Reports & Dynamic Form Answer-Valu
             await expect(feedbackPdfBtn).toBeVisible();
             await feedbackPdfBtn.click();
 
-            const feedbackModal = page.locator('.fi-modal-window').last();
+            const feedbackModal = page.locator('.fi-modal-window:visible').last();
             await expect(feedbackModal).toBeVisible();
             await expect(feedbackModal).toContainText(/Periode Laporan|Report Period/i);
             await expect(feedbackModal).toContainText(/Komite Mutu|Quality Committee/i);
@@ -48,7 +48,7 @@ test.describe('Phase 2B: Module Executive PDF Reports & Dynamic Form Answer-Valu
             await expect(questPdfBtn).toBeVisible();
             await questPdfBtn.click();
 
-            const questModal = page.locator('.fi-modal-window').last();
+            const questModal = page.locator('.fi-modal-window:visible').last();
             await expect(questModal).toBeVisible();
             await expect(questModal).toContainText(/Mode Laporan PDF|PDF Report Mode/i);
             await expect(questModal).toContainText(/Periode Laporan|Report Period/i);

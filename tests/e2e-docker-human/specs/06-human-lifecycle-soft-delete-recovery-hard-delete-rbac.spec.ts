@@ -180,7 +180,7 @@ test.describe('06 - Full Lifecycle Matrix: Soft-Delete, Trash Isolation, Recover
             await expect(restoreBtn).toBeVisible();
             await restoreBtn.click();
 
-            const restoreModal = sa.page.locator('.fi-modal-window').last();
+            const restoreModal = sa.page.locator('.fi-modal-window:visible').last();
             await expect(restoreModal).toBeVisible();
             await restoreModal.getByRole('button', { name: /Pulihkan|Restore|Konfirmasi|Confirm/i }).first().click();
             await sa.page.waitForLoadState('networkidle');
@@ -239,7 +239,7 @@ test.describe('06 - Full Lifecycle Matrix: Soft-Delete, Trash Isolation, Recover
             await expect(forceDeleteBtn).toBeVisible();
             await forceDeleteBtn.click();
 
-            const confirmModal = sa.page.locator('.fi-modal-window').last();
+            const confirmModal = sa.page.locator('.fi-modal-window:visible').last();
             await expect(confirmModal).toBeVisible();
             await confirmModal.getByRole('button', { name: /Hapus|Delete|Konfirmasi|Confirm/i }).first().click();
             await sa.page.waitForLoadState('networkidle');
@@ -300,7 +300,7 @@ test.describe('06 - Full Lifecycle Matrix: Soft-Delete, Trash Isolation, Recover
         await expect(forceDeleteBtn).toBeVisible();
         await forceDeleteBtn.click();
 
-        const confirmModal = page.locator('.fi-modal-window').last();
+        const confirmModal = page.locator('.fi-modal-window:visible').last();
         await expect(confirmModal).toBeVisible();
         await confirmModal.getByRole('button', { name: /Hapus|Delete|Konfirmasi|Confirm/i }).first().click();
         await page.waitForLoadState('networkidle');
@@ -352,7 +352,7 @@ test.describe('06 - Full Lifecycle Matrix: Soft-Delete, Trash Isolation, Recover
         await expect(forceDeleteBtn).toBeVisible();
         await forceDeleteBtn.click();
 
-        const confirmModal = page.locator('.fi-modal-window').last();
+        const confirmModal = page.locator('.fi-modal-window:visible').last();
         await expect(confirmModal).toBeVisible();
         await confirmModal.getByRole('button', { name: /Hapus|Delete|Konfirmasi|Confirm/i }).first().click();
         await page.waitForLoadState('networkidle');
@@ -390,7 +390,7 @@ test.describe('06 - Full Lifecycle Matrix: Soft-Delete, Trash Isolation, Recover
         await expect(forceDeleteBtn).toBeVisible();
         await forceDeleteBtn.click();
 
-        const confirmModal = page.locator('.fi-modal-window').last();
+        const confirmModal = page.locator('.fi-modal-window:visible').last();
         await expect(confirmModal).toBeVisible();
         await confirmModal.getByRole('button', { name: /Hapus|Delete|Konfirmasi|Confirm/i }).first().click();
         await page.waitForLoadState('networkidle');
@@ -431,7 +431,7 @@ test.describe('06 - Full Lifecycle Matrix: Soft-Delete, Trash Isolation, Recover
         await expect(restoreBtn).toBeVisible();
         await restoreBtn.click();
 
-        const restoreModal = page.locator('.fi-modal-window').last();
+        const restoreModal = page.locator('.fi-modal-window:visible').last();
         await expect(restoreModal).toBeVisible();
         await restoreModal.getByRole('button', { name: /Pulihkan|Restore|Konfirmasi|Confirm/i }).first().click();
         await page.waitForLoadState('networkidle');
@@ -445,7 +445,7 @@ test.describe('06 - Full Lifecycle Matrix: Soft-Delete, Trash Isolation, Recover
         const tableDeleteBtn = restoredRow.getByRole('button', { name: /^(Hapus|Delete)$/i }).first();
         await expect(tableDeleteBtn).toBeVisible();
         await tableDeleteBtn.click();
-        const delModal = page.locator('.fi-modal-window').last();
+        const delModal = page.locator('.fi-modal-window:visible').last();
         await expect(delModal).toBeVisible();
         await delModal.getByRole('button', { name: /^(Hapus|Delete|Ya, hapus|Confirm)$/i }).first().click();
         await page.waitForLoadState('networkidle');
@@ -461,7 +461,7 @@ test.describe('06 - Full Lifecycle Matrix: Soft-Delete, Trash Isolation, Recover
             .first();
         await expect(forceDeleteBtn).toBeVisible();
         await forceDeleteBtn.click();
-        const forceModal = page.locator('.fi-modal-window').last();
+        const forceModal = page.locator('.fi-modal-window:visible').last();
         await expect(forceModal).toBeVisible();
         await forceModal.getByRole('button', { name: /Hapus|Delete|Konfirmasi|Confirm/i }).first().click();
         await page.waitForLoadState('networkidle');

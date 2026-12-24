@@ -36,6 +36,7 @@ class DoctorSyncService
 
             $result = ['created' => 0, 'updated' => 0, 'unchanged' => 0, 'total' => 0, 'status' => 'failed', 'failed_specialties' => [], 'excluded_specialties' => []];
             IntegrationTelemetryService::recordDoctorSyncResult($result);
+            $this->dispatchSyncFailureAlert($result);
 
             return $result;
         }
@@ -155,7 +156,22 @@ class DoctorSyncService
         ];
 
         IntegrationTelemetryService::recordDoctorSyncResult($result);
+        if (in_array($result['status'], ['failed', 'partial'], true)) {
+            $this->dispatchSyncFailureAlert($result);
+        }
 
         return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>  $result
+     */
+    private function dispatchSyncFailureAlert(array $result): void
+    {
+        try {
+            app(OperationalAlertService::class)->notifyDoctorSyncIssue($result);
+        } catch (\Throwable) {
+            // Jangan gagalkan alur sinkronisasi SIMRS bila pengiriman alert bermasalah.
+        }
     }
 }

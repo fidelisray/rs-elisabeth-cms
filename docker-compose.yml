@@ -33,11 +33,16 @@ services:
       - APP_ENV=production
       - APP_DEBUG=false
       - LOG_LEVEL=error
-      - QUEUE_CONNECTION=database
+      - CACHE_STORE=redis
+      - QUEUE_CONNECTION=redis
+      - REDIS_HOST=rses_cms_redis
+      - REDIS_PORT=6379
     networks:
       - rses_cms_network
     depends_on:
       rses_cms_db:
+        condition: service_healthy
+      cms_redis:
         condition: service_healthy
     volumes:
       # 1. Staging area: entrypoint akan meng-copy isi /public ke sini,
@@ -82,13 +87,16 @@ services:
       - APP_DEBUG=false
       - LOG_LEVEL=error
       - DB_HOST=rses_cms_db
-      - QUEUE_CONNECTION=database
+      - CACHE_STORE=redis
+      - QUEUE_CONNECTION=redis
+      - REDIS_HOST=rses_cms_redis
+      - REDIS_PORT=6379
     command:
       [
         "php",
         "artisan",
         "queue:work",
-        "database",
+        "redis",
         "--sleep=3",
         "--tries=3",
         "--max-time=3600",
@@ -99,6 +107,8 @@ services:
       cms_app:
         condition: service_healthy
       rses_cms_db:
+        condition: service_healthy
+      cms_redis:
         condition: service_healthy
     volumes:
       - storage_data:/var/www/html/storage
@@ -128,7 +138,10 @@ services:
       - APP_DEBUG=false
       - LOG_LEVEL=error
       - DB_HOST=rses_cms_db
-      - QUEUE_CONNECTION=database
+      - CACHE_STORE=redis
+      - QUEUE_CONNECTION=redis
+      - REDIS_HOST=rses_cms_redis
+      - REDIS_PORT=6379
     command: ["php", "artisan", "schedule:work", "--no-interaction"]
     stop_grace_period: 60s
     networks:
@@ -139,6 +152,8 @@ services:
       cms_app:
         condition: service_healthy
       rses_cms_db:
+        condition: service_healthy
+      cms_redis:
         condition: service_healthy
 
   # ---------------------------------------------------------
@@ -250,6 +265,42 @@ services:
       retries: 5
       start_period: 10s
 
+  # ---------------------------------------------------------
+  # 4. REDIS 7 (Cache Store, Rate Limiter, Scheduler Locks, & Queue)
+  # ---------------------------------------------------------
+  cms_redis:
+    image: redis:7-alpine
+    container_name: rses_cms_redis
+    restart: unless-stopped
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+    environment:
+      TZ: Asia/Jakarta
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    # volatile-lru hanya menggusur key ber-TTL (cache & rate limit) dan tidak pernah
+    # menggusur antrean queue atau kunci versi Cache::forever. AOF menjaga antrean tetap aman.
+    # Mengaktifkan --requirepass otomatis bila REDIS_PASSWORD terisi (bukan kosong/null).
+    command:
+      - "sh"
+      - "-c"
+      - 'if [ -n "$$REDIS_PASSWORD" ] && [ "$$REDIS_PASSWORD" != "null" ]; then exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory 192mb --maxmemory-policy volatile-lru --appendonly yes --appendfsync everysec; else exec redis-server --maxmemory 192mb --maxmemory-policy volatile-lru --appendonly yes --appendfsync everysec; fi'
+    volumes:
+      - rses_cms_redis_data:/data
+    networks:
+      - rses_cms_network
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'if [ -n "$$REDIS_PASSWORD" ] && [ "$$REDIS_PASSWORD" != "null" ]; then redis-cli --no-auth-warning -a "$$REDIS_PASSWORD" ping | grep -q PONG; else redis-cli ping | grep -q PONG; fi',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
 networks:
   rses_cms_network:
     driver: bridge
@@ -258,5 +309,6 @@ volumes:
   rses_cms_db_data:
     name: rses_cms_db_data
     external: true
+  rses_cms_redis_data:
   public_assets: # Shared public folder antara cms_app dan cms_nginx
   storage_data: # Laravel storage persistence (logs, framework cache, dll)

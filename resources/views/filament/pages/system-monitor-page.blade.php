@@ -219,6 +219,43 @@
             font-size: 0.875rem;
             color: var(--rse-text-secondary);
         }
+
+        .rse-sm-desktop-alert-box {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.75rem 0.875rem;
+            border-radius: 0.625rem;
+            background-color: var(--rse-surface-muted);
+            border: 1px solid var(--rse-border-subtle);
+        }
+
+        .rse-sm-desktop-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 2.75rem;
+            padding: 0.5rem 0.9375rem;
+            border-radius: 0.5rem;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: var(--rse-brand-accent-text, #ffffff);
+            background-color: var(--rse-brand-accent, #0f766e);
+            border: 1px solid var(--rse-brand-accent, #0f766e);
+            cursor: pointer;
+            transition: background-color 150ms ease;
+        }
+
+        .rse-sm-desktop-btn:hover {
+            background-color: var(--rse-brand-accent-hover, #115e59);
+        }
+
+        .rse-sm-desktop-btn:focus-visible {
+            outline: 2px solid var(--rse-brand-focus, #0f766e);
+            outline-offset: 2px;
+        }
     </style>
 
     <div class="rse-sm-root" data-rse-system-monitor>
@@ -377,6 +414,62 @@
 
                 <div class="rse-sm-note">
                     {{ __('Pembersihan unggahan sementara formulir berjalan otomatis setiap 02:30 WIB.') }}
+                </div>
+
+                <div
+                    class="rse-sm-desktop-alert-box"
+                    data-rse-desktop-alert-control
+                    x-data="{
+                        state: window.rseDesktopAlerts ? window.rseDesktopAlerts.getState() : ('Notification' in window ? (window.isSecureContext ? Notification.permission : 'insecure') : 'unsupported'),
+                        async enable() {
+                            if (window.rseDesktopAlerts) {
+                                this.state = await window.rseDesktopAlerts.requestPermission();
+                            }
+                        }
+                    }"
+                    x-on:rse:desktop-alert-state-changed.window="state = $event.detail.state"
+                >
+                    <div>
+                        <div style="font-size: 0.8125rem; font-weight: 600; color: var(--rse-text);">
+                            {{ __('Notifikasi Desktop Windows') }}
+                        </div>
+                        <div style="font-size: 0.75rem; color: var(--rse-text-secondary); margin-top: 0.125rem;">
+                            <span x-cloak x-show="state === 'granted'">{{ __('Aktif. Alert akan muncul di Windows saat tab panel terbuka.') }}</span>
+                            <span x-cloak x-show="state === 'default'">{{ __('Belum diaktifkan pada browser ini.') }}</span>
+                            <span x-cloak x-show="state === 'denied'">{{ __('Diblokir di pengaturan izin browser.') }}</span>
+                            <span x-cloak x-show="state === 'insecure'">{{ __('Otomatis tersedia saat panel dibuka melalui HTTPS.') }}</span>
+                            <span x-cloak x-show="state === 'unsupported'">{{ __('Browser tidak mendukung notifikasi desktop.') }}</span>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="rse-sm-desktop-btn"
+                        x-cloak
+                        x-show="state === 'default'"
+                        x-on:click="enable()"
+                        data-rse-enable-desktop-alerts
+                    >
+                        {{ __('Aktifkan Notifikasi Desktop') }}
+                    </button>
+
+                    <span
+                        class="rse-sm-badge rse-sm-badge--success"
+                        x-cloak
+                        x-show="state === 'granted'"
+                    >
+                        {{ __('Aktif') }}
+                    </span>
+
+                    <span
+                        class="rse-sm-badge rse-sm-badge--warning"
+                        x-cloak
+                        x-show="state === 'denied' || state === 'insecure' || state === 'unsupported'"
+                    >
+                        <span x-cloak x-show="state === 'denied'">{{ __('Diblokir Browser') }}</span>
+                        <span x-cloak x-show="state === 'insecure'">{{ __('Memerlukan HTTPS') }}</span>
+                        <span x-cloak x-show="state === 'unsupported'">{{ __('Tidak Didukung') }}</span>
+                    </span>
                 </div>
                 @if ($pendingStalled)
                     <div class="rse-sm-note" role="alert">

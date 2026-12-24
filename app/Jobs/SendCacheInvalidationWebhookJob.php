@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Services\OperationalAlertService;
 use App\Services\WebFrontendWebhookService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -122,6 +123,16 @@ class SendCacheInvalidationWebhookJob implements ShouldQueue
             'slug' => $this->slug,
             'exception' => $exception->getMessage(),
         ]);
+
+        try {
+            app(OperationalAlertService::class)->notifyWebhookFailure(
+                module: $this->module,
+                event: $this->event,
+                errorSummary: $exception->getMessage(),
+            );
+        } catch (\Throwable) {
+            // Pastikan handler failed() tidak melempar pengecualian sekunder.
+        }
     }
 
     private function isSupersededByNewerInvalidation(): bool

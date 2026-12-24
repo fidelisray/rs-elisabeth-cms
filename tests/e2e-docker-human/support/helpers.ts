@@ -254,7 +254,7 @@ export async function softDeleteFromEditPage(
     await expect(deleteBtn).toBeVisible({ timeout: 15_000 });
     await deleteBtn.click();
 
-    const confirmModal = page.locator('.fi-modal-window').last();
+    const confirmModal = page.locator('.fi-modal-window:visible').last();
     await expect(confirmModal).toBeVisible({ timeout: 10_000 });
     await Promise.all([
         page.waitForURL((u) => expectedListPathRegex.test(u.pathname), { timeout: 25_000 }),

@@ -191,7 +191,7 @@ test.describe('Dynamic Forms 4-Step Wizard, Preview & Share QR Modal', () => {
         await expect(shareButton).toBeVisible();
         await shareButton.click();
 
-        const modal = page.locator('.fi-modal-window').last();
+        const modal = page.locator('.fi-modal-window:visible').last();
         await expect(modal).toBeVisible();
         await expect(modal).toContainText('/formulir/survei-kepuasan-e2e');
         await expect(modal.locator('svg, img').first()).toBeVisible();
