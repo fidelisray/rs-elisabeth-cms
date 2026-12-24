@@ -30,3 +30,10 @@ Schedule::command('app:content:publish-scheduled')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping()
     ->onOneServer();
+
+// Bersihkan catatan failed_jobs yang lebih lama dari 7 hari setiap Minggu pukul 03:00 WIB.
+Schedule::command('queue:prune-failed --hours=168')
+    ->weeklyOn(0, '03:00')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping()
+    ->onOneServer();

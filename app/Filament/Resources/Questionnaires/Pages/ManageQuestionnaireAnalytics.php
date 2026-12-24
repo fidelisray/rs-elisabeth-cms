@@ -280,8 +280,10 @@ class ManageQuestionnaireAnalytics extends Page
                     $yearEnd = Carbon::create($this->year, 12, 31, 23, 59, 59, $timezone);
 
                     $query = QuestionnaireResponse::query()
-                        ->whereRaw('COALESCE(submitted_at, created_at) >= ?', [$yearStart->toDateTimeString()])
-                        ->whereRaw('COALESCE(submitted_at, created_at) <= ?', [$yearEnd->toDateTimeString()]);
+                        ->whereBetween('submitted_at', [
+                            $yearStart->toDateTimeString(),
+                            $yearEnd->toDateTimeString(),
+                        ]);
 
                     $selectedUnit = $this->unit === 'all' ? null : $this->unit;
                     if ($selectedUnit !== null) {

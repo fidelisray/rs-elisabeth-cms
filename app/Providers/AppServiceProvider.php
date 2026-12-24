@@ -11,6 +11,7 @@ use Filament\Forms\Components\Field;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Spatie\Translatable\Facades\Translatable;
@@ -45,6 +46,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Kunci keras perintah DB destruktif (migrate:fresh, db:wipe, dll.) bila diaktifkan di produksi.
+        DB::prohibitDestructiveCommands((bool) config('database.prohibit_destructive', false));
+
         // Guardrail non-produksi: tangkap N+1 query & typo mass-assignment saat dev/testing tanpa mengganggu produksi.
         $strictModels = ! $this->app->isProduction();
         Model::preventLazyLoading($strictModels);

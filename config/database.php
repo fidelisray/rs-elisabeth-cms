@@ -21,6 +21,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Prohibit Destructive Artisan Commands
+    |--------------------------------------------------------------------------
+    |
+    | Aktifkan (true) pada server produksi setelah Go-Live (Schema Freeze) untuk
+    | memblokir db:wipe, migrate:fresh, migrate:refresh, migrate:reset, dan
+    | migrate:rollback di level framework.
+    |
+    */
+
+    'prohibit_destructive' => filter_var(env('DB_PROHIBIT_DESTRUCTIVE', false), FILTER_VALIDATE_BOOLEAN),
+
+    /*
+    |--------------------------------------------------------------------------
     | Database Connections
     |--------------------------------------------------------------------------
     |

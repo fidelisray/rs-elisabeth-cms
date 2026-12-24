@@ -20,6 +20,7 @@ spl_autoload_register(function ($class) {
 }, true, true);
 
 use App\Http\Middleware\SetCmsApiLocale;
+use App\Http\Middleware\SynchronizeForwardedHttps;
 use App\Http\Middleware\ThrottleCmsApiByIp;
 use App\Http\Middleware\VerifyCmsHmacSignature;
 use Illuminate\Auth\AuthenticationException;
@@ -40,6 +41,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Selaraskan X-Forwarded-Scheme (OpenResty) dan Host-Aware HTTPS sesudah TrustProxies.
+        $middleware->append(SynchronizeForwardedHttps::class);
+
         // Daftarkan alias untuk middleware API Key CMS
         $middleware->alias([
             'verifyCmsHmac' => VerifyCmsHmacSignature::class,

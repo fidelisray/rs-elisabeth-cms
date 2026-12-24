@@ -14,10 +14,15 @@ use App\Services\DynamicForm\DynamicFormLogicEvaluator;
 use App\Services\DynamicForm\DynamicFormVersionService;
 use Filament\Facades\Filament;
 use Filament\FontProviders\LocalFontProvider;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpFoundation\Cookie;
 use Tests\TestCase;
 
 class GoLiveHardeningTest extends TestCase
@@ -374,5 +379,186 @@ class GoLiveHardeningTest extends TestCase
         $this->assertCount(15, $texts['recent_responses']);
         $this->assertSame('Komentar responden #200', $texts['recent_responses'][0]['value']);
         $this->assertInstanceOf(Carbon::class, $texts['recent_responses'][0]['submitted_at']);
+    }
+
+    public function test_console_schedule_registers_all_four_production_maintenance_and_sync_jobs_in_wib(): void
+    {
+        /** @var Schedule $schedule */
+        $schedule = app(Schedule::class);
+        $events = collect($schedule->events());
+
+        $expectedCommands = [
+            'dokter:refresh',
+            'app:dynamic-forms:cleanup-uploads',
+            'app:content:publish-scheduled',
+            'queue:prune-failed --hours=168',
+        ];
+
+        foreach ($expectedCommands as $commandFragment) {
+            $event = $events->first(
+                static fn ($e): bool => is_string($e->command) && str_contains($e->command, $commandFragment),
+            );
+
+            $this->assertNotNull($event, "Scheduled command '{$commandFragment}' must be registered.");
+            $this->assertSame('Asia/Jakarta', $event->timezone);
+            $this->assertTrue($event->withoutOverlapping);
+            $this->assertTrue($event->onOneServer);
+        }
+    }
+
+    public function test_application_queries_do_not_use_non_sargable_coalesce_on_submitted_at(): void
+    {
+        $offenders = [];
+
+        foreach (File::allFiles(app_path()) as $file) {
+            if ($file->getExtension() !== 'php') {
+                continue;
+            }
+
+            $contents = File::get($file->getPathname());
+            if (preg_match('/COALESCE\s*\(\s*submitted_at/i', $contents) === 1) {
+                $offenders[] = $file->getRelativePathname();
+            }
+        }
+
+        $this->assertSame([], $offenders, 'Non-sargable COALESCE(submitted_at, ...) found in: '.implode(', ', $offenders));
+    }
+
+    public function test_openresty_forwarded_scheme_and_host_aware_https_protect_domain_while_allowing_lan_ip_access(): void
+    {
+        Route::middleware('web')->get('/_test/https-probe', static function (Request $request) {
+            return response()->json([
+                'is_secure' => $request->isSecure(),
+                'scheme' => $request->getScheme(),
+                'host' => $request->getHost(),
+                'generated_url' => url('/admin/login'),
+            ]);
+        });
+
+        $findSessionCookie = static function (array $cookies, string $cookieName): ?Cookie {
+            foreach ($cookies as $cookie) {
+                if ($cookie instanceof Cookie && $cookie->getName() === $cookieName) {
+                    return $cookie;
+                }
+            }
+
+            return null;
+        };
+
+        $sessionCookieName = (string) config('session.cookie');
+        config([
+            'app.url' => 'https://cms.rs-elisabeth.com',
+            'session.secure' => null,
+            'trustedproxy.proxies' => '127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16',
+            'trustedproxy.force_https' => false,
+        ]);
+
+        // 1. OpenResty terpercaya mengirim X-Forwarded-Scheme: https (termasuk saat X-Forwarded-Proto masih http).
+        $openRestyResponse = $this->flushHeaders()
+            ->withServerVariables(['REMOTE_ADDR' => '172.17.12.1'])
+            ->get('http://cms.rs-elisabeth.com/_test/https-probe', [
+                'Host' => 'cms.rs-elisabeth.com',
+                'X-Forwarded-Proto' => 'http',
+                'X-Forwarded-Scheme' => 'https',
+            ])
+            ->assertOk()
+            ->assertExactJson([
+                'is_secure' => true,
+                'scheme' => 'https',
+                'host' => 'cms.rs-elisabeth.com',
+                'generated_url' => 'https://cms.rs-elisabeth.com/admin/login',
+            ]);
+
+        $openRestyCookie = $findSessionCookie($openRestyResponse->headers->getCookies(), $sessionCookieName);
+        $this->assertNotNull($openRestyCookie);
+        $this->assertTrue($openRestyCookie->isSecure());
+
+        // 2. Host-Aware APP_FORCE_HTTPS=true: domain produksi memaksa HTTPS & cookie Secure meski header proxy kosong.
+        config(['trustedproxy.force_https' => true]);
+
+        $domainResponse = $this->flushHeaders()
+            ->withServerVariables(['REMOTE_ADDR' => '172.17.12.1'])
+            ->get('http://cms.rs-elisabeth.com/_test/https-probe', [
+                'Host' => 'cms.rs-elisabeth.com',
+            ])
+            ->assertOk()
+            ->assertExactJson([
+                'is_secure' => true,
+                'scheme' => 'https',
+                'host' => 'cms.rs-elisabeth.com',
+                'generated_url' => 'https://cms.rs-elisabeth.com/admin/login',
+            ]);
+
+        $domainCookie = $findSessionCookie($domainResponse->headers->getCookies(), $sessionCookieName);
+        $this->assertNotNull($domainCookie);
+        $this->assertTrue($domainCookie->isSecure());
+
+        // 3. Akses langsung via IP LAN server (172.17.12.3:2302) tetap HTTP tanpa cookie Secure & tanpa kebocoran forceScheme.
+        $lanResponse = $this->flushHeaders()
+            ->withServerVariables(['REMOTE_ADDR' => '172.17.12.50'])
+            ->get('http://172.17.12.3:2302/_test/https-probe', [
+                'Host' => '172.17.12.3:2302',
+            ])
+            ->assertOk()
+            ->assertExactJson([
+                'is_secure' => false,
+                'scheme' => 'http',
+                'host' => '172.17.12.3',
+                'generated_url' => 'http://172.17.12.3:2302/admin/login',
+            ]);
+
+        $lanCookie = $findSessionCookie($lanResponse->headers->getCookies(), $sessionCookieName);
+        $this->assertNotNull($lanCookie);
+        $this->assertFalse($lanCookie->isSecure());
+
+        // 4. Healthcheck localhost tetap HTTP walau APP_FORCE_HTTPS=true.
+        $this->flushHeaders()
+            ->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->get('http://localhost/_test/https-probe')
+            ->assertOk()
+            ->assertExactJson([
+                'is_secure' => false,
+                'scheme' => 'http',
+                'host' => 'localhost',
+                'generated_url' => 'http://localhost/admin/login',
+            ]);
+
+        // 5. Klien eksternal tidak terpercaya memalsukan X-Forwarded-Scheme & X-Forwarded-Host harus diabaikan.
+        $spoofedResponse = $this->flushHeaders()
+            ->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])
+            ->get('http://172.17.12.3:2302/_test/https-probe', [
+                'Host' => '172.17.12.3:2302',
+                'X-Forwarded-Host' => 'cms.rs-elisabeth.com',
+                'X-Forwarded-Scheme' => 'https',
+                'X-Forwarded-Proto' => 'https',
+            ])
+            ->assertOk()
+            ->assertExactJson([
+                'is_secure' => false,
+                'scheme' => 'http',
+                'host' => '172.17.12.3',
+                'generated_url' => 'http://172.17.12.3:2302/admin/login',
+            ]);
+
+        $spoofedCookie = $findSessionCookie($spoofedResponse->headers->getCookies(), $sessionCookieName);
+        $this->assertNotNull($spoofedCookie);
+        $this->assertFalse($spoofedCookie->isSecure());
+    }
+
+    public function test_destructive_database_commands_can_be_prohibited_for_production_schema_freeze(): void
+    {
+        $this->assertFalse((bool) config('database.prohibit_destructive'));
+
+        DB::prohibitDestructiveCommands(true);
+
+        try {
+            $exitCode = Artisan::call('db:wipe', ['--force' => true]);
+            $output = Artisan::output();
+
+            $this->assertSame(1, $exitCode);
+            $this->assertStringContainsString('prohibited', strtolower($output));
+        } finally {
+            DB::prohibitDestructiveCommands(false);
+        }
     }
 }

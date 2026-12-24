@@ -20,12 +20,15 @@ services:
     container_name: rses_cms_app
     restart: unless-stopped
     mem_limit: 1536m
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
     env_file:
       - .env
     environment:
       # Override critical settings untuk production
       # Nilai ini mengoverride apapun yang ada di .env
+      - TZ=Asia/Jakarta
       - DB_HOST=rses_cms_db
       - APP_ENV=production
       - APP_DEBUG=false
@@ -65,6 +68,8 @@ services:
     container_name: rses_cms_worker
     restart: unless-stopped
     mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
     user: "www-data"
     init: true
@@ -72,6 +77,7 @@ services:
     env_file:
       - .env
     environment:
+      - TZ=Asia/Jakarta
       - APP_ENV=production
       - APP_DEBUG=false
       - LOG_LEVEL=error
@@ -109,12 +115,15 @@ services:
     container_name: rses_cms_scheduler
     restart: unless-stopped
     mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
     user: "www-data"
     init: true
     env_file:
       - .env
     environment:
+      - TZ=Asia/Jakarta
       - APP_ENV=production
       - APP_DEBUG=false
       - LOG_LEVEL=error
@@ -140,9 +149,13 @@ services:
     container_name: rses_cms_nginx
     restart: unless-stopped
     mem_limit: 128m
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
+    environment:
+      - TZ=Asia/Jakarta
     ports:
-      - "2302:80"
+      - "${CMS_HTTP_BIND:-0.0.0.0}:2302:80"
     networks:
       - rses_cms_network
     depends_on:
@@ -177,14 +190,52 @@ services:
     image: postgres:15-alpine
     container_name: rses_cms_db
     restart: unless-stopped
-    mem_limit: 1024m
+    mem_limit: 2048m
+    shm_size: 256m
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
     stop_grace_period: 60s
+    # Tuning produksi PostgreSQL 15 untuk server Ubuntu 8 GB (container DB 2 GB, SSD)
+    # dengan workload campuran (analitik + sessions/cache/jobs) agar bebas MVCC bloat.
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=512MB"
+      - "-c"
+      - "effective_cache_size=1536MB"
+      - "-c"
+      - "work_mem=8MB"
+      - "-c"
+      - "maintenance_work_mem=128MB"
+      - "-c"
+      - "max_connections=100"
+      - "-c"
+      - "random_page_cost=1.1"
+      - "-c"
+      - "effective_io_concurrency=200"
+      - "-c"
+      - "wal_buffers=16MB"
+      - "-c"
+      - "min_wal_size=256MB"
+      - "-c"
+      - "max_wal_size=1GB"
+      - "-c"
+      - "checkpoint_completion_target=0.9"
+      - "-c"
+      - "autovacuum_naptime=30s"
+      - "-c"
+      - "autovacuum_vacuum_scale_factor=0.05"
+      - "-c"
+      - "autovacuum_analyze_scale_factor=0.02"
+      - "-c"
+      - "log_min_duration_statement=500"
     # SECURITY: Port 5432 TIDAK di-expose ke jaringan host di production (jangan bind 0.0.0.0:5432).
     # cms_app bisa connect via nama service 'rses_cms_db' dalam Docker network.
     # Untuk akses GUI (DBeaver/TablePlus/pgAdmin) via SSH Tunnel atau loopback lokal,
     # gunakan override: docker compose -f docker-compose.yml -f docker-compose.db-tunnel.yml up -d rses_cms_db
     environment:
+      TZ: Asia/Jakarta
       POSTGRES_DB: ${DB_DATABASE}
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_PASSWORD: ${DB_PASSWORD}

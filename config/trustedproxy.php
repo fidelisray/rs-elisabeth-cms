@@ -14,4 +14,14 @@ return [
     'proxies' => is_string($rawProxies) && trim($rawProxies) !== ''
         ? trim($rawProxies)
         : null,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Host-Aware HTTPS Enforcement
+    |--------------------------------------------------------------------------
+    | Aktifkan (true) di produksi di belakang OpenResty / Reverse Proxy HTTPS.
+    | Memaksa skema HTTPS pada domain publik, namun tetap mengizinkan akses HTTP
+    | darurat lewat IP LAN server atau localhost tanpa memicu lockout CSRF 419.
+    */
+    'force_https' => filter_var(env('APP_FORCE_HTTPS', false), FILTER_VALIDATE_BOOLEAN),
 ];
