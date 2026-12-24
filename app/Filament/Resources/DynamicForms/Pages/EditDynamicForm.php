@@ -77,7 +77,7 @@ class EditDynamicForm extends EditRecord
                 : __('Versi Aktif saat ini: v:version (0 respons). Perubahan pertanyaan akan langsung memperbarui versi aktif ini saat disimpan.', ['version' => $published->version_number]);
         }
 
-        return __('Formulir masih berstatus Draf dan belum tampil pada Web Frontend.');
+        return __('Formulir masih berstatus Draf dan belum tampil di situs web.');
     }
 
     protected function getHeaderActions(): array

@@ -1,11 +1,12 @@
 @php
     use App\Filament\Resources\CrmLeads\Support\CrmLeadPresenter;
+    use App\Filament\Support\SubmissionSourcePresenter;
 
     /** @var \App\Models\CrmLead $record */
     $status = $record->statusEnum();
     $initials = CrmLeadPresenter::initials($record);
     $arrivedAt = CrmLeadPresenter::formatDateTime($record->submitted_at ?? $record->created_at) ?? '-';
-    $channel = filled($record->source_channel) ? (string) $record->source_channel : 'web_public';
+    $channel = SubmissionSourcePresenter::label(filled($record->source_channel) ? (string) $record->source_channel : 'web_public');
 @endphp
 
 <header class="rse-lead-header" data-rse-lead-header>

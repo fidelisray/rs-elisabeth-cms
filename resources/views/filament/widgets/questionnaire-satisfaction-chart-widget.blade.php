@@ -678,7 +678,7 @@
                                         {{ __('Alamat website publik belum diaktifkan. Hubungi Tim IT agar tautan dan QR Code siap cetak dapat dibuat otomatis.') }}
                                     </p>
                                     <p style="margin: 8px 0 0; font-family: ui-monospace, monospace; font-size: 0.75rem;">
-                                        {{ __('Jalur survei unit') }}: {{ $activeQrUnit['relative_path'] }}?source=qr_barcode
+                                        {{ __('Jalur survei unit') }}: {{ $activeQrUnit['relative_path'] }}
                                     </p>
                                 </div>
                             @endif

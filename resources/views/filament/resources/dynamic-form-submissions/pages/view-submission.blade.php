@@ -122,7 +122,7 @@
                     @if ($orphanItems !== [])
                         <section class="rse-dfs-card" data-rse-submission-orphans>
                             <div class="rse-dfs-card-head">
-                                <h2 class="rse-dfs-card-title">{{ __('Jawaban Tambahan (Kunci Arsip)') }}</h2>
+                                <h2 class="rse-dfs-card-title">{{ __('Jawaban Tambahan (Versi Sebelumnya)') }}</h2>
                             </div>
                             <div class="rse-dfs-items">
                                 @foreach ($orphanItems as $item)
@@ -223,7 +223,7 @@
 
                         <div class="rse-dfs-kv-row">
                             <dt class="rse-dfs-kv-label">{{ __('Sumber') }}</dt>
-                            <dd class="rse-dfs-kv-val">{{ filled($submission->source) ? $submission->source : '-' }}</dd>
+                            <dd class="rse-dfs-kv-val">{{ \App\Filament\Support\SubmissionSourcePresenter::label($submission->source) }}</dd>
                         </div>
 
                         <div class="rse-dfs-kv-row">

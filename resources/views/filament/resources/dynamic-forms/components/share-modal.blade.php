@@ -284,7 +284,7 @@
     <div class="rse-share-status-card">
         <div style="min-width: 0; flex: 1 1 14rem;">
             <p style="font-size: 0.75rem; font-weight: 600; color: var(--rse-s-text-secondary); margin: 0 0 0.25rem;">
-                {{ __('Path Web Publik') }}
+                {{ __('Alamat Halaman Web') }}
             </p>
             <p style="font-size: 0.875rem; font-weight: 700; margin: 0; overflow-wrap: anywhere;">
                 {{ $relativeWebPath }}
@@ -330,7 +330,7 @@
                         {{ __('Link Publik Umum') }}
                     </label>
                     <p style="font-size: 0.75rem; color: var(--rse-s-text-secondary); margin: 0 0 0.625rem;">
-                        {!! __('Cocok dibagikan ke WhatsApp, situs web, atau pengumuman. Tercatat sebagai sumber :source.', ['source' => '<code>web_public</code>']) !!}
+                        {{ __('Cocok dibagikan ke WhatsApp, situs web, atau pengumuman. Tercatat sebagai sumber Website.') }}
                     </p>
                     <input
                         id="rse-share-public-url"
@@ -375,7 +375,7 @@
                         {{ __('Link QR Code') }}
                     </label>
                     <p style="font-size: 0.75rem; color: var(--rse-s-text-secondary); margin: 0 0 0.625rem;">
-                        {!! __('Otomatis tersemat pada gambar QR Code untuk membedakan pemindaian cetak. Tercatat sebagai sumber :source.', ['source' => '<code>qr_barcode</code>']) !!}
+                        {{ __('Otomatis tersemat pada gambar QR Code untuk membedakan pemindaian cetak. Tercatat sebagai sumber QR Code.') }}
                     </p>
                     <input
                         id="rse-share-qr-url"
@@ -421,7 +421,7 @@
                     {{ __('Pratinjau QR Code') }}
                 </p>
                 <p style="font-size: 0.75rem; color: var(--rse-s-text-secondary); margin: 0.25rem 0 0;">
-                    {!! __('Mengarah ke tautan :query', ['query' => '<code>?source=qr_barcode</code>']) !!}
+                    {{ __('Pindai untuk membuka formulir langsung dari ponsel pasien.') }}
                 </p>
 
                 <div class="rse-share-qr-frame">
@@ -435,7 +435,7 @@
                 </div>
 
                 <p style="font-size: 0.75rem; color: var(--rse-s-text-secondary); margin: 0;">
-                    {{ __('Koreksi kesalahan Level M, Quiet Zone 4. Gunakan tombol unduhan di bagian bawah untuk berkas cetak PNG (~1000px) atau vektor SVG.') }}
+                    {{ __('Siap cetak untuk poster atau kartu. Gunakan tombol di bawah untuk mengunduh gambar PNG atau format SVG.') }}
                 </p>
             </div>
         </div>

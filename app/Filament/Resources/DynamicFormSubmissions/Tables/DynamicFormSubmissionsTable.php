@@ -131,7 +131,7 @@ class DynamicFormSubmissionsTable
                             }),
 
                         Select::make('field_key')
-                            ->label(__('Pertanyaan / Field'))
+                            ->label(__('Pertanyaan'))
                             ->options(function (Get $get): array {
                                 $form = self::resolveForm($get('form_id'));
                                 if (! $form) {

@@ -70,7 +70,7 @@ class DynamicFormLivePreview extends Component
 
         if ($customSchema !== null) {
             $this->schema = $customSchema;
-            $this->sourceLabel = __('Skema Editor');
+            $this->sourceLabel = __('Draf Editor');
             if (array_key_exists('description', $customSchema)) {
                 $this->formDescription = app(DynamicFormHtmlSanitizer::class)->sanitize($customSchema['description']);
             }

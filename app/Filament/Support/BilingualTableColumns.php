@@ -55,12 +55,12 @@ final class BilingualTableColumns
                 }
 
                 if ($status['state'] === 'partial') {
-                    return __('Field opsional belum lengkap: :fields', [
+                    return __('Kolom opsional belum lengkap: :fields', [
                         'fields' => implode(', ', $status['missing_optional']),
                     ]);
                 }
 
-                return __('Field wajib belum lengkap: :fields', [
+                return __('Kolom wajib belum lengkap: :fields', [
                     'fields' => implode(', ', $status['missing_required']),
                 ]);
             });

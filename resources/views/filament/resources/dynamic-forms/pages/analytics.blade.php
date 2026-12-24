@@ -230,8 +230,15 @@
                     <select id="dfa-version" class="rse-dfa-input" wire:model.live="versionFilter">
                         <option value="all">{{ __('Semua Versi (Gabung pertanyaan yang sama)') }}</option>
                         @foreach ($versions as $ver)
+                            @php
+                                $verStatusLabel = match ((string) $ver->status) {
+                                    'published' => __('Tayang'),
+                                    'archived' => __('Diarsipkan'),
+                                    default => __('Draf'),
+                                };
+                            @endphp
                             <option value="{{ $ver->id }}">
-                                {{ __('Versi v:version (:status)', ['version' => $ver->version_number, 'status' => strtoupper($ver->status)]) }}
+                                {{ __('Versi v:version (:status)', ['version' => $ver->version_number, 'status' => $verStatusLabel]) }}
                             </option>
                         @endforeach
                     </select>
@@ -340,7 +347,7 @@
 
                     @if (! empty($activeAnswerFilterLabel))
                         <div class="rse-dfa-segment-banner" role="status">
-                            <span>{{ __('Segmen Drill-Down Aktif:') }} {{ $activeAnswerFilterLabel }}</span>
+                            <span>{{ __('Filter Jawaban Aktif:') }} {{ $activeAnswerFilterLabel }}</span>
                             <button type="button" wire:click="clearAnswerFilter" class="rse-dfa-btn" style="min-height: 44px; padding: 0.375rem 0.875rem; font-size: 0.8125rem;">
                                 {{ __('Hapus Filter Jawaban') }}
                             </button>
@@ -406,7 +413,7 @@
                         {{ __('Belum ada respons masuk untuk formulir ini.') }}
                     </p>
                     <p style="font-size: 0.875rem; color: var(--rse-a-text-secondary); margin: 0 0 1rem;">
-                        {{ __('Publikasikan form agar Web Frontend dapat mulai menerima pengisian.') }}
+                        {{ __('Publikasikan formulir agar pasien dapat mulai mengisi melalui situs web.') }}
                     </p>
                     <a href="{{ \App\Filament\Resources\DynamicForms\DynamicFormResource::getUrl('edit', ['record' => $formRecord]) }}" class="rse-dfa-btn">
                         {{ __('Periksa Pengaturan & Publikasi Form') }}
@@ -419,7 +426,7 @@
                     <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--rse-a-divider);">
                         <div>
                             <p style="font-size: 0.75rem; font-weight: 600; color: var(--rse-a-text-secondary); margin: 0 0 0.125rem;">
-                                {{ $question['section_title'] }} · {{ $question['type_label'] }} ({{ $question['field_key'] }})
+                                {{ $question['section_title'] }} · {{ $question['type_label'] }}
                                 @if (! empty($question['is_legacy']))
                                     · {{ __('Arsip Versi Lama') }}
                                 @endif

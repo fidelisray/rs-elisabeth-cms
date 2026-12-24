@@ -189,7 +189,7 @@ class ViewDynamicFormSubmission extends ViewRecord
                 'label' => (string) $fieldKey,
                 'field_key' => (string) $fieldKey,
                 'type' => 'raw',
-                'type_label' => __('Kunci Arsip'),
+                'type_label' => __('Arsip'),
                 'is_answered' => true,
                 'display_text' => is_scalar($rawValue) ? (string) $rawValue : json_encode($rawValue, JSON_UNESCAPED_UNICODE),
             ];

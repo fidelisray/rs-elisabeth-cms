@@ -8,12 +8,14 @@ use App\Enums\DynamicFormMode;
 use App\Enums\DynamicFormStatus;
 use App\Enums\FeedbackPriority;
 use App\Enums\HospitalComplaintUnit;
+use App\Filament\Resources\CrmLeads\CrmLeadResource;
 use App\Filament\Resources\DynamicForms\DynamicFormResource;
 use App\Filament\Resources\DynamicForms\Pages\ViewDynamicForm;
 use App\Filament\Resources\DynamicFormSubmissions\DynamicFormSubmissionResource;
 use App\Filament\Resources\Feedbacks\FeedbackResource;
 use App\Filament\Resources\Feedbacks\Pages\ViewFeedback;
 use App\Filament\Resources\Questionnaires\QuestionnaireResource;
+use App\Models\CrmLead;
 use App\Models\DynamicForm;
 use App\Models\DynamicFormSubmission;
 use App\Models\DynamicFormUpload;
@@ -92,6 +94,8 @@ class PatientVoiceDetailViewsTest extends TestCase
         $initialResponse->assertSee('https://wa.me/6281234567890?text=', false);
         $initialResponse->assertSee('Rina Kartika');
         $initialResponse->assertSee('FB-20261201-VIEW01');
+        $initialResponse->assertSee('Website');
+        $initialResponse->assertDontSee('web_public');
 
         // Aksi modal followUp memperbarui status/prioritas/unit & me-recalculate SLA ke +24 jam (Kritis).
         Livewire::test(ViewFeedback::class, ['record' => $feedback->getKey()])
@@ -262,6 +266,8 @@ class PatientVoiceDetailViewsTest extends TestCase
         $http->assertSee('Area Parkir');
         $http->assertSee('Layanan Apotek');
         $http->assertSee('bukti-antrean.png');
+        $http->assertSee('<dd class="rse-dfs-kv-val">Website</dd>', false);
+        $this->assertStringNotContainsString('web_public', $this->stripLivewireSnapshots((string) $http->getContent()));
         $http->assertSee(route('filament.admin.dynamic-forms.uploads.download', ['upload' => $upload->id]), false);
         $http->assertSee(DynamicFormResource::getUrl('view', ['record' => $form]), false);
         $http->assertSee(DynamicFormResource::getUrl('analytics', ['record' => $form]), false);
@@ -335,6 +341,9 @@ class PatientVoiceDetailViewsTest extends TestCase
         $http->assertSee('Menerima Respons');
         $http->assertSee('20%');
         $http->assertSee('8 tersisa');
+        $http->assertSee('Pengaturan Formulir');
+        $http->assertSee('Alamat Halaman Web');
+        $http->assertDontSee('Konfigurasi Teknis');
         $http->assertDontSee('Slug API');
 
         Livewire::test(ViewDynamicForm::class, ['record' => $form->getRouteKey()])
@@ -342,5 +351,39 @@ class PatientVoiceDetailViewsTest extends TestCase
             ->assertActionVisible('analytics')
             ->assertActionVisible('preview')
             ->assertActionVisible('edit');
+    }
+
+    public function test_view_crm_lead_renders_human_readable_source_channel_and_campaign_labels(): void
+    {
+        $this->marketing->givePermissionTo(['ViewAny:CrmLead', 'View:CrmLead']);
+        $this->actingAs($this->marketing);
+
+        foreach ([
+            'web_public' => 'Website',
+            'qr_barcode' => 'QR Code',
+            'whatsapp_cta' => 'WhatsApp',
+        ] as $rawChannel => $expectedLabel) {
+            $lead = CrmLead::factory()->create([
+                'source_channel' => $rawChannel,
+                'utm_source' => 'instagram',
+                'utm_campaign' => 'promo-mcu',
+            ]);
+
+            $response = $this->get(CrmLeadResource::getUrl('view', ['record' => $lead]))->assertOk();
+            $visible = $this->stripLivewireSnapshots((string) $response->getContent());
+
+            $response->assertSee($expectedLabel);
+            $response->assertSee('via '.$expectedLabel);
+            $this->assertStringNotContainsString($rawChannel, $visible);
+            $response->assertSee('Sumber Kampanye');
+            $response->assertSee('Nama Kampanye');
+            $this->assertStringNotContainsString('UTM Source', $visible);
+            $this->assertStringNotContainsString('UTM Campaign', $visible);
+        }
+    }
+
+    private function stripLivewireSnapshots(string $html): string
+    {
+        return (string) preg_replace('/wire:snapshot="[^"]*"/', '', $html);
     }
 }

@@ -11,6 +11,7 @@ use App\Filament\Resources\Feedbacks\Pages\ListFeedbacks;
 use App\Filament\Resources\Feedbacks\Pages\ViewFeedback;
 use App\Filament\Resources\Feedbacks\Support\FeedbackPresenter;
 use App\Filament\Support\GlobalSearchMeta;
+use App\Filament\Support\SubmissionSourcePresenter;
 use App\Models\Feedback;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -403,8 +404,10 @@ class FeedbackResource extends Resource
 
                                         TextEntry::make('source')
                                             ->label(__('Sumber'))
+                                            ->badge()
+                                            ->color(fn (?string $state): string => SubmissionSourcePresenter::color($state))
                                             ->inlineLabel()
-                                            ->placeholder('-')
+                                            ->formatStateUsing(fn (?string $state): string => SubmissionSourcePresenter::label($state))
                                             ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry rse-lead-kv-entry--last']),
                                     ]),
                             ]),
@@ -467,7 +470,7 @@ class FeedbackResource extends Resource
                             ->label(__('Target SLA'))
                             ->seconds(false)
                             ->helperText(fn (Get $get): string => __(
-                                'Standar otomatis: :hours jam sejak tiket masuk. Anda dapat menyesuaikan tanggal secara manual bila diperlukan.',
+                                'Otomatis :hours jam sejak tiket masuk (dapat diubah manual).',
                                 ['hours' => (FeedbackPriority::tryFrom((string) ($get('priority') ?? '')) ?? FeedbackPriority::Medium)->slaHours()],
                             )),
                     ]),
@@ -483,8 +486,8 @@ class FeedbackResource extends Resource
                     ->rows(4)
                     ->placeholder(__('Tulis hasil koordinasi, progres penanganan, atau ringkasan penyelesaian...'))
                     ->helperText(fn (Get $get, Feedback $record): string => $get('status') === 'selesai' && $record->status !== 'selesai'
-                        ? __('Wajib diisi minimal 3 karakter untuk menutup keluhan menjadi Selesai. Hanya terlihat oleh Super Admin.')
-                        : __('Opsional jika mengubah status/prioritas/unit. Hanya terlihat oleh Super Admin.'))
+                        ? __('Wajib diisi sebagai ringkasan atau catatan penyelesaian.')
+                        : __('Opsional untuk perubahan status Baru atau Diproses.'))
                     ->required(fn (Get $get, Feedback $record): bool => $get('status') === 'selesai' && $record->status !== 'selesai')
                     ->maxLength(5000)
                     ->hint(fn (): HtmlString => new HtmlString(

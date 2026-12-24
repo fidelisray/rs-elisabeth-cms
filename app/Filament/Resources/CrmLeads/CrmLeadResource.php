@@ -13,6 +13,7 @@ use App\Filament\Resources\CrmLeads\Pages\ViewCrmLead;
 use App\Filament\Resources\CrmLeads\Support\CrmLeadPresenter;
 use App\Filament\Support\ContentTrashActions;
 use App\Filament\Support\GlobalSearchMeta;
+use App\Filament\Support\SubmissionSourcePresenter;
 use App\Models\CrmLead;
 use App\Models\CrmLeadTopic;
 use App\Models\User;
@@ -333,7 +334,8 @@ class CrmLeadResource extends Resource
                                         TextEntry::make('source_channel')
                                             ->label(__('Kanal Masuk'))
                                             ->badge()
-                                            ->color('gray')
+                                            ->color(fn (?string $state): string => SubmissionSourcePresenter::color($state))
+                                            ->formatStateUsing(fn (?string $state): string => SubmissionSourcePresenter::label($state))
                                             ->placeholder('-')
                                             ->extraEntryWrapperAttributes(['class' => 'rse-lead-channel-entry']),
 

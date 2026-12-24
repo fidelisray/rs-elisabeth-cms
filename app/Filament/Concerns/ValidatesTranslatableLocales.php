@@ -76,7 +76,7 @@ trait ValidatesTranslatableLocales
                 if (str_starts_with($errorKey, "data.{$attribute}.")) {
                     Notification::make()
                         ->title(__('Data Multi-Bahasa Belum Lengkap'))
-                        ->body(__('Semua field wajib diisi untuk seluruh bahasa (Indonesia & English) sebelum data dapat disimpan.'))
+                        ->body(__('Semua kolom wajib diisi untuk seluruh bahasa (Indonesia & English) sebelum data dapat disimpan.'))
                         ->danger()
                         ->persistent()
                         ->send();
@@ -178,7 +178,7 @@ trait ValidatesTranslatableLocales
             }
 
             $body = ($missingByLocale
-                ? __('Semua field wajib diisi untuk seluruh bahasa (Indonesia & English) sebelum data dapat disimpan.')
+                ? __('Semua kolom wajib diisi untuk seluruh bahasa (Indonesia & English) sebelum data dapat disimpan.')
                 : __('Gunakan identifier (slug) yang belum dipakai pada bahasa terkait, termasuk oleh konten yang sudah dihapus.'))
                 ."\n\n".implode("\n", $messages);
 

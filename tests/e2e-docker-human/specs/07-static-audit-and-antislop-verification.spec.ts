@@ -854,7 +854,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             await page.keyboard.press('Escape');
             await expect(bumpModal).toBeHidden({ timeout: 5_000 });
 
-            // 8. DynamicForms (Tautan & QR Code, Share modal bebas meta noindex, Analytics bebas field_key)
+            // 8. DynamicForms (Tautan & QR Code, Share modal bebas kode mentah & jargon cetak, View bebas Konfigurasi Teknis, Analytics bebas field_key & enum mentah)
             await page.goto(`${cfg.cmsBaseUrl}/admin/dynamic-forms`, { waitUntil: 'networkidle' });
             await searchTable(page, state.dynamicForm.title);
             const dfRow = page.locator('table tbody tr', { hasText: state.dynamicForm.title }).first();
@@ -864,17 +864,46 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             const shareModal = page.locator('.fi-modal-window').last();
             await expect(shareModal).toBeVisible({ timeout: 10_000 });
             const shareText = await shareModal.innerText();
-            expect(shareText).not.toMatch(/meta noindex|WEB_FRONTEND_PUBLIC_URL|WEB_FRONTEND_WEBHOOK_URL|Kode QR/i);
+            expect(shareText).toContain('Alamat Halaman Web');
+            expect(shareText).toContain('Tercatat sebagai sumber Website.');
+            expect(shareText).toContain('Tercatat sebagai sumber QR Code.');
+            expect(shareText).toContain('Siap cetak untuk poster atau kartu.');
+            expect(shareText).not.toMatch(/meta noindex|WEB_FRONTEND_PUBLIC_URL|WEB_FRONTEND_WEBHOOK_URL|Kode QR|web_public|qr_barcode|Quiet Zone|Path Web Publik/i);
             await page.keyboard.press('Escape');
             await expect(shareModal).toBeHidden({ timeout: 5_000 });
 
-            await dfRow.getByRole('link', { name: /Analitik|Analytics/i }).first().click();
+            const analyticsHref = await dfRow
+                .getByRole('link', { name: /Analitik|Analytics/i })
+                .first()
+                .getAttribute('href');
+            expect(analyticsHref).toBeTruthy();
+            const viewDfUrl = (analyticsHref ?? '').replace(/\/analytics\/?$/, '');
+            await page.goto(viewDfUrl.startsWith('http') ? viewDfUrl : `${cfg.cmsBaseUrl}${viewDfUrl}`, {
+                waitUntil: 'networkidle',
+            });
+            const viewDfText = await page.locator('main').innerText();
+            expect(viewDfText).toContain('Pengaturan Formulir');
+            expect(viewDfText).toContain('Alamat Halaman Web');
+            expect(viewDfText).not.toMatch(/Konfigurasi Teknis|Prefiks Tiket|\bPath Web\b/i);
+
+            await page.getByRole('link', { name: /Ringkasan & Analitik|Summary & Analytics|Analitik|Analytics/i }).first().click();
             await page.waitForLoadState('networkidle');
             const analyticsText = await page.locator('main').innerText();
             expect(analyticsText).toContain('Semua Versi (Gabung pertanyaan yang sama)');
-            expect(analyticsText).not.toContain('field_key');
+            expect(analyticsText).not.toMatch(/field_key|\(PUBLISHED\)|\(DRAFT\)|Web Frontend/i);
 
-            // 9. Export & PDF modals non-IT (bebas PII, Prioritas Data Langsung)
+            // 8b. DynamicFormSubmissions detail menampilkan "Website" (bukan "web_public")
+            await page.goto(`${cfg.cmsBaseUrl}/admin/dynamic-form-submissions`, { waitUntil: 'networkidle' });
+            const subViewLink = page.locator('table tbody tr a[href*="/admin/dynamic-form-submissions/"]').first();
+            if (await subViewLink.isVisible().catch(() => false)) {
+                await subViewLink.click();
+                await page.waitForLoadState('networkidle');
+                const subText = await page.locator('main').innerText();
+                expect(subText).toContain('Website');
+                expect(subText).not.toMatch(/\bweb_public\b|\bqr_barcode\b|Kunci Arsip/i);
+            }
+
+            // 9. Feedback detail (Sumber: Website, 0 web_public), modal Tindak Lanjut Keluhan Pasien ringkas, & Export/PDF modals non-IT
             await page.goto(`${cfg.cmsBaseUrl}/admin/feedbacks/feedback`, { waitUntil: 'networkidle' });
             await page.getByRole('button', { name: /Ekspor Data|Export Data/i }).first().click();
             const fbExportModal = page.locator('.fi-modal-window').last();
@@ -884,6 +913,32 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
             expect(fbExportText).not.toContain('tanpa PII');
             await page.keyboard.press('Escape');
             await expect(fbExportModal).toBeHidden({ timeout: 5_000 });
+
+            const fbDetailLink = page.locator('table tbody tr a[href*="/admin/feedbacks/feedback/"]').first();
+            if (await fbDetailLink.isVisible().catch(() => false)) {
+                await fbDetailLink.click();
+                await page.waitForLoadState('networkidle');
+                const fbDetailText = await page.locator('main').innerText();
+                expect(fbDetailText).toContain('Website');
+                expect(fbDetailText).not.toMatch(/\bweb_public\b|\bqr_barcode\b/i);
+
+                const followUpTrigger = page.getByRole('button', { name: /Tindak lanjut|Follow Up/i }).first();
+                await expect(followUpTrigger).toBeVisible({ timeout: 10_000 });
+                await followUpTrigger.click();
+                const followUpModal = page.locator('.rse-feedback-modal').last();
+                await expect(followUpModal).toBeVisible({ timeout: 10_000 });
+                const followUpInitial = await followUpModal.innerText();
+                expect(followUpInitial).toMatch(/Otomatis \d+ jam sejak tiket masuk \(dapat diubah manual\)\./);
+                expect(followUpInitial).toContain('Opsional untuk perubahan status Baru atau Diproses.');
+                expect(followUpInitial).not.toContain('Hanya terlihat oleh Super Admin');
+
+                await followUpModal.locator('label', { hasText: /Selesai|Resolved/i }).first().click();
+                await expect(followUpModal).toContainText('Wajib diisi sebagai ringkasan atau catatan penyelesaian.', { timeout: 10_000 });
+                await expect(followUpModal).not.toContainText('minimal 3 karakter');
+                await expect(followUpModal).not.toContainText('Hanya terlihat oleh Super Admin');
+                await page.keyboard.press('Escape');
+                await expect(followUpModal).toBeHidden({ timeout: 5_000 });
+            }
 
             await page.goto(`${cfg.cmsBaseUrl}/admin/questionnaires`, { waitUntil: 'networkidle' });
             await page.getByRole('button', { name: /Impor Baseline|Import Baseline/i }).first().click();

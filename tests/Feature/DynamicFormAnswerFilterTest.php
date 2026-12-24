@@ -281,11 +281,13 @@ class DynamicFormAnswerFilterTest extends TestCase
         // 2. Halaman Ringkasan & Analitik: drill-down segmen + ekspor WYSIWYG + hapus filter
         $component = Livewire::test(ManageDynamicFormAnalytics::class, ['record' => $this->form->getRouteKey()])
             ->assertSee('Total Respons Terfilter')
+            ->assertDontSee('(kepuasan_rating)')
+            ->assertSee('Versi v1 (Tayang)')
             ->set('answerFieldKey', 'kepuasan_rating')
             ->assertSet('answerOperator', DynamicFormAnswerFilterService::OP_EQUALS)
             ->set('answerOperator', DynamicFormAnswerFilterService::OP_GTE)
             ->set('answerValue', '4')
-            ->assertSee('Segmen Drill-Down Aktif:');
+            ->assertSee('Filter Jawaban Aktif:');
 
         $viewData = $component->viewData('analytics');
         $this->assertSame(2, $viewData['summary']['total_submissions']);

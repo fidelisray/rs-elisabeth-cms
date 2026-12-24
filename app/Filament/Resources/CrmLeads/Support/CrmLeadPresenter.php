@@ -159,11 +159,11 @@ class CrmLeadPresenter
                 'value' => $lead->leadTopic?->displayLabel(),
             ],
             [
-                'label' => 'UTM Source',
+                'label' => __('Sumber Kampanye'),
                 'value' => filled($lead->utm_source) ? trim((string) $lead->utm_source) : null,
             ],
             [
-                'label' => 'UTM Campaign',
+                'label' => __('Nama Kampanye'),
                 'value' => filled($lead->utm_campaign) ? trim((string) $lead->utm_campaign) : null,
             ],
         ];

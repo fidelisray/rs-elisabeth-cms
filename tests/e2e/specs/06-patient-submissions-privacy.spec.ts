@@ -62,8 +62,10 @@ test.describe('Patient Submissions Privacy & Strict Super Admin Follow-Up', () =
 
             await expect(page.locator('main')).toContainText(PII_SENTINELS.reporter);
             await expect(page.locator('main')).toContainText(PII_SENTINELS.patient);
+            await expect(page.locator('main')).toContainText('Website');
+            await expect(page.locator('main')).not.toContainText('web_public');
 
-            // 3. Super Admin memiliki tombol Tindak lanjut / Follow Up.
+            // 3. Super Admin memiliki tombol Tindak lanjut / Follow Up dengan copywriting non-teknis ringkas.
             const followUpButton = page.getByRole('button', { name: /Tindak lanjut|Follow Up/i }).first();
             await expect(followUpButton).toBeVisible();
             await followUpButton.click();
@@ -71,6 +73,13 @@ test.describe('Patient Submissions Privacy & Strict Super Admin Follow-Up', () =
             const modal = page.locator('.rse-feedback-modal').last();
             await expect(modal).toBeVisible();
             await expect(modal.locator('[data-rse-feedback-note-counter]')).toBeVisible();
+            await expect(modal).toContainText(/Otomatis \d+ jam sejak tiket masuk \(dapat diubah manual\)\.|Automatic \d+ hours from submission \(can be adjusted manually\)\./);
+            await expect(modal).toContainText(/Opsional untuk perubahan status Baru atau Diproses\.|Optional for New or In Progress status changes\./);
+            await expect(modal).not.toContainText(/Hanya terlihat oleh Super Admin|Visible only to Super Admin/i);
+
+            await modal.locator('label', { hasText: /Selesai|Resolved/i }).click();
+            await expect(modal).toContainText(/Wajib diisi sebagai ringkasan atau catatan penyelesaian\.|Required as a resolution summary or note\./);
+            await expect(modal).not.toContainText(/minimal 3 karakter|at least 3 characters/i);
 
             await modal.locator('label', { hasText: /Diproses|In Progress/i }).click();
             await modal.locator('textarea').first().fill('E2E-SECRET-INTERNAL-NOTE-ONLY-SUPER-ADMIN');

@@ -154,7 +154,7 @@ class DynamicFormResource extends Resource
                                             ->view('filament.resources.dynamic-forms.components.availability-card'),
                                     ]),
 
-                                Section::make(__('Konfigurasi Teknis'))
+                                Section::make(__('Pengaturan Formulir'))
                                     ->extraAttributes(['class' => 'rse-lead-section rse-lead-attribution-section'])
                                     ->schema([
                                         TextEntry::make('publishedVersion.version_number')
@@ -184,13 +184,13 @@ class DynamicFormResource extends Resource
                                             ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
 
                                         TextEntry::make('ticket_prefix')
-                                            ->label(__('Prefiks Tiket'))
+                                            ->label(__('Awalan Nomor Tiket'))
                                             ->inlineLabel()
                                             ->visible(fn (DynamicForm $record): bool => $record->mode === DynamicFormMode::Feedback && filled($record->ticket_prefix))
                                             ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
 
                                         TextEntry::make('slug')
-                                            ->label(__('Path Web'))
+                                            ->label(__('Alamat Halaman Web'))
                                             ->inlineLabel()
                                             ->formatStateUsing(fn (string $state, DynamicForm $record): string => DynamicFormPresenter::relativePath($record))
                                             ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry rse-lead-kv-entry--last']),

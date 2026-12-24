@@ -7,6 +7,7 @@ use App\Filament\Resources\Questionnaires\Pages\ListQuestionnaires;
 use App\Filament\Resources\Questionnaires\Pages\ManageQuestionnaireAnalytics;
 use App\Filament\Resources\Questionnaires\Pages\ViewQuestionnaire;
 use App\Filament\Resources\Questionnaires\Support\QuestionnaireResponsePresenter;
+use App\Filament\Support\SubmissionSourcePresenter;
 use App\Models\QuestionnaireResponse;
 use BackedEnum;
 use Filament\Actions\ViewAction;
@@ -60,12 +61,8 @@ class QuestionnaireResource extends Resource
             TextColumn::make('source')
                 ->label(__('Kanal'))
                 ->badge()
-                ->color(fn (?string $state): string => $state === 'web_public' ? 'info' : 'primary')
-                ->formatStateUsing(fn (?string $state): string => match ($state) {
-                    'web_public' => __('Website'),
-                    'qr_barcode' => __('QR Code'),
-                    default => filled($state) ? (string) $state : '-',
-                })
+                ->color(fn (?string $state): string => SubmissionSourcePresenter::color($state))
+                ->formatStateUsing(fn (?string $state): string => SubmissionSourcePresenter::label($state))
                 ->toggleable(),
             TextColumn::make('submitted_at')->label(__('Dikirim'))->dateTime('d M Y H:i')->sortable(),
         ])->filters([
@@ -172,13 +169,9 @@ class QuestionnaireResource extends Resource
                                         TextEntry::make('source')
                                             ->label(__('Kanal'))
                                             ->badge()
-                                            ->color(fn (?string $state): string => $state === 'web_public' ? 'info' : 'primary')
+                                            ->color(fn (?string $state): string => SubmissionSourcePresenter::color($state))
                                             ->inlineLabel()
-                                            ->formatStateUsing(fn (?string $state): string => match ($state) {
-                                                'web_public' => __('Website'),
-                                                'qr_barcode' => __('QR Code'),
-                                                default => filled($state) ? (string) $state : '-',
-                                            })
+                                            ->formatStateUsing(fn (?string $state): string => SubmissionSourcePresenter::label($state))
                                             ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
 
                                         TextEntry::make('locale')
