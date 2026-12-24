@@ -47,6 +47,7 @@ class ListDynamicFormSubmissions extends ListRecords
                     Select::make('dynamic_form_id')
                         ->label(__('Formulir Target'))
                         ->options(fn (): array => DynamicForm::query()
+                            ->ownedByOrSuperAdmin(Auth::user())
                             ->orderBy('title')
                             ->pluck('title', 'id')
                             ->all())
@@ -65,7 +66,9 @@ class ListDynamicFormSubmissions extends ListRecords
                         ->native(false),
                 ])
                 ->action(function (array $data) {
-                    $form = DynamicForm::query()->find($data['dynamic_form_id'] ?? null);
+                    $form = DynamicForm::query()
+                        ->ownedByOrSuperAdmin(Auth::user())
+                        ->find($data['dynamic_form_id'] ?? null);
                     if (! $form) {
                         Notification::make()
                             ->warning()
@@ -75,6 +78,7 @@ class ListDynamicFormSubmissions extends ListRecords
                         return null;
                     }
 
+                    Gate::authorize('view', $form);
                     Gate::authorize('export', DynamicFormSubmission::class);
                     /** @var User $actor */
                     $actor = Auth::user();

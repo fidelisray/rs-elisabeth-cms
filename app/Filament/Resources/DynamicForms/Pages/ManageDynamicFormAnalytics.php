@@ -50,6 +50,7 @@ class ManageDynamicFormAnalytics extends Page
     {
         $this->record = $this->resolveRecord($record);
         $this->mountCanAuthorizeAccess();
+        Gate::authorize('view', $this->getDynamicForm());
     }
 
     public function getTitle(): string

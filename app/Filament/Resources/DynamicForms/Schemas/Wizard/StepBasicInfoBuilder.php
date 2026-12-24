@@ -10,10 +10,7 @@ use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\Wizard\Step;
-use Illuminate\Support\Str;
 
 /**
  * Pembangun Langkah 1 Wizard Dynamic Form (Info Dasar, Mode, Bahasa, & Rich Editor Deskripsi).
@@ -35,30 +32,7 @@ final class StepBasicInfoBuilder
                             ->required()
                             ->clearErrorOnInput()
                             ->maxLength(255)
-                            ->live(onBlur: true)
-                            ->skipRenderAfterStateUpdated()
-                            ->afterStateUpdated(function (Set $set, Get $get, ?string $operation, ?string $state): void {
-                                if (($operation === 'create' || empty($get('slug'))) && filled($state)) {
-                                    $set('slug', Str::slug($state));
-                                }
-                            }),
-
-                        TextInput::make('slug')
-                            ->label(__('Slug URL Web'))
-                            ->placeholder('survei-kepuasan-rawat-jalan')
-                            ->required()
-                            ->clearErrorOnInput()
-                            ->maxLength(255)
-                            ->regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')
-                            ->unique(table: 'dynamic_forms', column: 'slug', ignoreRecord: true)
-                            ->validationMessages([
-                                'unique' => __('Slug formulir sudah digunakan. Gunakan slug lain.'),
-                                'regex' => __('Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung (-).'),
-                            ])
-                            ->hint(FieldInfoHint::make(
-                                fn (): string => __('Menjadi alamat halaman formulir di website, contoh: /formulir/survei-pasien.'),
-                                fn (): string => __('Slug URL Web'),
-                            )),
+                            ->columnSpanFull(),
 
                         Select::make('mode')
                             ->label(__('Mode Formulir'))

@@ -11,7 +11,6 @@
     $modeColor = DynamicFormPresenter::modeColor($mode);
     $relativePath = DynamicFormPresenter::relativePath($record);
     $copyableUrl = DynamicFormPresenter::copyableUrl($record);
-    $isListed = (bool) $record->is_public_listed;
 @endphp
 
 <header class="rse-lead-header" data-rse-dynamic-form-header>
@@ -56,10 +55,6 @@
                             {{ $mode->label() }}
                         </span>
                     @endif
-
-                    <span class="rse-lead-status-chip rse-lead-status-chip--{{ $isListed ? 'success' : 'gray' }}">
-                        {{ $isListed ? __('Katalog Publik') : __('Link / QR Saja') }}
-                    </span>
                 </div>
             </div>
         </div>

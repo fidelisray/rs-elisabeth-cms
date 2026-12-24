@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\DynamicForms\Pages;
 
+use App\Filament\Resources\DynamicForms\Actions\DynamicFormGovernanceActions;
 use App\Filament\Resources\DynamicForms\Actions\DynamicFormShareAction;
 use App\Filament\Resources\DynamicForms\DynamicFormResource;
 use App\Livewire\DynamicFormLivePreview;
 use App\Models\DynamicForm;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
@@ -24,7 +26,7 @@ class ViewDynamicForm extends ViewRecord
     protected function resolveRecord(int|string $key): Model
     {
         $record = parent::resolveRecord($key);
-        $record->load(['publishedVersion']);
+        $record->load(['publishedVersion', 'creator']);
         $record->loadCount('submissions');
 
         return $record;
@@ -95,6 +97,16 @@ class ViewDynamicForm extends ViewRecord
 
             EditAction::make()
                 ->visible(fn (): bool => ! $this->getRecord()->trashed()),
+
+            ActionGroup::make([
+                DynamicFormGovernanceActions::regenerateLinkAction()
+                    ->record(fn (): DynamicForm => $this->getRecord()),
+                DynamicFormGovernanceActions::transferOwnershipAction()
+                    ->record(fn (): DynamicForm => $this->getRecord()),
+            ])
+                ->label(__('Aksi lainnya'))
+                ->tooltip(__('Aksi lainnya'))
+                ->color('gray'),
         ];
     }
 }

@@ -184,17 +184,20 @@ test.describe('01 - CMS -> WEB Content Delivery, i18n alternate_slugs, & Webhook
             await expect(page).toHaveURL(/\/ruang-perawatan\/president-suite-integrasi$/);
         });
 
-        await test.step('7. Kuesioner Statis, Katalog Formulir Kustom & Perpustakaan Online', async () => {
+        await test.step('7. Kuesioner Statis, Isolasi Rute Katalog Lama, & Perpustakaan Online', async () => {
             await page.goto('/kuesioner', { waitUntil: 'networkidle' });
             await expect(page.locator('body')).toContainText('Instalasi Gawat Darurat (IGD)');
             await expect(page.locator('body')).toContainText('Poliklinik Rawat Jalan');
             await expect(page.locator('body')).toContainText('Ruang Rawat Inap');
 
-            await page.goto('/formulir', { waitUntil: 'networkidle' });
-            await expect(page.locator('body')).toContainText(
-                'Kuesioner Kustom Layanan Poli Integrasi',
-            );
-            await expect(page.locator('body')).toContainText('Kotak Aspirasi Digital Integrasi');
+            // Redirect typo /kuisioner tetap mengarah ke /kuesioner, sedangkan /formulir dan /forms (tanpa token) 404.
+            await page.goto('/kuisioner', { waitUntil: 'networkidle' });
+            await expect(page).toHaveURL(/\/kuesioner$/);
+
+            const legacyCatalogRes = await request.get('/formulir');
+            expect(legacyCatalogRes.status()).toBe(404);
+            const formsRootRes = await request.get('/forms');
+            expect(formsRootRes.status()).toBe(404);
 
             await page.goto('/perpustakaan-online', { waitUntil: 'networkidle' });
             await expect(page.locator('body')).toContainText(

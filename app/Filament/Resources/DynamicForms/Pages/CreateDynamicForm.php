@@ -128,7 +128,7 @@ class CreateDynamicForm extends CreateRecord
 
                 $form = DynamicForm::create([
                     'title' => $data['title'],
-                    'slug' => $data['slug'],
+                    'slug' => filled($data['slug'] ?? null) ? (string) $data['slug'] : null,
                     'description' => $sanitizer->sanitize($data['description'] ?? null),
                     'mode' => $data['mode'],
                     'locale' => $data['locale'] ?? 'id',
@@ -137,7 +137,7 @@ class CreateDynamicForm extends CreateRecord
                     'ends_at' => $data['ends_at'] ?? null,
                     'max_responses' => $data['max_responses'] ?? null,
                     'allow_multiple_submissions' => (bool) ($data['allow_multiple_submissions'] ?? true),
-                    'is_public_listed' => (bool) ($data['is_public_listed'] ?? false),
+                    'is_public_listed' => false,
                     'confirmation_message' => $data['confirmation_message'] ?? null,
                     'closed_message' => $data['closed_message'] ?? null,
                 ]);

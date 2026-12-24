@@ -6,11 +6,13 @@ use App\Enums\FeedbackTicketStatus;
 use App\Models\Concerns\GuardsHardDelete;
 use App\Models\Concerns\TracksAuditUsers;
 use App\Services\DashboardKpiService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class DynamicFormSubmission extends Model
 {
@@ -53,6 +55,29 @@ class DynamicFormSubmission extends Model
 
         static::saved(static fn () => DashboardKpiService::invalidateCache());
         static::deleted(static fn () => DashboardKpiService::invalidateCache());
+    }
+
+    /**
+     * @param  Builder<DynamicFormSubmission>  $query
+     * @return Builder<DynamicFormSubmission>
+     */
+    public function scopeOwnedByOrSuperAdmin(Builder $query, ?AuthUser $user): Builder
+    {
+        if (! $user) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
+            return $query;
+        }
+
+        if (method_exists($user, 'hasRole') && $user->hasRole('super_admin')) {
+            return $query;
+        }
+
+        return $query->whereHas('form', static function (Builder $formQuery) use ($user): void {
+            $formQuery->where('dynamic_forms.created_by_user_id', $user->getKey());
+        });
     }
 
     public function form(): BelongsTo

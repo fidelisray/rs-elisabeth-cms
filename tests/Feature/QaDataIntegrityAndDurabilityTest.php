@@ -299,7 +299,7 @@ class QaDataIntegrityAndDurabilityTest extends TestCase
                 'X-Signature' => $sig,
                 'X-Content-SHA256' => $sha,
                 'Accept' => 'application/json',
-            ])->post("/api/v1/cms/forms/{$form->slug}/uploads", [
+            ])->post("/api/v1/cms/forms/{$form->public_token}/uploads", [
                 'field_key' => 'file_a',
                 'file' => UploadedFile::fake()->createWithContent('orphan.pdf', $pdfBytes),
             ])->assertStatus(500);

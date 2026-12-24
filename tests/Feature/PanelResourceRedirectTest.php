@@ -200,7 +200,6 @@ class PanelResourceRedirectTest extends TestCase
         Livewire::test(CreateDynamicForm::class)
             ->fillForm([
                 'title' => 'Survei Rawat Jalan Redirect',
-                'slug' => 'survei-rawat-jalan-redirect',
                 'mode' => DynamicFormMode::Questionnaire->value,
                 'locale' => 'id',
                 'sections' => [
@@ -230,14 +229,13 @@ class PanelResourceRedirectTest extends TestCase
             ->assertHasNoFormErrors()
             ->assertRedirect();
 
-        $created = DynamicForm::where('slug', 'survei-rawat-jalan-redirect')->firstOrFail();
+        $created = DynamicForm::where('title', 'Survei Rawat Jalan Redirect')->firstOrFail();
         $this->assertSame(DynamicFormStatus::Published, $created->status);
 
         // Verifikasi exact target URL redirect pada CreateDynamicForm menuju ViewDynamicForm
         Livewire::test(CreateDynamicForm::class)
             ->fillForm([
                 'title' => 'Survei Rawat Inap Redirect',
-                'slug' => 'survei-rawat-inap-redirect',
                 'mode' => DynamicFormMode::Questionnaire->value,
                 'locale' => 'id',
                 'sections' => [
@@ -266,14 +264,13 @@ class PanelResourceRedirectTest extends TestCase
             ->call('create')
             ->assertHasNoFormErrors()
             ->assertRedirect(DynamicFormResource::getUrl('view', [
-                'record' => DynamicForm::where('slug', 'survei-rawat-inap-redirect')->firstOrFail(),
+                'record' => DynamicForm::where('title', 'Survei Rawat Inap Redirect')->firstOrFail(),
             ]));
 
         // Verifikasi EditDynamicForm mengarah kembali ke Index
         Livewire::test(EditDynamicForm::class, ['record' => $created->getRouteKey()])
             ->fillForm([
                 'title' => 'Survei Rawat Jalan Redirect Revisi',
-                'slug' => 'survei-rawat-jalan-redirect',
                 'mode' => DynamicFormMode::Questionnaire->value,
                 'locale' => 'id',
                 'sections' => [
@@ -291,7 +288,6 @@ class PanelResourceRedirectTest extends TestCase
                         ],
                     ],
                 ],
-                'is_public_listed' => false,
                 'publish_now' => true,
             ])
             ->call('save')
@@ -321,7 +317,6 @@ class PanelResourceRedirectTest extends TestCase
         Livewire::test(CreateDynamicForm::class)
             ->fillForm([
                 'title' => 'Survei Tanpa Izin View',
-                'slug' => 'survei-tanpa-izin-view',
                 'mode' => DynamicFormMode::Questionnaire->value,
                 'locale' => 'id',
                 'sections' => [

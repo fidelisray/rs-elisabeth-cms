@@ -21,6 +21,7 @@ use Filament\Tables\Filters\Indicator;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 
 class DynamicFormSubmissionsTable
 {
@@ -68,7 +69,11 @@ class DynamicFormSubmissionsTable
             ->filters([
                 SelectFilter::make('dynamic_form_id')
                     ->label(__('Formulir'))
-                    ->relationship('form', 'title')
+                    ->relationship(
+                        'form',
+                        'title',
+                        modifyQueryUsing: fn (Builder $query): Builder => $query->ownedByOrSuperAdmin(Auth::user()),
+                    )
                     ->searchable()
                     ->preload(),
 
@@ -87,6 +92,7 @@ class DynamicFormSubmissionsTable
                 SelectFilter::make('dynamic_form_version_id')
                     ->label(__('Versi Formulir'))
                     ->options(fn (): array => DynamicFormVersion::query()
+                        ->whereHas('form', fn (Builder $formQuery): Builder => $formQuery->ownedByOrSuperAdmin(Auth::user()))
                         ->with('form:id,title')
                         ->orderByDesc('id')
                         ->limit(100)
@@ -113,6 +119,7 @@ class DynamicFormSubmissionsTable
                         Select::make('form_id')
                             ->label(__('Formulir Target'))
                             ->options(fn (): array => DynamicForm::query()
+                                ->ownedByOrSuperAdmin(Auth::user())
                                 ->orderBy('title')
                                 ->pluck('title', 'id')
                                 ->all())
@@ -323,7 +330,9 @@ class DynamicFormSubmissionsTable
             return null;
         }
 
-        return DynamicForm::query()->find((int) $formId);
+        return DynamicForm::query()
+            ->ownedByOrSuperAdmin(Auth::user())
+            ->find((int) $formId);
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Services\DynamicForm\DynamicFormLogicEvaluator;
 use App\Services\DynamicForm\DynamicFormSubmissionValidator;
 use App\Services\DynamicForm\DynamicFormVersionService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
@@ -58,7 +59,7 @@ class DynamicFormLivePreview extends Component
         $this->formId = $formId;
         $form = DynamicForm::find($formId);
 
-        if (! $form) {
+        if (! $form || ! Gate::allows('view', $form)) {
             $this->previewError = __('Formulir tidak ditemukan untuk pratinjau.');
 
             return;
@@ -170,7 +171,7 @@ class DynamicFormLivePreview extends Component
     private function completePreview(): void
     {
         $form = DynamicForm::find($this->formId);
-        if (! $form) {
+        if (! $form || ! Gate::allows('view', $form)) {
             $this->previewError = __('Formulir tidak ditemukan.');
 
             return;
@@ -246,7 +247,7 @@ class DynamicFormLivePreview extends Component
     private function validateVisibleStepFields(array $visibleFields): array
     {
         $form = DynamicForm::find($this->formId);
-        if (! $form) {
+        if (! $form || ! Gate::allows('view', $form)) {
             return [];
         }
 

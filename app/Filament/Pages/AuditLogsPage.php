@@ -227,7 +227,11 @@ class AuditLogsPage extends Page implements HasTable
             return 'danger';
         }
 
-        if (str_starts_with($action, 'super_admin.') || str_starts_with($action, 'role.')) {
+        if (
+            str_starts_with($action, 'super_admin.')
+            || str_starts_with($action, 'role.')
+            || in_array($action, ['dynamic_form.link_regenerated', 'dynamic_form.ownership_transferred'], true)
+        ) {
             return 'warning';
         }
 

@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Services\DynamicForm;
 
 use App\Enums\DynamicFormMode;
-use App\Models\DynamicForm;
-use Illuminate\Support\Str;
 
 /**
  * Katalog terkurasi berisi 4 preset template standar rumah sakit untuk Dynamic Forms
@@ -114,32 +112,17 @@ class DynamicFormTemplateCatalog
 
         return [
             'title' => $definition['title'],
-            'slug' => $this->generateUniqueSlug($definition['base_slug']),
             'mode' => $definition['mode']->value,
             'locale' => $normalizedLocale,
             'description' => $definition['description'],
             'sections' => $sections,
             'logic_config' => $logicConfig,
             'allow_multiple_submissions' => true,
-            'is_public_listed' => true,
+            'is_public_listed' => false,
             'confirmation_message' => $definition['confirmation_message'],
             'closed_message' => $definition['closed_message'],
             'publish_now' => false,
         ];
-    }
-
-    private function generateUniqueSlug(string $baseSlug): string
-    {
-        $cleanBase = Str::slug($baseSlug) ?: 'formulir-baru';
-        $candidate = $cleanBase;
-        $counter = 2;
-
-        while (DynamicForm::withTrashed()->where('slug', $candidate)->exists()) {
-            $candidate = $cleanBase.'-'.$counter;
-            $counter++;
-        }
-
-        return $candidate;
     }
 
     /**

@@ -290,17 +290,8 @@
                 {{ $relativeWebPath }}
             </p>
             <p style="font-size: 0.75rem; color: var(--rse-s-text-secondary); margin: 0.25rem 0 0;">
-                @if ($isPublicListed)
-                    {{ __('Tampil di halaman katalog publik /formulir serta dapat dibuka via tautan langsung atau QR Code.') }}
-                @else
-                    {{ __('Tidak ditampilkan di katalog /formulir dan tidak diindeks mesin pencari. Hanya dapat diakses lewat tautan langsung atau QR Code.') }}
-                @endif
+                {{ __('Formulir ini hanya dapat dibuka melalui tautan unik atau QR Code di bawah dan tidak tampil di mesin pencari.') }}
             </p>
-        </div>
-        <div>
-            <span class="rse-share-badge {{ $isPublicListed ? 'rse-share-badge-public' : 'rse-share-badge-unlisted' }}">
-                {{ $isPublicListed ? __('Katalog Publik') : __('Link / QR Saja') }}
-            </span>
         </div>
     </div>
 
@@ -315,10 +306,10 @@
             <strong>{{ __('URL Publik Web Belum Dikonfigurasi.') }}</strong>
             {{ __('Alamat website publik belum diaktifkan. Hubungi Tim IT agar tautan dan QR Code dapat dibuat otomatis.') }}
         </div>
-    @elseif (! ($hasSlug ?? filled($publicUrl)))
+    @elseif (! ($hasToken ?? filled($publicUrl)))
         <div class="rse-share-alert" role="alert">
-            <strong>{{ __('Slug Formulir Belum Tersedia.') }}</strong>
-            {{ __('Lengkapi slug URL Web pada halaman ubah formulir terlebih dahulu agar tautan publik dan QR Code dapat dibuat.') }}
+            <strong>{{ __('Tautan Formulir Belum Tersedia.') }}</strong>
+            {{ __('Simpan ulang formulir agar tautan unik dan QR Code dapat dibuat secara otomatis.') }}
         </div>
     @else
         <div class="sr-only" aria-live="polite" x-text="statusMessage"></div>

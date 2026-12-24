@@ -37,13 +37,13 @@ class DynamicFormUploadApiController extends Controller
     ];
 
     #[OA\Post(
-        path: '/api/v1/cms/forms/{slug}/uploads',
+        path: '/api/v1/cms/forms/{token}/uploads',
         summary: 'Step-1 private file upload for a dynamic form field',
         security: [['HmacAuth' => []]],
         tags: ['DynamicForms'],
         description: 'Validates MIME/extension/size against the published form schema, converts JPG/PNG images to optimized WebP, and stores the file in private MinIO/storage, returning a short-lived upload_token.'
     )]
-    #[OA\Parameter(name: 'slug', description: 'Dynamic form slug', in: 'path', required: true, schema: new OA\Schema(type: 'string'))]
+    #[OA\Parameter(name: 'token', description: 'Unique dynamic form public token', in: 'path', required: true, schema: new OA\Schema(type: 'string'))]
     #[OA\Parameter(name: 'X-Content-SHA256', description: 'Hex SHA-256 hash of the uploaded file bytes; HMAC signs {timestamp}{consId}{X-Content-SHA256}', in: 'header', required: true, schema: new OA\Schema(type: 'string'))]
     #[OA\RequestBody(
         required: true,
@@ -62,12 +62,12 @@ class DynamicFormUploadApiController extends Controller
     #[OA\Response(response: 422, description: 'Validation error')]
     public function store(
         UploadDynamicFormFileRequest $request,
-        string $slug,
+        string $token,
         WebpImageConverter $webpConverter,
     ): JsonResponse {
         $form = DynamicForm::query()
             ->with('publishedVersion')
-            ->where('slug', $slug)
+            ->where('public_token', $token)
             ->whereNotNull('published_version_id')
             ->whereIn('status', [DynamicFormStatus::Published->value, DynamicFormStatus::Closed->value])
             ->first();

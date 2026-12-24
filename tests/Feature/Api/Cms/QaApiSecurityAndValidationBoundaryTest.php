@@ -110,27 +110,27 @@ class QaApiSecurityAndValidationBoundaryTest extends TestCase
         $fileB = UploadedFile::fake()->createWithContent('lampiran-b.pdf', $pdfBytes);
 
         // 1. Format X-Content-SHA256 bukan hex 64 karakter -> 401
-        $this->multipartUpload("/api/v1/cms/forms/{$form->slug}/uploads", [
+        $this->multipartUpload("/api/v1/cms/forms/{$form->public_token}/uploads", [
             'field_key' => 'lampiran',
             'file' => $fileA,
         ], 'not-a-sha256')->assertStatus(401);
 
         // 2. Hash SHA-256 tidak cocok dengan isi berkas -> 401
         $wrongHash = hash('sha256', 'tampered-content');
-        $this->multipartUpload("/api/v1/cms/forms/{$form->slug}/uploads", [
+        $this->multipartUpload("/api/v1/cms/forms/{$form->public_token}/uploads", [
             'field_key' => 'lampiran',
             'file' => UploadedFile::fake()->createWithContent('lampiran-a.pdf', $pdfBytes),
         ], $wrongHash)->assertStatus(401);
 
         // 3. Serangan multi-file (> 1 file dalam satu request multipart) -> 401
-        $this->multipartUpload("/api/v1/cms/forms/{$form->slug}/uploads", [
+        $this->multipartUpload("/api/v1/cms/forms/{$form->public_token}/uploads", [
             'field_key' => 'lampiran',
             'file' => UploadedFile::fake()->createWithContent('lampiran-a.pdf', $pdfBytes),
             'extra_file' => $fileB,
         ], $validHash)->assertStatus(401);
 
         // 4. Single file dengan X-Content-SHA256 valid -> 201
-        $this->multipartUpload("/api/v1/cms/forms/{$form->slug}/uploads", [
+        $this->multipartUpload("/api/v1/cms/forms/{$form->public_token}/uploads", [
             'field_key' => 'lampiran',
             'file' => UploadedFile::fake()->createWithContent('lampiran-ok.pdf', $pdfBytes),
         ], $validHash)->assertCreated()->assertJsonPath('success', true);

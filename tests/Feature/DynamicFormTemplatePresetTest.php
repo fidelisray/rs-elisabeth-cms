@@ -70,11 +70,10 @@ class DynamicFormTemplatePresetTest extends TestCase
         }
     }
 
-    public function test_unique_slug_generation_avoids_collisions_including_soft_deleted_forms(): void
+    public function test_unique_token_and_internal_slug_generation_avoids_collisions_including_soft_deleted_forms(): void
     {
         $existing = DynamicForm::create([
-            'title' => 'Seminar Lama',
-            'slug' => 'pendaftaran-seminar-kesehatan',
+            'title' => 'Pendaftaran Seminar Kesehatan RS St. Elisabeth',
             'mode' => 'questionnaire',
             'locale' => 'id',
             'status' => DynamicFormStatus::Draft,
@@ -85,7 +84,8 @@ class DynamicFormTemplatePresetTest extends TestCase
             ->buildWizardPrefill(DynamicFormTemplateCatalog::EVENT_REGISTRATION, 'id');
 
         $this->assertNotNull($prefill);
-        $this->assertSame('pendaftaran-seminar-kesehatan-2', $prefill['slug']);
+        $this->assertArrayNotHasKey('slug', $prefill);
+        $this->assertFalse($prefill['is_public_listed']);
     }
 
     public function test_list_dynamic_forms_modal_and_create_wizard_prefill_allow_saving_from_template(): void
@@ -109,14 +109,16 @@ class DynamicFormTemplatePresetTest extends TestCase
             'locale' => 'id',
         ])
             ->test(CreateDynamicForm::class)
-            ->assertSet('data.slug', 'minat-paket-mcu')
             ->assertSet('data.locale', 'id')
             ->set('data.publish_now', true)
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $created = DynamicForm::where('slug', 'minat-paket-mcu')->first();
+        $created = DynamicForm::where('title', 'Formulir Minat Paket Medical Check-Up (MCU)')->first();
         $this->assertNotNull($created);
+        $this->assertSame(DynamicForm::PUBLIC_TOKEN_LENGTH, strlen((string) $created->public_token));
+        $this->assertSame($this->marketing->id, $created->created_by_user_id);
+        $this->assertFalse($created->is_public_listed);
         $this->assertSame(DynamicFormStatus::Published, $created->status);
         $this->assertNotNull($created->published_version_id);
         $this->assertSame(2, $created->publishedVersion->sections()->count());

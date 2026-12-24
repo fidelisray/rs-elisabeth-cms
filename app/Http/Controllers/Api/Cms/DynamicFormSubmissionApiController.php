@@ -17,13 +17,13 @@ class DynamicFormSubmissionApiController extends Controller
     ) {}
 
     #[OA\Post(
-        path: '/api/v1/cms/forms/{slug}/submissions',
+        path: '/api/v1/cms/forms/{token}/submissions',
         summary: 'Submit answers to a published dynamic form',
         security: [['HmacAuth' => []]],
         tags: ['DynamicForms'],
         description: 'Validates conditional visibility, section jumps, field rules, atomic quota, and upload_tokens, then stores the submission.'
     )]
-    #[OA\Parameter(name: 'slug', description: 'Dynamic form slug', in: 'path', required: true, schema: new OA\Schema(type: 'string'))]
+    #[OA\Parameter(name: 'token', description: 'Unique dynamic form public token', in: 'path', required: true, schema: new OA\Schema(type: 'string'))]
     #[OA\RequestBody(
         required: true,
         content: new OA\JsonContent(
@@ -41,10 +41,10 @@ class DynamicFormSubmissionApiController extends Controller
     #[OA\Response(response: 201, description: 'Submission recorded')]
     #[OA\Response(response: 422, description: 'Validation or quota error')]
     #[OA\Response(response: 404, description: 'Form not found')]
-    public function store(StoreDynamicFormSubmissionRequest $request, string $slug): JsonResponse
+    public function store(StoreDynamicFormSubmissionRequest $request, string $token): JsonResponse
     {
         $form = DynamicForm::query()
-            ->where('slug', $slug)
+            ->where('public_token', $token)
             ->whereNotNull('published_version_id')
             ->whereIn('status', [DynamicFormStatus::Published->value, DynamicFormStatus::Closed->value])
             ->first();

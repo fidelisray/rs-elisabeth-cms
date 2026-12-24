@@ -27,6 +27,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Auth;
 
 class DynamicFormResource extends Resource
 {
@@ -49,7 +50,7 @@ class DynamicFormResource extends Resource
      */
     public static function getGloballySearchableAttributes(): array
     {
-        return ['title', 'slug'];
+        return ['title', 'public_token'];
     }
 
     /**
@@ -169,12 +170,13 @@ class DynamicFormResource extends Resource
                                             ->formatStateUsing(fn (string $state): string => strtoupper($state))
                                             ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
 
-                                        TextEntry::make('is_public_listed')
-                                            ->label(__('Katalog Web'))
-                                            ->badge()
+                                        TextEntry::make('creator.name')
+                                            ->label(__('Pemilik'))
                                             ->inlineLabel()
-                                            ->formatStateUsing(fn (mixed $state): string => (bool) $state ? __('Katalog Publik') : __('Link / QR Saja'))
-                                            ->color(fn (mixed $state): string => (bool) $state ? 'success' : 'gray')
+                                            ->state(fn (DynamicForm $record): string => $record->creator?->name
+                                                ? $record->creator->name.' ('.$record->creator->email.')'
+                                                : ($record->created_by ?: __('Sistem')))
+                                            ->visible(fn (): bool => (bool) Auth::user()?->isSuperAdmin())
                                             ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
 
                                         TextEntry::make('allow_multiple_submissions')
@@ -189,10 +191,10 @@ class DynamicFormResource extends Resource
                                             ->visible(fn (DynamicForm $record): bool => $record->mode === DynamicFormMode::Feedback && filled($record->ticket_prefix))
                                             ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry']),
 
-                                        TextEntry::make('slug')
+                                        TextEntry::make('public_token')
                                             ->label(__('Alamat Halaman Web'))
                                             ->inlineLabel()
-                                            ->formatStateUsing(fn (string $state, DynamicForm $record): string => DynamicFormPresenter::relativePath($record))
+                                            ->formatStateUsing(fn (?string $state, DynamicForm $record): string => DynamicFormPresenter::relativePath($record))
                                             ->extraEntryWrapperAttributes(['class' => 'rse-lead-kv-entry rse-lead-kv-entry--last']),
                                     ]),
                             ]),
@@ -200,12 +202,22 @@ class DynamicFormResource extends Resource
             ]);
     }
 
+    /**
+     * @return Builder<DynamicForm>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->ownedByOrSuperAdmin(Auth::user());
+    }
+
     public static function getRecordRouteBindingEloquentQuery(): Builder
     {
         return parent::getRecordRouteBindingEloquentQuery()
             ->withoutGlobalScopes([
                 SoftDeletingScope::class,
-            ]);
+            ])
+            ->ownedByOrSuperAdmin(Auth::user());
     }
 
     public static function getPages(): array

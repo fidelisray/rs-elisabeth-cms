@@ -23,6 +23,11 @@ class DynamicFormPolicy
         return method_exists($authUser, 'hasRole') && $authUser->hasRole('super_admin');
     }
 
+    private function canAccessOwnedForm(AuthUser $authUser, DynamicForm $dynamicForm): bool
+    {
+        return $this->isSuperAdmin($authUser) || $dynamicForm->isOwnedBy($authUser);
+    }
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $this->isActive($authUser) && $authUser->can('ViewAny:DynamicForm');
@@ -30,7 +35,9 @@ class DynamicFormPolicy
 
     public function view(AuthUser $authUser, DynamicForm $dynamicForm): bool
     {
-        return $this->isActive($authUser) && $authUser->can('View:DynamicForm');
+        return $this->isActive($authUser)
+            && $authUser->can('View:DynamicForm')
+            && $this->canAccessOwnedForm($authUser, $dynamicForm);
     }
 
     public function create(AuthUser $authUser): bool
@@ -40,12 +47,16 @@ class DynamicFormPolicy
 
     public function update(AuthUser $authUser, DynamicForm $dynamicForm): bool
     {
-        return $this->isActive($authUser) && $authUser->can('Update:DynamicForm');
+        return $this->isActive($authUser)
+            && $authUser->can('Update:DynamicForm')
+            && $this->canAccessOwnedForm($authUser, $dynamicForm);
     }
 
     public function delete(AuthUser $authUser, DynamicForm $dynamicForm): bool
     {
-        return $this->isActive($authUser) && $authUser->can('Delete:DynamicForm');
+        return $this->isActive($authUser)
+            && $authUser->can('Delete:DynamicForm')
+            && $this->canAccessOwnedForm($authUser, $dynamicForm);
     }
 
     public function deleteAny(AuthUser $authUser): bool
@@ -81,7 +92,21 @@ class DynamicFormPolicy
 
     public function replicate(AuthUser $authUser, DynamicForm $dynamicForm): bool
     {
-        return $this->isActive($authUser) && $authUser->can('Replicate:DynamicForm');
+        return $this->isActive($authUser)
+            && $authUser->can('Replicate:DynamicForm')
+            && $this->canAccessOwnedForm($authUser, $dynamicForm);
+    }
+
+    public function regenerateLink(AuthUser $authUser, DynamicForm $dynamicForm): bool
+    {
+        return $this->isActive($authUser)
+            && $authUser->can('Update:DynamicForm')
+            && $this->canAccessOwnedForm($authUser, $dynamicForm);
+    }
+
+    public function transferOwnership(AuthUser $authUser, DynamicForm $dynamicForm): bool
+    {
+        return $this->isActive($authUser) && $this->isSuperAdmin($authUser);
     }
 
     public function reorder(AuthUser $authUser): bool

@@ -17,6 +17,24 @@ class DynamicFormSubmissionPolicy
         return (bool) ($authUser->is_active ?? true);
     }
 
+    private function isSuperAdmin(AuthUser $authUser): bool
+    {
+        return method_exists($authUser, 'hasRole') && $authUser->hasRole('super_admin');
+    }
+
+    private function canAccessOwnedSubmission(AuthUser $authUser, DynamicFormSubmission $submission): bool
+    {
+        if ($this->isSuperAdmin($authUser)) {
+            return true;
+        }
+
+        $form = $submission->relationLoaded('form')
+            ? $submission->form
+            : $submission->form()->first();
+
+        return $form !== null && $form->isOwnedBy($authUser);
+    }
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $this->isActive($authUser) && $authUser->can('ViewAny:DynamicFormSubmission');
@@ -24,7 +42,9 @@ class DynamicFormSubmissionPolicy
 
     public function view(AuthUser $authUser, DynamicFormSubmission $submission): bool
     {
-        return $this->isActive($authUser) && $authUser->can('View:DynamicFormSubmission');
+        return $this->isActive($authUser)
+            && $authUser->can('View:DynamicFormSubmission')
+            && $this->canAccessOwnedSubmission($authUser, $submission);
     }
 
     public function create(AuthUser $authUser): bool
@@ -44,7 +64,9 @@ class DynamicFormSubmissionPolicy
 
     public function downloadAttachment(AuthUser $authUser, DynamicFormSubmission $submission): bool
     {
-        return $this->isActive($authUser) && $authUser->can('View:DynamicFormSubmission');
+        return $this->isActive($authUser)
+            && $authUser->can('View:DynamicFormSubmission')
+            && $this->canAccessOwnedSubmission($authUser, $submission);
     }
 
     public function export(AuthUser $authUser): bool

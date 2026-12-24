@@ -24,6 +24,7 @@ class DynamicFormSchemaResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'slug' => $this->slug,
+            'public_token' => $this->public_token,
             'description' => $this->description,
             'mode' => $this->mode->value,
             'locale' => $this->locale,

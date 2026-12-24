@@ -182,7 +182,9 @@ class PatientVoiceDetailViewsTest extends TestCase
             'locale' => 'id',
             'status' => DynamicFormStatus::Draft,
             'allow_multiple_submissions' => true,
-            'is_public_listed' => true,
+            'is_public_listed' => false,
+            'created_by_user_id' => $this->marketing->id,
+            'created_by' => $this->marketing->email,
         ]);
 
         $versionService = app(DynamicFormVersionService::class);
@@ -333,7 +335,7 @@ class PatientVoiceDetailViewsTest extends TestCase
         $http->assertSee('data-rse-dynamic-form-header', false);
         $http->assertSee('data-rse-dynamic-form-structure', false);
         $http->assertSee('data-rse-dynamic-form-availability', false);
-        $http->assertSee('/formulir/evaluasi-rawat-inap');
+        $http->assertSee('/forms/'.$form->public_token);
         $http->assertSee('Kenyamanan Kamar');
         $http->assertSee('Kebersihan Ruang Rawat');
         $http->assertSee('Masukan Tambahan');

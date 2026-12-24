@@ -306,7 +306,9 @@ $dynamicForm = DynamicForm::create([
     'locale' => 'id',
     'status' => DynamicFormStatus::Draft,
     'allow_multiple_submissions' => true,
-    'is_public_listed' => true,
+    'is_public_listed' => false,
+    'created_by_user_id' => $marketing->id,
+    'created_by' => $marketing->email,
 ]);
 
 $versionService->syncDraftStructure($dynamicForm, [

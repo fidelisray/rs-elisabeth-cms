@@ -39,6 +39,7 @@ class DynamicFeedbackOverviewWidget extends Widget
      */
     public function getViewData(): array
     {
+        $user = Auth::user();
         $canViewForms = Gate::allows('viewAny', DynamicForm::class);
         $canViewSubmissions = Gate::allows('viewAny', DynamicFormSubmission::class);
 
@@ -46,6 +47,7 @@ class DynamicFeedbackOverviewWidget extends Widget
         $activeFormsPayload = [];
         if ($canViewForms) {
             $activeFormsQuery = DynamicForm::query()
+                ->ownedByOrSuperAdmin($user)
                 ->where('status', DynamicFormStatus::Published->value)
                 ->whereNotNull('published_version_id');
 
@@ -67,6 +69,7 @@ class DynamicFeedbackOverviewWidget extends Widget
         $latestSubmissionsPayload = [];
         if ($canViewSubmissions) {
             $baseSubmissionQuery = DynamicFormSubmission::query()
+                ->ownedByOrSuperAdmin($user)
                 ->whereHas('form', fn ($q) => $q->whereNull('dynamic_forms.deleted_at'));
 
             $totalSubmissionsCount = (clone $baseSubmissionQuery)->count();

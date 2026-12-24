@@ -84,11 +84,11 @@ class ApiCacheInvalidator
         return self::baseKey('dynamic_forms').'_'.$langSegment.'_v'.$version.'_'.($mode ?? 'all').'_'.$visibilitySegment;
     }
 
-    public static function dynamicFormDetailKey(string $slug): string
+    public static function dynamicFormDetailKey(string $token): string
     {
         $version = Cache::rememberForever(self::baseKey('dynamic_forms').'_version', fn (): string => (string) Str::uuid());
 
-        return self::baseKey('dynamic_forms').'_detail_v'.$version.'_'.hash('sha256', $slug);
+        return self::baseKey('dynamic_forms').'_detail_v'.$version.'_'.hash('sha256', $token);
     }
 
     public static function pageKeyForModule(string $module, int $page, ?string $locale = null, ?string $date = null): string

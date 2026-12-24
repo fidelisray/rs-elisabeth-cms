@@ -83,11 +83,10 @@ class DynamicFormPanelTest extends TestCase
 
         $this->actingAs($this->marketing);
 
-        // 1. Buat form melalui 4-Step Wizard dan langsung publikasikan
+        // 1. Buat form melalui 4-Step Wizard dan langsung publikasikan (public_token & slug otomatis)
         Livewire::test(CreateDynamicForm::class)
             ->fillForm([
                 'title' => 'Survei Poliklinik',
-                'slug' => 'survei-poliklinik',
                 'mode' => DynamicFormMode::Questionnaire->value,
                 'locale' => 'id',
                 'sections' => [
@@ -116,7 +115,9 @@ class DynamicFormPanelTest extends TestCase
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $form = DynamicForm::where('slug', 'survei-poliklinik')->firstOrFail();
+        $form = DynamicForm::where('title', 'Survei Poliklinik')->firstOrFail();
+        $this->assertSame(DynamicForm::PUBLIC_TOKEN_LENGTH, strlen((string) $form->public_token));
+        $this->assertSame($this->marketing->id, $form->created_by_user_id);
         $this->assertSame(DynamicFormStatus::Published, $form->status);
         $this->assertFalse($form->is_public_listed);
         $this->assertNotNull($form->published_version_id);
@@ -133,7 +134,6 @@ class DynamicFormPanelTest extends TestCase
         Livewire::test(EditDynamicForm::class, ['record' => $form->getRouteKey()])
             ->fillForm([
                 'title' => 'Survei Poliklinik',
-                'slug' => 'survei-poliklinik',
                 'mode' => DynamicFormMode::Questionnaire->value,
                 'locale' => 'id',
                 'sections' => [
@@ -157,14 +157,13 @@ class DynamicFormPanelTest extends TestCase
                         ],
                     ],
                 ],
-                'is_public_listed' => true,
                 'publish_now' => false,
             ])
             ->call('save')
             ->assertHasNoFormErrors();
 
         $form->refresh();
-        $this->assertTrue($form->is_public_listed);
+        $this->assertFalse($form->is_public_listed);
         $this->assertSame($v1->id, $form->published_version_id);
         $draftV2 = $form->latestDraftVersion();
         $this->assertNotNull($draftV2);
@@ -327,7 +326,7 @@ class DynamicFormPanelTest extends TestCase
 
     public function test_submission_immutability_authorized_download_and_feedback_followup_rbac(): void
     {
-        $form = DynamicForm::factory()->feedback()->create([
+        $form = DynamicForm::factory()->feedback()->ownedBy($this->marketing)->create([
             'title' => 'Pengaduan Mutu',
             'slug' => 'pengaduan-mutu',
             'ticket_prefix' => 'PMU',
@@ -768,7 +767,12 @@ class DynamicFormPanelTest extends TestCase
         Storage::disk('private-test')->assertMissing('dynamic-forms/to-delete.pdf');
 
         // 3. Widget RBAC: role hanya punya ViewAny:DynamicForm tidak boleh melihat daftar respons terbaru
-        $activeForm = DynamicForm::factory()->feedback()->create(['title' => 'Form Aktif Widget', 'slug' => 'form-aktif-widget']);
+        $formViewerRole = Role::findOrCreate('widget_form_viewer', 'web');
+        $formViewerRole->syncPermissions(['View:DynamicFeedbackOverviewWidget', 'ViewAny:DynamicForm', 'View:DynamicForm']);
+        $formViewer = User::factory()->create(['must_change_password' => false]);
+        $formViewer->assignRole($formViewerRole);
+
+        $activeForm = DynamicForm::factory()->feedback()->ownedBy($formViewer)->create(['title' => 'Form Aktif Widget', 'slug' => 'form-aktif-widget']);
         $versionService->syncDraftStructure($activeForm, [[
             'section_key' => 's1',
             'title' => 'S1',
@@ -777,10 +781,6 @@ class DynamicFormPanelTest extends TestCase
         $versionService->publishDraftVersion($activeForm);
         $widgetSub = app(DynamicFormSubmissionService::class)->submit($activeForm->fresh(), ['answers' => ['pesan' => 'Test']]);
 
-        $formViewerRole = Role::findOrCreate('widget_form_viewer', 'web');
-        $formViewerRole->syncPermissions(['View:DynamicFeedbackOverviewWidget', 'ViewAny:DynamicForm', 'View:DynamicForm']);
-        $formViewer = User::factory()->create(['must_change_password' => false]);
-        $formViewer->assignRole($formViewerRole);
         $this->switchUser($formViewer);
 
         Livewire::test(DynamicFeedbackOverviewWidget::class)
@@ -1004,6 +1004,16 @@ class DynamicFormPanelTest extends TestCase
         $submissionViewer->assignRole($submissionViewerRole);
         $this->switchUser($submissionViewer);
 
+        // Sebelum kepemilikan dialihkan, submissionViewer tidak melihat respons form milik user lain
+        Livewire::test(DynamicFeedbackOverviewWidget::class)
+            ->assertDontSee(DynamicFormSubmissionResource::getUrl('view', ['record' => $ticket]));
+
+        // Setelah kepemilikan form milik submissionViewer, ia melihat respons miliknya tanpa tombol kelola form
+        $draftForm->update([
+            'created_by_user_id' => $submissionViewer->id,
+            'created_by' => $submissionViewer->email,
+        ]);
+
         Livewire::test(DynamicFeedbackOverviewWidget::class)
             ->assertSee(DynamicFormSubmissionResource::getUrl('view', ['record' => $ticket]))
             ->assertSee('Total Respons Masuk')
@@ -1015,7 +1025,7 @@ class DynamicFormPanelTest extends TestCase
 
     public function test_orphan_upload_returns_404_and_soft_deleted_submission_upload_enforces_attachment_policy(): void
     {
-        $form = DynamicForm::factory()->feedback()->create([
+        $form = DynamicForm::factory()->feedback()->ownedBy($this->marketing)->create([
             'title' => 'Form Uji Upload Privat',
             'slug' => 'form-uji-upload-privat',
         ]);
@@ -1255,7 +1265,7 @@ class DynamicFormPanelTest extends TestCase
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $jumpForm = DynamicForm::where('slug', 'form-choice-jump-dedup')->firstOrFail();
+        $jumpForm = DynamicForm::where('title', 'Form Choice Jump Deduplikasi')->firstOrFail();
         $jumpEval = app(DynamicFormLogicEvaluator::class)->evaluate(
             $jumpForm->publishedVersion->schema_snapshot,
             ['pilih_unit' => 'sama_2', 'tengah' => 'terlewati', 'akhir' => 'ok']
@@ -1361,7 +1371,7 @@ class DynamicFormPanelTest extends TestCase
             ]],
         ]];
 
-        $draftForm = DynamicForm::factory()->create([
+        $draftForm = DynamicForm::factory()->ownedBy($this->marketing)->create([
             'title' => 'Formulir Draf Belum Terbit',
             'slug' => 'formulir-draf-belum-terbit',
             'status' => DynamicFormStatus::Draft,
@@ -1369,16 +1379,16 @@ class DynamicFormPanelTest extends TestCase
         ]);
         $versionService->syncDraftStructure($draftForm, $sampleSections, false);
 
-        $publishedListed = DynamicForm::factory()->create([
+        $publishedListed = DynamicForm::factory()->ownedBy($this->marketing)->create([
             'title' => 'Survei Katalog Publik',
             'slug' => 'survei-katalog-publik',
-            'is_public_listed' => true,
+            'is_public_listed' => false,
         ]);
         $versionService->syncDraftStructure($publishedListed, $sampleSections, false);
         $versionService->publishDraftVersion($publishedListed);
         $publishedListed->refresh();
 
-        $closedUnlisted = DynamicForm::factory()->create([
+        $closedUnlisted = DynamicForm::factory()->ownedBy($this->marketing)->create([
             'title' => 'Survei QR Saja Ditutup',
             'slug' => 'survei-qr-saja-ditutup',
             'is_public_listed' => false,
@@ -1390,16 +1400,14 @@ class DynamicFormPanelTest extends TestCase
 
         $this->actingAs($this->marketing);
 
-        // 1. Tabel menampilkan path web (/formulir/...), badge Katalog Web, filter, aksi cepat, dan ActionGroup sekunder.
+        // 1. Tabel menampilkan path web (/forms/<token>), aksi cepat, dan ActionGroup sekunder (tanpa Katalog Web).
         Livewire::test(ListDynamicForms::class)
-            ->assertSee('/formulir/survei-katalog-publik')
-            ->assertSee('/formulir/survei-qr-saja-ditutup')
+            ->assertSee('/forms/'.$publishedListed->public_token)
+            ->assertSee('/forms/'.$closedUnlisted->public_token)
             ->assertDontSee('/api/v1/cms/forms/')
-            ->assertSee('Katalog Publik')
-            ->assertSee('Link / QR Saja')
+            ->assertDontSee('/formulir/')
             ->assertCanRenderTableColumn('title')
             ->assertCanRenderTableColumn('status')
-            ->assertCanRenderTableColumn('is_public_listed')
             ->assertCanRenderTableColumn('submissions_count')
             ->assertCanNotRenderTableColumn('mode')
             ->assertActionVisible(TestAction::make('analytics')->table($publishedListed))
@@ -1409,20 +1417,15 @@ class DynamicFormPanelTest extends TestCase
             ->assertActionVisible(TestAction::make('preview')->table($publishedListed))
             ->assertActionVisible(TestAction::make('close')->table($publishedListed))
             ->assertActionVisible(TestAction::make('reopen')->table($closedUnlisted))
-            ->assertActionVisible(TestAction::make('edit')->table($publishedListed))
-            ->filterTable('is_public_listed', true)
-            ->assertCanSeeTableRecords([$publishedListed])
-            ->assertCanNotSeeTableRecords([$closedUnlisted, $draftForm])
-            ->filterTable('is_public_listed', false)
-            ->assertCanSeeTableRecords([$closedUnlisted, $draftForm])
-            ->assertCanNotSeeTableRecords([$publishedListed]);
+            ->assertActionVisible(TestAction::make('regenerateLink')->table($publishedListed))
+            ->assertActionHidden(TestAction::make('transferOwnership')->table($publishedListed))
+            ->assertActionVisible(TestAction::make('edit')->table($publishedListed));
 
-        // 2. Modal Link & QR Code dari tabel menampilkan dua link, status katalog, preview QR, dan unduhan PNG/SVG.
+        // 2. Modal Link & QR Code dari tabel menampilkan tautan /forms/<token>, preview QR, dan unduhan PNG/SVG.
         Livewire::test(ListDynamicForms::class)
             ->mountAction(TestAction::make('shareLink')->table($publishedListed))
-            ->assertMountedActionModalSee('http://rs-elisabeth-web.test/formulir/survei-katalog-publik')
-            ->assertMountedActionModalSee('http://rs-elisabeth-web.test/formulir/survei-katalog-publik?source=qr_barcode')
-            ->assertMountedActionModalSee('Katalog Publik')
+            ->assertMountedActionModalSee('http://rs-elisabeth-web.test/forms/'.$publishedListed->public_token)
+            ->assertMountedActionModalSee('http://rs-elisabeth-web.test/forms/'.$publishedListed->public_token.'?source=qr_barcode')
             ->assertMountedActionModalSee('Alamat Halaman Web')
             ->assertMountedActionModalSee('Tercatat sebagai sumber Website.')
             ->assertMountedActionModalSee('Tercatat sebagai sumber QR Code.')
@@ -1440,17 +1443,16 @@ class DynamicFormPanelTest extends TestCase
             ->unmountAction()
             ->assertActionNotMounted();
 
-        // 3. Halaman View & Edit menampilkan Path Web, status Katalog Web, dan header action Link & QR Code (tersembunyi di Draft).
+        // 3. Halaman View & Edit menampilkan Path Web (/forms/<token>) dan header action Link & QR Code (tersembunyi di Draft).
         $this->get(DynamicFormResource::getUrl('view', ['record' => $publishedListed]))
             ->assertOk()
-            ->assertSee('/formulir/survei-katalog-publik')
-            ->assertSee('Katalog Publik')
+            ->assertSee('/forms/'.$publishedListed->public_token)
             ->assertDontSee('Slug API');
 
         Livewire::test(ViewDynamicForm::class, ['record' => $publishedListed->getRouteKey()])
             ->assertActionVisible('shareLink')
             ->mountAction('shareLink')
-            ->assertMountedActionModalSee('http://rs-elisabeth-web.test/formulir/survei-katalog-publik?source=qr_barcode')
+            ->assertMountedActionModalSee('http://rs-elisabeth-web.test/forms/'.$publishedListed->public_token.'?source=qr_barcode')
             ->callAction('downloadPng')
             ->assertFileDownloaded('qr-survei-katalog-publik.png')
             ->callAction('downloadSvg')
@@ -1464,7 +1466,6 @@ class DynamicFormPanelTest extends TestCase
         Livewire::test(EditDynamicForm::class, ['record' => $closedUnlisted->getRouteKey()])
             ->assertActionVisible('shareLink')
             ->mountAction('shareLink')
-            ->assertMountedActionModalSee('Link / QR Saja')
             ->assertMountedActionModalSee('Status formulir saat ini Ditutup')
             ->callAction('downloadPng')
             ->assertFileDownloaded('qr-survei-qr-saja-ditutup.png');
@@ -1478,8 +1479,8 @@ class DynamicFormPanelTest extends TestCase
 
         Livewire::test(ListDynamicForms::class)
             ->mountAction(TestAction::make('shareLink')->table($publishedListed))
-            ->assertMountedActionModalSee('https://portal.rs-elisabeth.test:8443/formulir/survei-katalog-publik')
-            ->assertMountedActionModalSee('https://portal.rs-elisabeth.test:8443/formulir/survei-katalog-publik?source=qr_barcode');
+            ->assertMountedActionModalSee('https://portal.rs-elisabeth.test:8443/forms/'.$publishedListed->public_token)
+            ->assertMountedActionModalSee('https://portal.rs-elisabeth.test:8443/forms/'.$publishedListed->public_token.'?source=qr_barcode');
 
         Config::set('web_frontend.public_url', null);
         Config::set('web_frontend.webhook_url', null);
@@ -1492,31 +1493,49 @@ class DynamicFormPanelTest extends TestCase
 
         Config::set('web_frontend.public_url', 'http://rs-elisabeth-web.test');
 
-        // 5. RBAC: user dengan View:DynamicForm (tanpa Update) tetap bisa membuka Link & QR Code; tanpa View:DynamicForm ditolak.
+        // 5. RBAC + Ownership: pemilik dengan View:DynamicForm (tanpa Update) bisa membuka Link & QR Code;
+        // user bukan pemilik maupun tanpa View:DynamicForm ditolak.
         $viewerRole = Role::findOrCreate('form_share_viewer', 'web');
         $viewerRole->syncPermissions(['ViewAny:DynamicForm', 'View:DynamicForm']);
         $viewerUser = User::factory()->create(['must_change_password' => false]);
         $viewerUser->assignRole($viewerRole);
+        $viewerOwnedForm = DynamicForm::factory()->ownedBy($viewerUser)->create([
+            'title' => 'Survei Milik Viewer',
+            'slug' => 'survei-milik-viewer',
+        ]);
+        $versionService->syncDraftStructure($viewerOwnedForm, $sampleSections, false);
+        $versionService->publishDraftVersion($viewerOwnedForm);
+        $viewerOwnedForm->refresh();
+
         $this->switchUser($viewerUser);
 
         Livewire::test(ListDynamicForms::class)
-            ->assertActionVisible(TestAction::make('shareLink')->table($publishedListed))
+            ->assertCanSeeTableRecords([$viewerOwnedForm])
+            ->assertCanNotSeeTableRecords([$publishedListed])
+            ->assertActionVisible(TestAction::make('shareLink')->table($viewerOwnedForm))
             ->callAction([
-                TestAction::make('shareLink')->table($publishedListed),
+                TestAction::make('shareLink')->table($viewerOwnedForm),
                 TestAction::make('downloadPng'),
             ])
-            ->assertFileDownloaded('qr-survei-katalog-publik.png');
+            ->assertFileDownloaded('qr-survei-milik-viewer.png');
 
         $listOnlyRole = Role::findOrCreate('form_list_only_no_view', 'web');
         $listOnlyRole->syncPermissions(['ViewAny:DynamicForm']);
         $listOnlyUser = User::factory()->create(['must_change_password' => false]);
         $listOnlyUser->assignRole($listOnlyRole);
+        $listOnlyForm = DynamicForm::factory()->ownedBy($listOnlyUser)->create([
+            'title' => 'Survei List Only',
+            'slug' => 'survei-list-only',
+        ]);
+        $versionService->syncDraftStructure($listOnlyForm, $sampleSections, false);
+        $versionService->publishDraftVersion($listOnlyForm);
+        $listOnlyForm->refresh();
         $this->switchUser($listOnlyUser);
 
         Livewire::test(ListDynamicForms::class)
-            ->assertActionHidden(TestAction::make('analytics')->table($publishedListed))
-            ->assertActionHidden(TestAction::make('shareLink')->table($publishedListed))
-            ->mountAction(TestAction::make('shareLink')->table($publishedListed))
+            ->assertActionHidden(TestAction::make('analytics')->table($listOnlyForm))
+            ->assertActionHidden(TestAction::make('shareLink')->table($listOnlyForm))
+            ->mountAction(TestAction::make('shareLink')->table($listOnlyForm))
             ->assertActionNotMounted();
 
         $this->switchUser($this->marketing);
@@ -2180,7 +2199,7 @@ class DynamicFormPanelTest extends TestCase
 
     public function test_inline_preview_and_attachment_download_support_unicode_filenames_and_enforce_mime_whitelist(): void
     {
-        $form = DynamicForm::factory()->create([
+        $form = DynamicForm::factory()->ownedBy($this->marketing)->create([
             'title' => 'Survei Lampiran WebP & PDF',
             'slug' => 'survei-lampiran-webp-pdf',
         ]);
@@ -2356,14 +2375,14 @@ class DynamicFormPanelTest extends TestCase
         $this->assertStringContainsString('Tambah Pertanyaan', $html);
         $this->assertStringContainsString('x-on:keydown.enter.prevent', $html);
 
-        // 2. Step 1: title -> renderless auto-slug, mode -> tanpa ticket_prefix
+        // 2. Step 1: title tanpa roundtrip live (tautan privat dibuat otomatis tanpa input slug), mode tanpa ticket_prefix
         $titleField = $create->instance()->form->getComponentByStatePath('title', withHidden: true);
-        $this->assertTrue($titleField->isRenderlessAfterStateUpdated());
+        $this->assertFalse($titleField->isLive());
+        $this->assertNull($create->instance()->form->getComponentByStatePath('slug', withHidden: true));
         $this->assertNull($create->instance()->form->getComponentByStatePath('ticket_prefix', withHidden: true));
 
         $create
             ->set('data.title', 'Survei Uji Stabilitas Scroll')
-            ->assertSet('data.slug', 'survei-uji-stabilitas-scroll')
             ->set('data.mode', DynamicFormMode::Feedback->value)
             ->assertHasNoErrors();
 
@@ -2534,7 +2553,7 @@ class DynamicFormPanelTest extends TestCase
 
         $create->call('create')->assertHasNoFormErrors();
 
-        $form = DynamicForm::where('slug', 'survei-identitas-pasien')->firstOrFail();
+        $form = DynamicForm::where('title', 'Survei Identitas Pasien')->firstOrFail();
         $this->assertStringContainsString('<strong>data pasien</strong>', (string) $form->description);
         $this->assertStringNotContainsString('<script', (string) $form->description);
 
@@ -2641,7 +2660,7 @@ class DynamicFormPanelTest extends TestCase
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $form = DynamicForm::where('slug', 'survei-uji-tiptap-wizard')->firstOrFail();
+        $form = DynamicForm::where('title', 'Survei Uji TipTap Wizard')->firstOrFail();
         $this->assertStringContainsString('<strong>format TipTap</strong>', (string) $form->description);
 
         $savedSections = app(DynamicFormVersionService::class)->loadEditableSectionsData($form);
@@ -2892,7 +2911,6 @@ class DynamicFormPanelTest extends TestCase
 
         $create->fillForm([
             'title' => 'Survei Preservasi Deferred',
-            'slug' => 'survei-preservasi-deferred',
             'mode' => DynamicFormMode::Questionnaire->value,
             'locale' => 'id',
             'sections' => [
@@ -2942,15 +2960,14 @@ class DynamicFormPanelTest extends TestCase
             'allow_multiple_submissions' => false,
             'confirmation_message' => 'Terima kasih atas masukan Anda.',
             'closed_message' => 'Formulir telah ditutup.',
-            'is_public_listed' => true,
             'publish_now' => true,
         ])
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $form = DynamicForm::where('slug', 'survei-preservasi-deferred')->firstOrFail();
+        $form = DynamicForm::where('title', 'Survei Preservasi Deferred')->firstOrFail();
         $this->assertSame(DynamicFormStatus::Published, $form->status);
-        $this->assertTrue($form->is_public_listed);
+        $this->assertFalse($form->is_public_listed);
         $this->assertFalse($form->allow_multiple_submissions);
         $this->assertSame(250, $form->max_responses);
         $this->assertSame('Terima kasih atas masukan Anda.', $form->confirmation_message);
@@ -2970,7 +2987,7 @@ class DynamicFormPanelTest extends TestCase
 
         $form->refresh();
         $this->assertSame('Survei Preservasi Deferred (Revisi)', $form->title);
-        $this->assertTrue($form->is_public_listed);
+        $this->assertFalse($form->is_public_listed);
         $this->assertFalse($form->allow_multiple_submissions);
         $this->assertSame(250, $form->max_responses);
         $this->assertSame('Terima kasih atas masukan Anda.', $form->confirmation_message);

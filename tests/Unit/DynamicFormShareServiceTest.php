@@ -56,13 +56,14 @@ class DynamicFormShareServiceTest extends TestCase
         $published = new DynamicForm([
             'title' => 'Survei Terbit',
             'slug' => 'survei-terbit',
+            'public_token' => 'AbCdEf123456GhIjKl789012',
             'status' => DynamicFormStatus::Published,
             'published_version_id' => 10,
         ]);
         $this->assertTrue($this->service->canShare($published));
-        $this->assertSame('/formulir/survei-terbit', $this->service->relativeWebPath($published));
-        $this->assertSame('http://rs-elisabeth-web.test/formulir/survei-terbit', $this->service->publicUrl($published));
-        $this->assertSame('http://rs-elisabeth-web.test/formulir/survei-terbit?source=qr_barcode', $this->service->qrUrl($published));
+        $this->assertSame('/forms/AbCdEf123456GhIjKl789012', $this->service->relativeWebPath($published));
+        $this->assertSame('http://rs-elisabeth-web.test/forms/AbCdEf123456GhIjKl789012', $this->service->publicUrl($published));
+        $this->assertSame('http://rs-elisabeth-web.test/forms/AbCdEf123456GhIjKl789012?source=qr_barcode', $this->service->qrUrl($published));
         $this->assertSame('qr-survei-terbit.png', $this->service->downloadFilename($published, 'png'));
         $this->assertSame('qr-survei-terbit.svg', $this->service->downloadFilename($published, 'svg'));
 
@@ -94,7 +95,7 @@ class DynamicFormShareServiceTest extends TestCase
 
     public function test_renders_valid_high_resolution_png_and_svg_qr_without_deprecation_warnings(): void
     {
-        $targetUrl = 'http://rs-elisabeth-web.test/formulir/survei-kepatuhan-username-dan-password?source=qr_barcode';
+        $targetUrl = 'http://rs-elisabeth-web.test/forms/AbCdEf123456GhIjKl789012?source=qr_barcode';
         $deprecations = [];
 
         set_error_handler(function (int $severity, string $message) use (&$deprecations): bool {
@@ -130,8 +131,8 @@ class DynamicFormShareServiceTest extends TestCase
         $decoded = (string) (new QRCode)->readFromBlob($png);
         $this->assertSame($targetUrl, $decoded);
 
-        // Uji juga slug maksimal 255 karakter agar skala QR PNG tetap stabil (~1000px) dan terbaca akurat.
-        $longTargetUrl = 'http://rs-elisabeth-web.test/formulir/'.str_repeat('a', 255).'?source=qr_barcode';
+        // Uji juga token panjang agar skala QR PNG tetap stabil (~1000px) dan terbaca akurat.
+        $longTargetUrl = 'http://rs-elisabeth-web.test/forms/'.str_repeat('a', 64).'?source=qr_barcode';
         $longPng = $this->service->renderQrPng($longTargetUrl);
         $longImage = imagecreatefromstring($longPng);
         $this->assertNotFalse($longImage);
@@ -147,32 +148,33 @@ class DynamicFormShareServiceTest extends TestCase
         $this->assertStringStartsWith('data:image/svg+xml;base64,', $dataUri);
     }
 
-    public function test_build_modal_data_separates_base_url_configuration_from_missing_slug(): void
+    public function test_build_modal_data_separates_base_url_configuration_from_missing_token(): void
     {
         Config::set('web_frontend.public_url', 'http://rs-elisabeth-web.test');
 
-        $missingSlug = new DynamicForm([
-            'title' => 'Tanpa Slug',
-            'slug' => '',
+        $missingToken = new DynamicForm([
+            'title' => 'Tanpa Token',
+            'slug' => 'tanpa-token',
+            'public_token' => '',
             'status' => DynamicFormStatus::Published,
             'published_version_id' => 1,
             'is_public_listed' => false,
         ]);
 
-        $data = $this->service->buildModalData($missingSlug);
+        $data = $this->service->buildModalData($missingToken);
         $this->assertTrue($data['isConfigured']);
-        $this->assertFalse($data['hasSlug']);
+        $this->assertFalse($data['hasToken']);
         $this->assertNull($data['publicUrl']);
         $this->assertNull($data['qrUrl']);
         $this->assertTrue($data['availability']['is_accepting_responses']);
 
-        $renderedMissingSlug = view('filament.resources.dynamic-forms.components.share-modal', $data)->render();
-        $this->assertStringContainsString('Slug Formulir Belum Tersedia.', $renderedMissingSlug);
-        $this->assertStringNotContainsString('URL Publik Web Belum Dikonfigurasi.', $renderedMissingSlug);
+        $renderedMissingToken = view('filament.resources.dynamic-forms.components.share-modal', $data)->render();
+        $this->assertStringContainsString('Tautan Formulir Belum Tersedia.', $renderedMissingToken);
+        $this->assertStringNotContainsString('URL Publik Web Belum Dikonfigurasi.', $renderedMissingToken);
 
         Config::set('web_frontend.public_url', null);
         Config::set('web_frontend.webhook_url', null);
-        $unconfigured = $this->service->buildModalData($missingSlug);
+        $unconfigured = $this->service->buildModalData($missingToken);
         $this->assertFalse($unconfigured['isConfigured']);
     }
 

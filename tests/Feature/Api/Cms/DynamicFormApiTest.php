@@ -199,20 +199,25 @@ class DynamicFormApiTest extends TestCase
         $defaultAfterUnlisted = $this->withHmac()->getJson('/api/v1/cms/forms?mode=feedback&lang=id')->assertOk();
         $this->assertSame(['form-aktif'], collect($defaultAfterUnlisted->json('data'))->pluck('slug')->all());
 
-        $this->withHmac()->getJson('/api/v1/cms/forms/'.$unlisted->slug)
+        $this->withHmac()->getJson('/api/v1/cms/forms/'.$unlisted->public_token)
             ->assertOk()
+            ->assertJsonPath('data.public_token', $unlisted->public_token)
             ->assertJsonPath('data.is_public_listed', false)
             ->assertJsonPath('data.is_accepting_responses', true);
 
-        $this->withHmac()->getJson('/api/v1/cms/forms/form-draft')->assertNotFound();
+        // Slug biasa wajib ditolak 404 agar formulir tidak dapat dienumerasi via slug.
+        $this->withHmac()->getJson('/api/v1/cms/forms/'.$unlisted->slug)->assertNotFound();
 
-        $detailActive = $this->withHmac()->getJson('/api/v1/cms/forms/'.$active->slug)->assertOk();
+        $draft = DynamicForm::where('slug', 'form-draft')->firstOrFail();
+        $this->withHmac()->getJson('/api/v1/cms/forms/'.$draft->public_token)->assertNotFound();
+
+        $detailActive = $this->withHmac()->getJson('/api/v1/cms/forms/'.$active->public_token)->assertOk();
         $detailActive->assertJsonPath('data.is_accepting_responses', true);
         $detailActive->assertJsonPath('data.is_public_listed', true);
         $detailActive->assertJsonPath('data.remaining_quota', 2);
         $detailActive->assertJsonPath('data.published_version.version_number', 1);
 
-        $detailExpired = $this->withHmac()->getJson('/api/v1/cms/forms/'.$expired->slug)->assertOk();
+        $detailExpired = $this->withHmac()->getJson('/api/v1/cms/forms/'.$expired->public_token)->assertOk();
         $detailExpired->assertJsonPath('data.is_accepting_responses', false);
         $detailExpired->assertJsonPath('data.closed_reason', 'ended');
         $detailExpired->assertJsonPath('data.closed_message', 'Periode sudah berakhir.');
@@ -241,7 +246,7 @@ class DynamicFormApiTest extends TestCase
         // 1. Tampered X-Content-SHA256 ditolak 401
         $validPdf = UploadedFile::fake()->createWithContent('bukti.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n");
         $this->signedFileUpload(
-            '/api/v1/cms/forms/'.$form->slug.'/uploads',
+            '/api/v1/cms/forms/'.$form->public_token.'/uploads',
             'lampiran',
             $validPdf,
             str_repeat('0', 64)
@@ -250,14 +255,14 @@ class DynamicFormApiTest extends TestCase
         // 2. MIME palsu (.jpg berisi script PHP) ditolak 422
         $spoofed = UploadedFile::fake()->createWithContent('shell.jpg', '<?php echo "hacked"; ?>');
         $this->signedFileUpload(
-            '/api/v1/cms/forms/'.$form->slug.'/uploads',
+            '/api/v1/cms/forms/'.$form->public_token.'/uploads',
             'lampiran',
             $spoofed
         )->assertStatus(422);
 
         // 3. Upload valid berhasil dan disimpan di disk privat
         $uploadRes = $this->signedFileUpload(
-            '/api/v1/cms/forms/'.$form->slug.'/uploads',
+            '/api/v1/cms/forms/'.$form->public_token.'/uploads',
             'lampiran',
             $validPdf
         )->assertStatus(201);
@@ -269,7 +274,7 @@ class DynamicFormApiTest extends TestCase
         Storage::disk('private-test')->assertExists($uploadRecord->storage_path);
 
         // 4. Submit JSON HMAC menyertakan upload_token
-        $submitRes = $this->signedJsonPost('/api/v1/cms/forms/'.$form->slug.'/submissions', [
+        $submitRes = $this->signedJsonPost('/api/v1/cms/forms/'.$form->public_token.'/submissions', [
             'version_id' => $form->published_version_id,
             'answers' => [
                 'unit' => ['selected' => 'igd'],
@@ -299,7 +304,7 @@ class DynamicFormApiTest extends TestCase
         $this->assertSame(2, DynamicFormSubmissionAnswer::where('submission_id', $submission->id)->where('field_key', 'matriks')->count());
 
         // 5. Token yang sudah terpakai tidak bisa dipakai ulang
-        $this->signedJsonPost('/api/v1/cms/forms/'.$form->slug.'/submissions', [
+        $this->signedJsonPost('/api/v1/cms/forms/'.$form->public_token.'/submissions', [
             'answers' => [
                 'unit' => ['selected' => 'igd'],
                 'skor' => 5,
@@ -317,19 +322,19 @@ class DynamicFormApiTest extends TestCase
         ]);
 
         // Honeypot ditolak
-        $this->signedJsonPost('/api/v1/cms/forms/'.$form->slug.'/submissions', [
+        $this->signedJsonPost('/api/v1/cms/forms/'.$form->public_token.'/submissions', [
             'hp_website' => 'spam-bot',
             'answers' => ['unit' => ['selected' => 'igd'], 'skor' => 5],
         ])->assertStatus(422);
 
         // Pengisian pertama berhasil
-        $this->signedJsonPost('/api/v1/cms/forms/'.$form->slug.'/submissions', [
+        $this->signedJsonPost('/api/v1/cms/forms/'.$form->public_token.'/submissions', [
             'respondent_key' => 'pasien-001',
             'answers' => ['unit' => ['selected' => 'igd'], 'skor' => 5],
         ])->assertStatus(201);
 
         // Pengisian kedua ditolak karena kuota penuh
-        $this->signedJsonPost('/api/v1/cms/forms/'.$form->slug.'/submissions', [
+        $this->signedJsonPost('/api/v1/cms/forms/'.$form->public_token.'/submissions', [
             'respondent_key' => 'pasien-002',
             'answers' => ['unit' => ['selected' => 'poli'], 'skor' => 4],
         ])->assertStatus(422);
@@ -341,12 +346,12 @@ class DynamicFormApiTest extends TestCase
             'allow_multiple_submissions' => false,
         ]);
 
-        $this->signedJsonPost('/api/v1/cms/forms/'.$dedupForm->slug.'/submissions', [
+        $this->signedJsonPost('/api/v1/cms/forms/'.$dedupForm->public_token.'/submissions', [
             'respondent_key' => 'Pasien@Example.com',
             'answers' => ['unit' => ['selected' => 'igd'], 'skor' => 5],
         ])->assertStatus(201);
 
-        $this->signedJsonPost('/api/v1/cms/forms/'.$dedupForm->slug.'/submissions', [
+        $this->signedJsonPost('/api/v1/cms/forms/'.$dedupForm->public_token.'/submissions', [
             'respondent_key' => 'pasien@example.com',
             'answers' => ['unit' => ['selected' => 'igd'], 'skor' => 3],
         ])->assertStatus(422);
@@ -424,22 +429,22 @@ class DynamicFormApiTest extends TestCase
         $v2 = $versionService->publishDraftVersion($form->fresh());
 
         // Kirim dengan version_id v1 (stale) ditolak 422
-        $this->signedJsonPost('/api/v1/cms/forms/'.$form->slug.'/submissions', [
+        $this->signedJsonPost('/api/v1/cms/forms/'.$form->public_token.'/submissions', [
             'version_id' => $v1Id,
             'answers' => ['unit' => ['selected' => 'igd'], 'skor' => 5],
         ])->assertStatus(422);
 
         // Upload ekstensi tidak diizinkan (.png padahal hanya pdf) ditolak 422
         $png = UploadedFile::fake()->image('foto.png');
-        $this->signedFileUpload('/api/v1/cms/forms/'.$form->slug.'/uploads', 'lampiran', $png)->assertStatus(422);
+        $this->signedFileUpload('/api/v1/cms/forms/'.$form->public_token.'/uploads', 'lampiran', $png)->assertStatus(422);
 
         // Submit valid pada v2 memenuhi kuota (1) -> GET schema menampilkan quota_full
-        $this->signedJsonPost('/api/v1/cms/forms/'.$form->slug.'/submissions', [
+        $this->signedJsonPost('/api/v1/cms/forms/'.$form->public_token.'/submissions', [
             'version_id' => $v2->id,
             'answers' => ['unit' => ['selected' => 'igd'], 'skor' => 5],
         ])->assertStatus(201);
 
-        $this->withHmac()->getJson('/api/v1/cms/forms/'.$form->slug)
+        $this->withHmac()->getJson('/api/v1/cms/forms/'.$form->public_token)
             ->assertOk()
             ->assertJsonPath('data.is_accepting_responses', false)
             ->assertJsonPath('data.closed_reason', 'quota_full')
@@ -450,11 +455,11 @@ class DynamicFormApiTest extends TestCase
             'slug' => 'belum-buka',
             'starts_at' => now()->addDay(),
         ]);
-        $this->withHmac()->getJson('/api/v1/cms/forms/'.$futureForm->slug)
+        $this->withHmac()->getJson('/api/v1/cms/forms/'.$futureForm->public_token)
             ->assertOk()
             ->assertJsonPath('data.is_accepting_responses', false)
             ->assertJsonPath('data.closed_reason', 'not_started');
-        $this->signedJsonPost('/api/v1/cms/forms/'.$futureForm->slug.'/submissions', [
+        $this->signedJsonPost('/api/v1/cms/forms/'.$futureForm->public_token.'/submissions', [
             'answers' => ['unit' => ['selected' => 'igd'], 'skor' => 5],
         ])->assertStatus(422);
     }
@@ -499,7 +504,7 @@ class DynamicFormApiTest extends TestCase
             ],
         ]]);
 
-        $res = $this->signedJsonPost('/api/v1/cms/forms/'.$form->slug.'/submissions', [
+        $res = $this->signedJsonPost('/api/v1/cms/forms/'.$form->public_token.'/submissions', [
             'answers' => [
                 'telepon' => '081234567890',
                 'nik_teks' => '3374010101900001',
@@ -531,7 +536,7 @@ class DynamicFormApiTest extends TestCase
         $versionService->closeForm($form);
 
         $pdf = UploadedFile::fake()->createWithContent('dok.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n");
-        $this->signedFileUpload('/api/v1/cms/forms/'.$form->slug.'/uploads', 'berkas', $pdf)
+        $this->signedFileUpload('/api/v1/cms/forms/'.$form->public_token.'/uploads', 'berkas', $pdf)
             ->assertStatus(422)
             ->assertJsonPath('message', 'Formulir sedang ditutup sementara.');
     }
@@ -554,13 +559,13 @@ class DynamicFormApiTest extends TestCase
             ],
         ]]);
 
-        $this->signedJsonPost('/api/v1/cms/forms/'.$form->slug.'/submissions', [
+        $this->signedJsonPost('/api/v1/cms/forms/'.$form->public_token.'/submissions', [
             'version_id' => $form->published_version_id,
             'answers' => (object) [],
         ])->assertStatus(201)->assertJsonPath('success', true);
 
         // Menghilangkan key answers sepenuhnya tetap ditolak 422 dengan pesan terjemahan.
-        $this->signedJsonPost('/api/v1/cms/forms/'.$form->slug.'/submissions', [
+        $this->signedJsonPost('/api/v1/cms/forms/'.$form->public_token.'/submissions', [
             'version_id' => $form->published_version_id,
         ])->assertStatus(422)->assertJsonPath('errors.answers.0', 'Jawaban formulir wajib disertakan.');
 
@@ -570,14 +575,14 @@ class DynamicFormApiTest extends TestCase
             'locale' => 'en',
             'allow_multiple_submissions' => false,
         ]);
-        $this->signedJsonPost('/api/v1/cms/forms/'.$enDedup->slug.'/submissions', [
+        $this->signedJsonPost('/api/v1/cms/forms/'.$enDedup->public_token.'/submissions', [
             'version_id' => $enDedup->published_version_id,
             'locale' => 'en',
             'respondent_key' => 'en-user-1',
             'answers' => ['unit' => ['selected' => 'igd'], 'skor' => 5],
         ])->assertStatus(201);
 
-        $this->signedJsonPost('/api/v1/cms/forms/'.$enDedup->slug.'/submissions', [
+        $this->signedJsonPost('/api/v1/cms/forms/'.$enDedup->public_token.'/submissions', [
             'version_id' => $enDedup->published_version_id,
             'locale' => 'en',
             'respondent_key' => 'en-user-1',
@@ -612,7 +617,7 @@ class DynamicFormApiTest extends TestCase
         // 1. Unggah PNG valid -> otomatis dikonversi ke .webp di disk privat
         $pngFile = UploadedFile::fake()->image('Bukti Screenshot Login.png', 48, 36);
         $pngRes = $this->signedFileUpload(
-            '/api/v1/cms/forms/'.$form->slug.'/uploads',
+            '/api/v1/cms/forms/'.$form->public_token.'/uploads',
             'upload_bukti',
             $pngFile
         )->assertStatus(201);
@@ -637,7 +642,7 @@ class DynamicFormApiTest extends TestCase
             "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00data-korup-bukan-frame"
         );
         $fallbackRes = $this->signedFileUpload(
-            '/api/v1/cms/forms/'.$form->slug.'/uploads',
+            '/api/v1/cms/forms/'.$form->public_token.'/uploads',
             'upload_bukti',
             $corruptJpg
         )->assertStatus(201);
@@ -651,7 +656,7 @@ class DynamicFormApiTest extends TestCase
         Storage::disk('private-test')->assertExists($fallbackUpload->storage_path);
 
         // 3. Submit Step-2 berhasil mengikat kedua token (hasil konversi .webp & fallback .jpg)
-        $this->signedJsonPost('/api/v1/cms/forms/'.$form->slug.'/submissions', [
+        $this->signedJsonPost('/api/v1/cms/forms/'.$form->public_token.'/submissions', [
             'version_id' => $form->published_version_id,
             'answers' => [
                 'upload_bukti' => [$pngToken, $fallbackToken],

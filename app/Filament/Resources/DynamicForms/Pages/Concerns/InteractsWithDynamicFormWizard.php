@@ -72,7 +72,6 @@ trait InteractsWithDynamicFormWizard
                 'allow_multiple_submissions',
                 'confirmation_message',
                 'closed_message',
-                'is_public_listed',
                 'publish_now',
             ];
 

@@ -4,11 +4,14 @@ namespace App\Filament\Resources\DynamicForms\Tables;
 
 use App\Enums\DynamicFormMode;
 use App\Enums\DynamicFormStatus;
+use App\Filament\Resources\DynamicForms\Actions\DynamicFormGovernanceActions;
 use App\Filament\Resources\DynamicForms\Actions\DynamicFormShareAction;
 use App\Filament\Resources\DynamicForms\DynamicFormResource;
+use App\Filament\Resources\DynamicForms\Support\DynamicFormPresenter;
 use App\Filament\Support\ContentTrashActions;
 use App\Livewire\DynamicFormLivePreview;
 use App\Models\DynamicForm;
+use App\Models\User;
 use App\Services\DynamicForm\DynamicFormVersionService;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -21,8 +24,8 @@ use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
@@ -33,14 +36,15 @@ class DynamicFormsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with('creator:id,name,email'))
             ->recordUrl(ContentTrashActions::recordUrl(DynamicFormResource::class))
             ->columns([
                 TextColumn::make('title')
                     ->label(__('Judul Formulir'))
-                    ->description(fn (DynamicForm $record): string => '/formulir/'.$record->slug)
+                    ->description(fn (DynamicForm $record): string => DynamicFormPresenter::relativePath($record))
                     ->wrap()
                     ->extraCellAttributes(['style' => 'max-width: 15rem; white-space: normal; overflow-wrap: anywhere;'])
-                    ->searchable(['title', 'slug'])
+                    ->searchable(['title', 'public_token'])
                     ->sortable(),
 
                 TextColumn::make('mode')
@@ -82,12 +86,12 @@ class DynamicFormsTable
                         return $draft ? __('Draf v:version belum terbit', ['version' => $draft->version_number]) : null;
                     }),
 
-                TextColumn::make('is_public_listed')
-                    ->label(__('Katalog Web'))
-                    ->badge()
-                    ->formatStateUsing(fn (mixed $state): string => (bool) $state ? __('Katalog Publik') : __('Link / QR Saja'))
-                    ->color(fn (mixed $state): string => (bool) $state ? 'success' : 'gray')
-                    ->sortable(),
+                TextColumn::make('creator.name')
+                    ->label(__('Pemilik'))
+                    ->state(fn (DynamicForm $record): string => $record->creator?->name ?? ($record->created_by ?: __('Sistem')))
+                    ->description(fn (DynamicForm $record): ?string => $record->creator?->email)
+                    ->visible(fn (): bool => (bool) Auth::user()?->isSuperAdmin())
+                    ->sortable(false),
 
                 TextColumn::make('publishedVersion.version_number')
                     ->label(__('Versi Aktif'))
@@ -116,11 +120,18 @@ class DynamicFormsTable
                 SelectFilter::make('status')
                     ->label(__('Status'))
                     ->options(fn (): array => DynamicFormStatus::options()),
-                TernaryFilter::make('is_public_listed')
-                    ->label(__('Katalog Web'))
-                    ->placeholder(__('Semua'))
-                    ->trueLabel(__('Katalog Publik'))
-                    ->falseLabel(__('Link / QR Saja')),
+                SelectFilter::make('created_by_user_id')
+                    ->label(__('Pemilik'))
+                    ->options(fn (): array => User::query()
+                        ->orderBy('name')
+                        ->get(['id', 'name', 'email'])
+                        ->mapWithKeys(fn (User $user): array => [
+                            $user->id => $user->name.' ('.$user->email.')',
+                        ])
+                        ->all())
+                    ->searchable()
+                    ->preload()
+                    ->visible(fn (): bool => (bool) Auth::user()?->isSuperAdmin()),
                 SelectFilter::make('locale')
                     ->label(__('Bahasa'))
                     ->options(['id' => 'ID', 'en' => 'EN']),
@@ -206,8 +217,10 @@ class DynamicFormsTable
                     Action::make('duplicate')
                         ->label(__('Duplikat Form'))
                         ->icon(Heroicon::OutlinedDocumentDuplicate)
-                        ->authorize(fn (): bool => Gate::allows('create', DynamicForm::class))
-                        ->visible(fn (DynamicForm $record): bool => ! $record->trashed())
+                        ->authorize(fn (DynamicForm $record): bool => Gate::allows('create', DynamicForm::class) && Gate::allows('view', $record))
+                        ->visible(fn (DynamicForm $record): bool => ! $record->trashed()
+                            && Gate::allows('create', DynamicForm::class)
+                            && Gate::allows('view', $record))
                         ->fillForm(fn (DynamicForm $record): array => [
                             'title' => $record->title.' ('.__('Salinan').')',
                             'locale' => $record->locale === 'id' ? 'en' : 'id',
@@ -237,6 +250,9 @@ class DynamicFormsTable
                                 ->success()
                                 ->send();
                         }),
+
+                    DynamicFormGovernanceActions::regenerateLinkAction(),
+                    DynamicFormGovernanceActions::transferOwnershipAction(),
 
                     EditAction::make()
                         ->visible(fn (DynamicForm $record): bool => ! $record->trashed()),

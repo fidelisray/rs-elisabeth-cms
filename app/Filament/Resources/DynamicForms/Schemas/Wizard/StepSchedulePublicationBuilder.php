@@ -130,14 +130,6 @@ final class StepSchedulePublicationBuilder
                                             ]);
                                         }),
 
-                                    Toggle::make('is_public_listed')
-                                        ->label(__('Tampilkan di Katalog Formulir Publik (/formulir)'))
-                                        ->default(false)
-                                        ->hint(FieldInfoHint::make(
-                                            fn (): string => __('Jika dimatikan, formulir hanya dapat diakses via tautan langsung atau QR Code dan tidak diindeks mesin pencari.'),
-                                            fn (): string => __('Tampilkan di Katalog Formulir Publik (/formulir)'),
-                                        )),
-
                                     Toggle::make('publish_now')
                                         ->label($isEdit
                                             ? __('Publikasikan draf versi ini segera setelah disimpan')

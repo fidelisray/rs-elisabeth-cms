@@ -17,12 +17,11 @@ test.describe('Dynamic Forms 4-Step Wizard, Preview & Share QR Modal', () => {
         await expect(wizardSteps).toHaveCount(4);
 
         const titleInput = page.locator('input[id$="title"]').first();
-        const slugInput = page.locator('input[id$="slug"]').first();
 
         await expect(titleInput).toBeVisible();
+        await expect(page.locator('input[id$="slug"]')).toHaveCount(0);
         await titleInput.fill('Survei Uji Wizard Playwright');
         await titleInput.blur();
-        await expect(slugInput).toHaveValue('survei-uji-wizard-playwright', { timeout: 10_000 });
 
         // Lanjut ke Step 2 (Section & Pertanyaan).
         const nextBtn = page.locator('.fi-sc-wizard-footer button').filter({ hasText: /Next|Lanjut|Berikutnya/i }).first();
@@ -43,7 +42,6 @@ test.describe('Dynamic Forms 4-Step Wizard, Preview & Share QR Modal', () => {
 
         const errors = attachErrorTracker(page);
         const uniqueSuffix = Date.now();
-        const formSlug = `survei-alpine-perf-${uniqueSuffix}`;
 
         await page.goto('/admin/dynamic-forms/create', { waitUntil: 'networkidle' });
 
@@ -51,11 +49,10 @@ test.describe('Dynamic Forms 4-Step Wizard, Preview & Share QR Modal', () => {
         await expect(page.locator('[data-rse-step3-deferred="1"]')).toHaveCount(1);
         await expect(page.locator('[data-rse-step4-deferred="1"]')).toHaveCount(1);
 
-        // Langkah 1: isi judul & slug unik lalu pindah ke Langkah 2.
+        // Langkah 1: isi judul unik (tautan privat dibuat otomatis tanpa input slug manual) lalu pindah ke Langkah 2.
         const titleInput = page.locator('input[id$="title"]').first();
-        const slugInput = page.locator('input[id$="slug"]').first();
+        await expect(page.locator('input[id$="slug"]')).toHaveCount(0);
         await titleInput.fill(`Survei Uji Performa ${uniqueSuffix}`);
-        await slugInput.fill(formSlug);
 
         const nextBtn = page.locator('.fi-sc-wizard-footer button').filter({ hasText: /Next|Lanjut|Berikutnya/i }).first();
         await nextBtn.click();
@@ -156,6 +153,7 @@ test.describe('Dynamic Forms 4-Step Wizard, Preview & Share QR Modal', () => {
 
         await nextBtn.click();
         await expect(page.locator('[data-rse-step4-loaded="1"]')).toBeVisible({ timeout: 10_000 });
+        await expect(page.locator('button[role="switch"][id$="is_public_listed"]')).toHaveCount(0);
         await expect(page.locator('.fi-sc-wizard-step').nth(3)).toContainText(/Pertanyaan Input:\s*1|Input Questions:\s*1/);
 
         const submitBtn = page.locator('button[data-rse-df-submit="1"]').first();
@@ -193,7 +191,7 @@ test.describe('Dynamic Forms 4-Step Wizard, Preview & Share QR Modal', () => {
 
         const modal = page.locator('.fi-modal-window:visible').last();
         await expect(modal).toBeVisible();
-        await expect(modal).toContainText('/formulir/survei-kepuasan-e2e');
+        await expect(modal).toContainText(/\/forms\/[A-Za-z0-9]{24}/);
         await expect(modal.locator('svg, img').first()).toBeVisible();
 
         errors.assertZeroErrors();

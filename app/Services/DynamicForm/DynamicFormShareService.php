@@ -58,15 +58,16 @@ class DynamicFormShareService
 
     public function relativeWebPath(DynamicForm $form): string
     {
-        $slug = trim((string) $form->slug);
+        $token = trim((string) $form->public_token);
 
-        return $slug === '' ? '/formulir' : '/formulir/'.rawurlencode($slug);
+        return $token === '' ? '' : '/forms/'.rawurlencode($token);
     }
 
     public function publicUrl(DynamicForm $form): ?string
     {
         $base = $this->resolvePublicBaseUrl();
-        if ($base === null || trim((string) $form->slug) === '') {
+        $token = trim((string) $form->public_token);
+        if ($base === null || $token === '') {
             return null;
         }
 
@@ -167,21 +168,20 @@ class DynamicFormShareService
     public function buildModalData(DynamicForm $form): array
     {
         $baseUrl = $this->resolvePublicBaseUrl();
-        $hasSlug = trim((string) $form->slug) !== '';
+        $hasToken = trim((string) $form->public_token) !== '';
         $publicUrl = $this->publicUrl($form);
         $qrUrl = $this->qrUrl($form);
 
         return [
             'formTitle' => $form->title,
-            'formSlug' => $form->slug,
+            'formToken' => $form->public_token,
             'relativeWebPath' => $this->relativeWebPath($form),
             'baseUrl' => $baseUrl,
             'isConfigured' => $baseUrl !== null,
-            'hasSlug' => $hasSlug,
+            'hasToken' => $hasToken,
             'publicUrl' => $publicUrl,
             'qrUrl' => $qrUrl,
             'qrPreviewDataUri' => $qrUrl !== null ? $this->renderQrSvgDataUri($qrUrl) : null,
-            'isPublicListed' => (bool) $form->is_public_listed,
             'formStatus' => $form->status,
             'availability' => $form->evaluateAvailability($form->exists ? null : 0),
         ];

@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Enums\DynamicFormMode;
 use App\Enums\DynamicFormStatus;
 use App\Models\DynamicForm;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -18,10 +19,12 @@ class DynamicFormFactory extends Factory
     public function definition(): array
     {
         $title = 'Formulir '.$this->faker->unique()->words(3, true);
+        $publicToken = DynamicForm::generatePublicToken();
 
         return [
             'title' => $title,
-            'slug' => Str::slug($title).'-'.Str::lower(Str::random(4)),
+            'slug' => Str::slug($title).'-'.Str::lower(substr($publicToken, 0, 6)),
+            'public_token' => $publicToken,
             'description' => 'Deskripsi formulir dinamis rumah sakit.',
             'mode' => DynamicFormMode::Questionnaire,
             'locale' => 'id',
@@ -29,8 +32,15 @@ class DynamicFormFactory extends Factory
             'allow_multiple_submissions' => true,
             'is_public_listed' => false,
             'ticket_prefix' => 'DFB',
-            'created_by' => 'system',
         ];
+    }
+
+    public function ownedBy(User $user): static
+    {
+        return $this->state(fn () => [
+            'created_by_user_id' => $user->getKey(),
+            'created_by' => $user->email,
+        ]);
     }
 
     public function feedback(): static

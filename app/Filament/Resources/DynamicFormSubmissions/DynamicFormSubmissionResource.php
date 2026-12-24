@@ -14,6 +14,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 
 class DynamicFormSubmissionResource extends Resource
 {
@@ -44,10 +45,26 @@ class DynamicFormSubmissionResource extends Resource
     /**
      * @return Builder<DynamicFormSubmission>
      */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->ownedByOrSuperAdmin(Auth::user());
+    }
+
+    public static function getRecordRouteBindingEloquentQuery(): Builder
+    {
+        return parent::getRecordRouteBindingEloquentQuery()
+            ->ownedByOrSuperAdmin(Auth::user());
+    }
+
+    /**
+     * @return Builder<DynamicFormSubmission>
+     */
     public static function getGlobalSearchEloquentQuery(): Builder
     {
         return parent::getGlobalSearchEloquentQuery()
             ->select(['id', 'dynamic_form_id', 'submitted_at'])
+            ->ownedByOrSuperAdmin(Auth::user())
             ->whereHas('form', static fn (Builder $query): Builder => $query->whereNull('dynamic_forms.deleted_at'))
             ->with('form:id,title,mode');
     }

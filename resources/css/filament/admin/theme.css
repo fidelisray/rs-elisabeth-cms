@@ -1524,6 +1524,8 @@
 .rse-lead-kv-entry .fi-in-entry-content-ctn {
     display: inline-flex !important;
     justify-content: flex-end !important;
+    max-width: 100%;
+    min-width: 0;
     width: auto !important;
 }
 
@@ -1542,6 +1544,8 @@
     font-size: 0.875rem;
     font-weight: 700;
     color: #0f172a;
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 
 .dark .rse-lead-kv-entry .fi-in-text-item {

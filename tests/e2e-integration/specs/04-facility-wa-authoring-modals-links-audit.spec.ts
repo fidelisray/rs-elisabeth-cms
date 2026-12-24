@@ -295,7 +295,7 @@ test.describe('04 - Facility WA Authoring (CMS -> WEB), Modal Stacking Guard, Li
             await assertSingleOrZeroModalOpen(page, 0, 'Customer Info CRM Lead Modal Closed');
         });
 
-        await test.step('5. Audit global nomor WhatsApp CS resmi (.env) & tautan internal di 15 rute publik WEB', async () => {
+        await test.step('5. Audit global nomor WhatsApp CS resmi (.env) & tautan internal di 14 rute publik WEB', async () => {
             const publicRoutes = [
                 '/',
                 '/tentang-kami',
@@ -307,7 +307,6 @@ test.describe('04 - Facility WA Authoring (CMS -> WEB), Modal Stacking Guard, Li
                 '/informasi-pelanggan',
                 '/kritik-dan-saran',
                 '/kuesioner',
-                '/formulir',
                 '/articles',
                 '/news',
                 '/perpustakaan-online',

@@ -194,18 +194,21 @@ class PatientVoiceWorkspaceWidget extends Widget
         $canViewDynamicForms = Gate::allows('viewAny', DynamicForm::class);
         $canViewDynamicSubmissions = Gate::allows('viewAny', DynamicFormSubmission::class);
         if ($canViewDynamicForms || $canViewDynamicSubmissions) {
+            $userScope = $user->isSuperAdmin() ? 'sa' : 'u'.$user->getKey();
             $dynamicCount = $canViewDynamicSubmissions
                 ? (int) Cache::remember(
-                    "rse:dash:tab_dynamic_subs_total:{$version}",
+                    "rse:dash:tab_dynamic_subs_total:{$version}:{$userScope}",
                     $ttl,
                     static fn (): int => DynamicFormSubmission::query()
+                        ->ownedByOrSuperAdmin($user)
                         ->whereHas('form', static fn ($q) => $q->whereNull('dynamic_forms.deleted_at'))
                         ->count(),
                 )
                 : (int) Cache::remember(
-                    "rse:dash:tab_dynamic_forms_active:{$version}",
+                    "rse:dash:tab_dynamic_forms_active:{$version}:{$userScope}",
                     $ttl,
                     static fn (): int => DynamicForm::query()
+                        ->ownedByOrSuperAdmin($user)
                         ->where('status', DynamicFormStatus::Published->value)
                         ->whereNotNull('published_version_id')
                         ->count(),
@@ -329,6 +332,7 @@ class PatientVoiceWorkspaceWidget extends Widget
      */
     private function buildDynamicFormsTabData(): array
     {
+        $user = Auth::user();
         $canViewDynamicForms = Gate::allows('viewAny', DynamicForm::class);
         $canViewDynamicSubmissions = Gate::allows('viewAny', DynamicFormSubmission::class);
 
@@ -337,6 +341,7 @@ class PatientVoiceWorkspaceWidget extends Widget
 
         if ($canViewDynamicForms) {
             $activeFormsQuery = DynamicForm::query()
+                ->ownedByOrSuperAdmin($user)
                 ->where('status', DynamicFormStatus::Published->value)
                 ->whereNotNull('published_version_id');
 
@@ -359,6 +364,7 @@ class PatientVoiceWorkspaceWidget extends Widget
 
         if ($canViewDynamicSubmissions) {
             $submissionQuery = DynamicFormSubmission::query()
+                ->ownedByOrSuperAdmin($user)
                 ->whereHas('form', static fn ($q) => $q->whereNull('dynamic_forms.deleted_at'));
 
             $totalSubmissions = (clone $submissionQuery)->count();

@@ -140,29 +140,30 @@ test.describe('03 - Feedback, Static Questionnaires, & Custom Questionnaire Disp
             }
         });
 
-        await test.step('3. Formulir Kustom Dinamis (/formulir/{slug}): field kondisional, rating & unggah berkas privat SHA-256', async () => {
-            await page.goto('/formulir', { waitUntil: 'networkidle' });
-            await expect(page.locator('body')).toContainText(
-                'Kuesioner Kustom Layanan Poli Integrasi',
-            );
+        await test.step('3. Formulir Kustom Dinamis (/forms/{token}): tolak katalog /formulir, verifikasi UI kuesioner & unggah berkas privat SHA-256', async () => {
+            const legacyCatalogRes = await page.request.get('/formulir');
+            expect(legacyCatalogRes.status()).toBe(404);
+            const legacySlugRes = await page.request.get('/formulir/kuesioner-kustom-poli-integrasi');
+            expect(legacySlugRes.status()).toBe(404);
+            const formsRootRes = await page.request.get('/forms');
+            expect(formsRootRes.status()).toBe(404);
 
-            await page.locator('.df-filter-link', { hasText: 'Kuesioner & Survei' }).click();
-            await expect(page).toHaveURL(/\/formulir\?mode=questionnaire$/);
-            await expect(page.locator('body')).toContainText(
-                'Kuesioner Kustom Layanan Poli Integrasi',
-            );
-            await expect(page.locator('body')).not.toContainText(
-                'Kotak Aspirasi Digital Integrasi',
-            );
+            let formToken = 'IntKuesionerPoli2026AbCd';
+            if (!config.isExternalTarget) {
+                const tokenRows = queryCmsSqlite<{ public_token: string }>(
+                    'SELECT public_token FROM dynamic_forms WHERE slug = ? LIMIT 1',
+                    ['kuesioner-kustom-poli-integrasi'],
+                );
+                if (tokenRows[0]?.public_token) {
+                    formToken = tokenRows[0].public_token;
+                }
+            }
 
-            await page
-                .locator('article.df-catalog-card', {
-                    hasText: 'Kuesioner Kustom Layanan Poli Integrasi',
-                })
-                .locator('a.df-btn-primary')
-                .click();
-
-            await expect(page).toHaveURL(/\/formulir\/kuesioner-kustom-poli-integrasi$/);
+            const formRes = await page.goto(`/forms/${formToken}`, { waitUntil: 'networkidle' });
+            expect(formRes?.status()).toBe(200);
+            expect(formRes?.headers()['x-robots-tag']).toContain('noindex');
+            await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
+            await expect(page.locator('.df-progress-box')).toBeVisible();
             await expect(page.locator('#df_input_nama_responden')).toBeVisible();
 
             // Bagian 1: Teks + Radio pemicu field kondisional
@@ -187,6 +188,7 @@ test.describe('03 - Feedback, Static Questionnaires, & Custom Questionnaire Disp
             });
 
             await page.locator('[data-action="next-submit"]').click();
+            await expect(page.locator('.df-success-card')).toBeVisible({ timeout: 25_000 });
             await expect(page.locator('#dynamicFormApp')).toContainText(
                 'Terima Kasih, Jawaban Anda Terkirim',
                 { timeout: 25_000 },

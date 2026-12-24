@@ -59,11 +59,11 @@ Route::prefix('v1/cms')
         Route::post('/questionnaires/{type}', [QuestionnaireApiController::class, 'store'])
             ->where('type', 'igd|rawat-jalan|rawat-inap');
 
-        // Formulir dinamis (Dynamic Forms: Kuesioner & Feedback Dinamis).
+        // Formulir dinamis (Dynamic Forms: Kuesioner & Feedback Dinamis bertoken unik).
         Route::get('/forms', [DynamicFormApiController::class, 'index']);
-        Route::get('/forms/{slug}', [DynamicFormApiController::class, 'show']);
-        Route::post('/forms/{slug}/uploads', [DynamicFormUploadApiController::class, 'store']);
-        Route::post('/forms/{slug}/submissions', [DynamicFormSubmissionApiController::class, 'store']);
+        Route::get('/forms/{token}', [DynamicFormApiController::class, 'show']);
+        Route::post('/forms/{token}/uploads', [DynamicFormUploadApiController::class, 'store']);
+        Route::post('/forms/{token}/submissions', [DynamicFormSubmissionApiController::class, 'store']);
 
         // Pratinjau draf konten bertoken HMAC-SHA256 stateless (FR-11 Lanjutan).
         Route::get('/preview/{module}/{id}', [ContentPreviewApiController::class, 'show'])

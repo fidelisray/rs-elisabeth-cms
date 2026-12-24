@@ -72,23 +72,23 @@ class DynamicFormApiController extends Controller
     }
 
     #[OA\Get(
-        path: '/api/v1/cms/forms/{slug}',
-        summary: 'Get published dynamic form schema and availability',
+        path: '/api/v1/cms/forms/{token}',
+        summary: 'Get published dynamic form schema and availability by unique public token',
         security: [['HmacAuth' => []]],
         tags: ['DynamicForms'],
-        description: 'Returns published form schema snapshot, conditional logic, and live quota/schedule availability.'
+        description: 'Returns published form schema snapshot, conditional logic, and live quota/schedule availability strictly by cryptographic public_token.'
     )]
-    #[OA\Parameter(name: 'slug', description: 'Dynamic form slug', in: 'path', required: true, schema: new OA\Schema(type: 'string'))]
+    #[OA\Parameter(name: 'token', description: 'Unique dynamic form public token', in: 'path', required: true, schema: new OA\Schema(type: 'string'))]
     #[OA\Response(response: 200, description: 'Successful operation')]
     #[OA\Response(response: 404, description: 'Form not found or still draft')]
-    public function show(string $slug): JsonResponse
+    public function show(string $token): JsonResponse
     {
-        $cacheKey = ApiCacheInvalidator::dynamicFormDetailKey($slug);
+        $cacheKey = ApiCacheInvalidator::dynamicFormDetailKey($token);
 
-        $form = Cache::remember($cacheKey, now()->addHours(2), function () use ($slug) {
+        $form = Cache::remember($cacheKey, now()->addHours(2), function () use ($token) {
             return DynamicForm::query()
                 ->with('publishedVersion')
-                ->where('slug', $slug)
+                ->where('public_token', $token)
                 ->whereNotNull('published_version_id')
                 ->whereIn('status', [DynamicFormStatus::Published->value, DynamicFormStatus::Closed->value])
                 ->first();

@@ -403,13 +403,16 @@ $versionService = app(DynamicFormVersionService::class);
 $customQuestionnaire = DynamicForm::create([
     'title' => 'Kuesioner Kustom Layanan Poli Integrasi',
     'slug' => 'kuesioner-kustom-poli-integrasi',
+    'public_token' => 'IntKuesionerPoli2026AbCd',
     'description' => '<p>Survei dinamis terintegrasi untuk menguji render multi-bagian, percabangan kondisional, rating, dan unggah lampiran privat.</p>',
     'mode' => DynamicFormMode::Questionnaire,
     'locale' => 'id',
     'status' => DynamicFormStatus::Draft,
     'allow_multiple_submissions' => true,
-    'is_public_listed' => true,
+    'is_public_listed' => false,
     'confirmation_message' => 'Terima kasih, jawaban kuesioner kustom Anda berhasil diterima oleh CMS.',
+    'created_by_user_id' => $superAdmin->id,
+    'created_by' => $superAdmin->email,
 ]);
 
 $versionService->syncDraftStructure($customQuestionnaire, [
@@ -489,12 +492,15 @@ $versionService->publishDraftVersion($customQuestionnaire, $superAdmin->email);
 $customFeedback = DynamicForm::create([
     'title' => 'Kotak Aspirasi Digital Integrasi',
     'slug' => 'kotak-aspirasi-digital-integrasi',
-    'description' => '<p>Saluran masukan kustom untuk uji katalog filter Kritik &amp; Saran.</p>',
+    'public_token' => 'IntKotakAspirasi2026EfGh',
+    'description' => '<p>Saluran masukan kustom untuk uji tautan privat mode Kritik &amp; Saran.</p>',
     'mode' => DynamicFormMode::Feedback,
     'locale' => 'id',
     'status' => DynamicFormStatus::Draft,
     'allow_multiple_submissions' => true,
-    'is_public_listed' => true,
+    'is_public_listed' => false,
+    'created_by_user_id' => $superAdmin->id,
+    'created_by' => $superAdmin->email,
 ]);
 
 $versionService->syncDraftStructure($customFeedback, [

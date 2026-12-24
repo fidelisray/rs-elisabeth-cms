@@ -7,13 +7,19 @@ use App\Enums\DynamicFormStatus;
 use App\Models\Concerns\GuardsHardDelete;
 use App\Models\Concerns\TracksAuditUsers;
 use App\Observers\WebFrontendWebhookObserver;
+use App\Services\DashboardKpiService;
 use App\Support\ApiCacheInvalidator;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Foundation\Auth\User as AuthUser;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 #[ObservedBy([WebFrontendWebhookObserver::class])]
 class DynamicForm extends Model
@@ -26,9 +32,14 @@ class DynamicForm extends Model
     use SoftDeletes;
     use TracksAuditUsers;
 
+    public const PUBLIC_TOKEN_LENGTH = 24;
+
+    private const PUBLIC_TOKEN_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
     protected $fillable = [
         'title',
         'slug',
+        'public_token',
         'description',
         'mode',
         'locale',
@@ -203,9 +214,146 @@ class DynamicForm extends Model
             : 'Terima kasih. Jawaban Anda telah berhasil dikirim.';
     }
 
+    public static function generatePublicToken(): string
+    {
+        $maxIndex = strlen(self::PUBLIC_TOKEN_ALPHABET) - 1;
+
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            $token = '';
+            for ($i = 0; $i < self::PUBLIC_TOKEN_LENGTH; $i++) {
+                $token .= self::PUBLIC_TOKEN_ALPHABET[random_int(0, $maxIndex)];
+            }
+
+            if (! static::withTrashed()->where('public_token', $token)->exists()) {
+                return $token;
+            }
+        }
+
+        throw new \RuntimeException('Gagal membuat token unik untuk formulir dinamis.');
+    }
+
+    public static function generateInternalSlug(string $title, string $publicToken): string
+    {
+        $base = Str::slug($title);
+        if ($base === '') {
+            $base = 'form';
+        }
+
+        $suffix = strtolower(substr($publicToken, 0, 8));
+        $candidate = Str::limit($base, 180, '').'-'.$suffix;
+        $counter = 2;
+
+        while (static::withTrashed()->where('slug', $candidate)->exists()) {
+            $candidate = Str::limit($base, 175, '').'-'.$suffix.'-'.$counter;
+            $counter++;
+        }
+
+        return $candidate;
+    }
+
+    public function isOwnedBy(?AuthUser $user): bool
+    {
+        if (! $user || $this->created_by_user_id === null) {
+            return false;
+        }
+
+        return (int) $this->created_by_user_id === (int) $user->getKey();
+    }
+
+    /**
+     * @param  Builder<DynamicForm>  $query
+     * @return Builder<DynamicForm>
+     */
+    public function scopeOwnedByOrSuperAdmin(Builder $query, ?AuthUser $user): Builder
+    {
+        if (! $user) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
+            return $query;
+        }
+
+        if (method_exists($user, 'hasRole') && $user->hasRole('super_admin')) {
+            return $query;
+        }
+
+        return $query->where($this->qualifyColumn('created_by_user_id'), $user->getKey());
+    }
+
+    /**
+     * Buat ulang token publik 24 karakter baru (tautan dan QR lama langsung tidak berlaku,
+     * seluruh respons eksisting tetap utuh), lalu invalidasi cache CMS & Web.
+     */
+    public function regeneratePublicToken(): string
+    {
+        return DB::transaction(function (): string {
+            $locked = static::withTrashed()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+            $newToken = static::generatePublicToken();
+            $locked->public_token = $newToken;
+            $locked->save();
+
+            $this->public_token = $newToken;
+            $this->syncOriginalAttribute('public_token');
+
+            ApiCacheInvalidator::forgetForModule('dynamic_forms');
+
+            AuditLog::record('dynamic_form.link_regenerated', $locked, [
+                'source' => 'panel',
+            ]);
+
+            return $newToken;
+        });
+    }
+
+    /**
+     * Alihkan kepemilikan formulir beserta seluruh respons dan analitiknya ke pengguna panel aktif lain.
+     */
+    public function transferOwnership(User $newOwner): void
+    {
+        if (! $newOwner->is_active) {
+            throw new InvalidArgumentException('Pengguna tujuan harus berstatus aktif.');
+        }
+
+        DB::transaction(function () use ($newOwner): void {
+            $locked = static::withTrashed()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+            $previousOwnerId = $locked->created_by_user_id !== null ? (int) $locked->created_by_user_id : null;
+
+            $locked->created_by_user_id = $newOwner->getKey();
+            $locked->created_by = $newOwner->email;
+            $locked->save();
+
+            $this->created_by_user_id = $newOwner->getKey();
+            $this->created_by = $newOwner->email;
+            $this->syncOriginalAttributes(['created_by_user_id', 'created_by']);
+
+            DashboardKpiService::invalidateCache();
+
+            AuditLog::record('dynamic_form.ownership_transferred', $locked, [
+                'previous_owner_id' => $previousOwnerId,
+                'new_owner_id' => (int) $newOwner->getKey(),
+                'source' => 'panel',
+            ]);
+        });
+    }
+
     protected static function boot(): void
     {
         parent::boot();
+
+        static::creating(function (DynamicForm $form): void {
+            if (blank($form->public_token)) {
+                $form->public_token = static::generatePublicToken();
+            }
+
+            if (blank($form->slug)) {
+                $form->slug = static::generateInternalSlug((string) $form->title, (string) $form->public_token);
+            }
+
+            if ($form->getAttribute('is_public_listed') === null) {
+                $form->is_public_listed = false;
+            }
+        });
 
         static::saved(function (): void {
             ApiCacheInvalidator::forgetForModule('dynamic_forms');
