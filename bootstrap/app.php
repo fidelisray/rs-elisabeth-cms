@@ -41,6 +41,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Selaraskan dengan standar Supervisi-Keperawatan: abaikan X-Forwarded-Port agar port internal :2302 tidak bocor.
+        $middleware->trustProxies(
+            headers: Request::HEADER_X_FORWARDED_FOR |
+                Request::HEADER_X_FORWARDED_HOST |
+                Request::HEADER_X_FORWARDED_PROTO |
+                Request::HEADER_X_FORWARDED_PREFIX,
+        );
+
         // Selaraskan X-Forwarded-Scheme (OpenResty) dan Host-Aware HTTPS sesudah TrustProxies.
         $middleware->append(SynchronizeForwardedHttps::class);
 

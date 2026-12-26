@@ -45,6 +45,7 @@ class SetCmsApiLocale
 
         // Informasikan bahasa konten yang dikembalikan ke klien via header HTTP
         $response->headers->set('Content-Language', $requestedLocale);
+        $response->headers->set('Vary', 'Accept-Language', false);
 
         return $response;
     }

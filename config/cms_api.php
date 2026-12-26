@@ -1,5 +1,7 @@
 <?php
 
+use App\Support\CmsApiClients;
+
 return [
     /*
     |--------------------------------------------------------------------------
@@ -58,13 +60,12 @@ return [
     | Daftar klien yang diizinkan mengakses API CMS.
     | Struktur: 'Cons-ID' => 'Secret-Key'
     |
-    | Jika ada klien baru (misal: Aplikasi Mobile), cukup tambahkan
-    | baris baru di sini dan di file .env.
+    | Klien tambahan (misal: aplikasi mobile atau proyek RS lain) dapat
+    | ditambahkan lewat CMS_API_CLIENTS_JSON di .env tanpa rebuild image.
     */
-    'clients' => [
-        env('CMS_API_CONSID_WEB') => env('CMS_API_SECRET_WEB'),
-
-        // Contoh untuk klien masa depan:
-        // env('CMS_API_CONSID_MOBILE') => env('CMS_API_SECRET_MOBILE'),
-    ],
+    'clients' => CmsApiClients::resolve(
+        is_string(env('CMS_API_CONSID_WEB')) ? env('CMS_API_CONSID_WEB') : null,
+        is_string(env('CMS_API_SECRET_WEB')) ? env('CMS_API_SECRET_WEB') : null,
+        is_string(env('CMS_API_CLIENTS_JSON')) ? env('CMS_API_CLIENTS_JSON') : null,
+    ),
 ];

@@ -6,17 +6,20 @@ namespace Tests\Feature;
 
 use App\Enums\DynamicFormMode;
 use App\Enums\DynamicFormStatus;
+use App\Models\Article;
 use App\Models\DynamicForm;
 use App\Models\DynamicFormSubmission;
 use App\Models\DynamicFormSubmissionAnswer;
 use App\Services\DynamicForm\DynamicFormAnalyticsService;
 use App\Services\DynamicForm\DynamicFormLogicEvaluator;
 use App\Services\DynamicForm\DynamicFormVersionService;
+use App\Support\CmsApiClients;
 use Filament\Facades\Filament;
 use Filament\FontProviders\LocalFontProvider;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -580,5 +583,130 @@ class GoLiveHardeningTest extends TestCase
         $content = File::get($robotsPath);
         $this->assertStringContainsString('User-agent: *', $content);
         $this->assertStringContainsString('Disallow: /', $content);
+    }
+
+    public function test_trusted_proxy_ignores_x_forwarded_port_on_web_and_api_pagination_urls(): void
+    {
+        Route::middleware('web')->get('/_test/port-probe', static function () {
+            return response()->json([
+                'generated_url' => url('/admin/login'),
+                'paginator_path' => Paginator::resolveCurrentPath(),
+            ]);
+        });
+
+        $consId = 'WEB-TEST';
+        $secret = 'secret-test';
+        $timestamp = (string) time();
+        $signature = base64_encode(hash_hmac('sha256', $timestamp.$consId, $secret, true));
+
+        config([
+            'trustedproxy.proxies' => '127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16',
+            'cms_api.clients' => [$consId => $secret],
+        ]);
+
+        Article::factory()->create([
+            'is_active' => true,
+            'published_at' => now()->subMinute(),
+        ]);
+
+        $proxyHeaders = [
+            'Host' => 'latu.rs-elisabeth.com',
+            'X-Forwarded-Host' => 'latu.rs-elisabeth.com',
+            'X-Forwarded-Proto' => 'https',
+            'X-Forwarded-Port' => '2302',
+        ];
+
+        $this->flushHeaders()
+            ->withServerVariables(['REMOTE_ADDR' => '172.17.12.1'])
+            ->get('http://latu.rs-elisabeth.com/_test/port-probe', $proxyHeaders)
+            ->assertOk()
+            ->assertExactJson([
+                'generated_url' => 'https://latu.rs-elisabeth.com/admin/login',
+                'paginator_path' => 'https://latu.rs-elisabeth.com/_test/port-probe',
+            ]);
+
+        $apiResponse = $this->flushHeaders()
+            ->withServerVariables(['REMOTE_ADDR' => '172.17.12.1'])
+            ->getJson('http://latu.rs-elisabeth.com/api/v1/cms/articles?lang=id', array_merge($proxyHeaders, [
+                'X-Cons-ID' => $consId,
+                'X-Timestamp' => $timestamp,
+                'X-Signature' => $signature,
+            ]))
+            ->assertOk()
+            ->assertHeader('Content-Language', 'id');
+
+        $this->assertStringContainsString('Accept-Language', (string) $apiResponse->headers->get('Vary'));
+        $this->assertSame('https://latu.rs-elisabeth.com/api/v1/cms/articles', $apiResponse->json('meta.path'));
+        $this->assertStringNotContainsString(':2302', (string) $apiResponse->json('links.first'));
+    }
+
+    public function test_cms_api_clients_resolver_supports_multi_client_json_and_ignores_invalid_entries(): void
+    {
+        $resolved = CmsApiClients::resolve(
+            'WEB-FRONT',
+            'sec-web',
+            '{"MOBILE-RS":"sec-mob","EMPTY":"","BAD":123,"  ":"ignored"}'
+        );
+
+        $this->assertSame([
+            'WEB-FRONT' => 'sec-web',
+            'MOBILE-RS' => 'sec-mob',
+        ], $resolved);
+
+        $this->assertSame(
+            ['WEB-FRONT' => 'sec-web'],
+            CmsApiClients::resolve('WEB-FRONT', 'sec-web', 'not-json')
+        );
+
+        config(['cms_api.clients' => $resolved]);
+
+        $timestamp = (string) time();
+        $signature = base64_encode(hash_hmac('sha256', $timestamp.'MOBILE-RS', 'sec-mob', true));
+
+        $this->getJson('/api/v1/cms/articles', [
+            'X-Cons-ID' => 'MOBILE-RS',
+            'X-Timestamp' => $timestamp,
+            'X-Signature' => $signature,
+        ])->assertOk();
+    }
+
+    public function test_cms_api_ip_rate_limiter_isolates_forwarded_client_ips_behind_trusted_gateway(): void
+    {
+        config([
+            'trustedproxy.proxies' => '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16',
+            'cms_api.rate_limit_per_ip_per_minute' => 2,
+            'cms_api.clients' => ['WEB-TEST' => 'secret-test'],
+        ]);
+
+        $badHeaders = [
+            'X-Forwarded-For' => '198.51.100.10',
+            'X-Cons-ID' => 'WEB-TEST',
+            'X-Timestamp' => (string) time(),
+            'X-Signature' => 'invalid-signature',
+        ];
+
+        $this->withServerVariables(['REMOTE_ADDR' => '172.17.12.1'])
+            ->getJson('/api/v1/cms/articles', $badHeaders)
+            ->assertStatus(401);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '172.17.12.1'])
+            ->getJson('/api/v1/cms/articles', $badHeaders)
+            ->assertStatus(401);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '172.17.12.1'])
+            ->getJson('/api/v1/cms/articles', $badHeaders)
+            ->assertStatus(429);
+
+        $timestamp = (string) time();
+        $signature = base64_encode(hash_hmac('sha256', $timestamp.'WEB-TEST', 'secret-test', true));
+
+        $this->withServerVariables(['REMOTE_ADDR' => '172.17.12.1'])
+            ->getJson('/api/v1/cms/articles', [
+                'X-Forwarded-For' => '203.0.113.50',
+                'X-Cons-ID' => 'WEB-TEST',
+                'X-Timestamp' => $timestamp,
+                'X-Signature' => $signature,
+            ])
+            ->assertOk();
     }
 }
