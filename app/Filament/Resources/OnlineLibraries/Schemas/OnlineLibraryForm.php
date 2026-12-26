@@ -51,6 +51,9 @@ class OnlineLibraryForm
 
                         RichEditor::make('description.id')
                             ->label(__('Deskripsi / Ringkasan Dokumen (Indonesia)'))
+                            ->fileAttachmentsDisk(config('filesystems.media_disk'))
+                            ->fileAttachmentsDirectory('online-libraries/attachments')
+                            ->fileAttachmentsVisibility('public')
                             ->clearErrorOnInput()
                             ->columnSpanFull(),
                     ]),
@@ -88,6 +91,9 @@ class OnlineLibraryForm
 
                         RichEditor::make('description.en')
                             ->label(__('Deskripsi / Ringkasan Dokumen (English)'))
+                            ->fileAttachmentsDisk(config('filesystems.media_disk'))
+                            ->fileAttachmentsDirectory('online-libraries/attachments')
+                            ->fileAttachmentsVisibility('public')
                             ->clearErrorOnInput()
                             ->columnSpanFull(),
                     ]),

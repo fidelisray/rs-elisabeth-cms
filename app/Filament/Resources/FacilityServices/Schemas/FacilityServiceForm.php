@@ -58,6 +58,9 @@ class FacilityServiceForm
 
                         RichEditor::make('description.id')
                             ->label(__('Deskripsi Lengkap Fasilitas (Indonesia)'))
+                            ->fileAttachmentsDisk(config('filesystems.media_disk'))
+                            ->fileAttachmentsDirectory('facility_services/attachments')
+                            ->fileAttachmentsVisibility('public')
                             ->required()
                             ->clearErrorOnInput()
                             ->columnSpanFull(),
@@ -115,6 +118,9 @@ class FacilityServiceForm
 
                         RichEditor::make('description.en')
                             ->label(__('Deskripsi Lengkap Fasilitas (English)'))
+                            ->fileAttachmentsDisk(config('filesystems.media_disk'))
+                            ->fileAttachmentsDirectory('facility_services/attachments')
+                            ->fileAttachmentsVisibility('public')
                             ->required()
                             ->clearErrorOnInput()
                             ->columnSpanFull(),

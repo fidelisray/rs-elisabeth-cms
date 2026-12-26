@@ -364,4 +364,62 @@ class SystemMonitorAndAuditLogsTest extends TestCase
         $this->assertSame('success', $telemetry->getLastWebhookSnapshot()['status'] ?? null);
         $this->assertSame('disabled', $telemetry->getLastDoctorSyncSnapshot()['status'] ?? null);
     }
+
+    public function test_system_monitor_displays_private_bucket_isolation_badge_in_id_and_en_without_exposing_bucket_names(): void
+    {
+        $telemetry = app(IntegrationTelemetryService::class);
+
+        config([
+            'filesystems.media_disk' => 's3',
+            'filesystems.dynamic_form_private_disk' => 's3_private',
+            'filesystems.disks.s3.bucket' => 'secret-public-bucket-name',
+            'filesystems.disks.s3.endpoint' => 'http://minio.local:9000',
+            'filesystems.disks.s3_private.bucket' => 'secret-private-bucket-name',
+            'filesystems.disks.s3_private.endpoint' => 'http://minio.local:9000',
+        ]);
+
+        $this->assertTrue($telemetry->getSystemConfigFlags()['private_bucket_isolated']);
+
+        $this->actingAs($this->superAdmin);
+
+        app()->setLocale('id');
+        $this->withSession(['locale' => 'id'])
+            ->get('/admin/system-monitor')
+            ->assertOk()
+            ->assertSee('Isolasi Bucket Privat')
+            ->assertSee('2 Bucket Terpisah')
+            ->assertDontSee('secret-public-bucket-name')
+            ->assertDontSee('secret-private-bucket-name');
+
+        app()->setLocale('en');
+        $this->withSession(['locale' => 'en'])
+            ->get('/admin/system-monitor')
+            ->assertOk()
+            ->assertSee('Private Bucket Isolation')
+            ->assertSee('2 Separate Buckets')
+            ->assertDontSee('secret-public-bucket-name')
+            ->assertDontSee('secret-private-bucket-name');
+
+        config([
+            'filesystems.disks.s3_private.bucket' => 'secret-public-bucket-name',
+        ]);
+
+        $this->assertFalse($telemetry->getSystemConfigFlags()['private_bucket_isolated']);
+
+        app()->setLocale('id');
+        $this->withSession(['locale' => 'id'])
+            ->get('/admin/system-monitor')
+            ->assertOk()
+            ->assertSee('1 Bucket (Prefix Privat)')
+            ->assertDontSee('secret-public-bucket-name');
+
+        app()->setLocale('en');
+        $this->withSession(['locale' => 'en'])
+            ->get('/admin/system-monitor')
+            ->assertOk()
+            ->assertSee('1 Bucket (Private Prefix)')
+            ->assertDontSee('secret-public-bucket-name');
+
+        app()->setLocale('id');
+    }
 }

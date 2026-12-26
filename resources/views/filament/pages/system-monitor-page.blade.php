@@ -399,6 +399,14 @@
                         <dd>{{ $flags['media_disk'] }} / {{ $flags['private_disk'] }}</dd>
                     </div>
                     <div class="rse-sm-row">
+                        <dt>{{ __('Isolasi Bucket Privat') }}</dt>
+                        <dd>
+                            <span class="rse-sm-badge rse-sm-badge--{{ ($flags['private_bucket_isolated'] ?? false) ? 'success' : 'warning' }}">
+                                {{ ($flags['private_bucket_isolated'] ?? false) ? __('2 Bucket Terpisah') : __('1 Bucket (Prefix Privat)') }}
+                            </span>
+                        </dd>
+                    </div>
+                    <div class="rse-sm-row">
                         <dt>{{ __('Cache Store / Queue Driver') }}</dt>
                         <dd>{{ $flags['cache_store'] }} / {{ $flags['queue_connection'] }}</dd>
                     </div>

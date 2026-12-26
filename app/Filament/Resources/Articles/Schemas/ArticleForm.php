@@ -62,6 +62,9 @@ class ArticleForm
 
                         RichEditor::make('content.id')
                             ->label(__('Isi Konten Artikel (Indonesia)'))
+                            ->fileAttachmentsDisk(config('filesystems.media_disk'))
+                            ->fileAttachmentsDirectory('articles/attachments')
+                            ->fileAttachmentsVisibility('public')
                             ->columnSpanFull()
                             ->required()
                             ->clearErrorOnInput(),
@@ -107,6 +110,9 @@ class ArticleForm
 
                         RichEditor::make('content.en')
                             ->label(__('Isi Konten Artikel (English)'))
+                            ->fileAttachmentsDisk(config('filesystems.media_disk'))
+                            ->fileAttachmentsDirectory('articles/attachments')
+                            ->fileAttachmentsVisibility('public')
                             ->columnSpanFull()
                             ->required()
                             ->clearErrorOnInput(),

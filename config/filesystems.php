@@ -34,10 +34,11 @@ return [
     | Dynamic Form Private Upload Disk
     |--------------------------------------------------------------------------
     |
-    | Disk privat khusus lampiran responden form dinamis. Secara default memakai
-    | disk "s3_private" yang berbagi bucket fisik MINIO_BUCKET dengan prefix
-    | "dynamic-forms/*" (tertutup dari akses publik lewat Bucket Policy prefix),
-    | tanpa mengekspos URL publik dan dapat dipisahkan ke MINIO_PRIVATE_BUCKET.
+    | Disk privat khusus lampiran responden form dinamis. Di lingkungan produksi
+    | direkomendasikan menunjuk ke bucket MinIO terpisah lewat MINIO_PRIVATE_BUCKET
+    | (100% privat tanpa URL publik maupun proxy media). Jika MINIO_PRIVATE_BUCKET
+    | kosong, konfigurasi otomatis fallback aman ke MINIO_BUCKET dengan proteksi
+    | Bucket Policy prefix-scoped pada "dynamic-forms/*".
     |
     */
 
@@ -90,11 +91,11 @@ return [
 
         's3_private' => [
             'driver' => 's3',
-            'key' => env('MINIO_PRIVATE_ACCESS_KEY', env('MINIO_ACCESS_KEY')),
-            'secret' => env('MINIO_PRIVATE_SECRET_KEY', env('MINIO_SECRET_KEY')),
-            'region' => env('MINIO_REGION', 'us-east-1'),
-            'bucket' => env('MINIO_PRIVATE_BUCKET', env('MINIO_BUCKET')),
-            'endpoint' => env('MINIO_ENDPOINT'),
+            'key' => env('MINIO_PRIVATE_ACCESS_KEY') ?: env('MINIO_ACCESS_KEY'),
+            'secret' => env('MINIO_PRIVATE_SECRET_KEY') ?: env('MINIO_SECRET_KEY'),
+            'region' => env('MINIO_PRIVATE_REGION') ?: env('MINIO_REGION', 'us-east-1'),
+            'bucket' => env('MINIO_PRIVATE_BUCKET') ?: env('MINIO_BUCKET'),
+            'endpoint' => env('MINIO_PRIVATE_ENDPOINT') ?: env('MINIO_ENDPOINT'),
             'use_path_style_endpoint' => env('MINIO_USE_PATH_STYLE_ENDPOINT', true),
             'visibility' => 'private',
             'throw' => false,

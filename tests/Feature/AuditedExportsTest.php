@@ -447,6 +447,7 @@ class AuditedExportsTest extends TestCase
             'mode' => DynamicFormMode::Questionnaire,
             'title' => 'Survei Mutu Poliklinik',
             'slug' => 'survei-mutu-poliklinik',
+            'created_by_user_id' => $this->marketing->id,
         ]);
 
         $versionService = app(DynamicFormVersionService::class);

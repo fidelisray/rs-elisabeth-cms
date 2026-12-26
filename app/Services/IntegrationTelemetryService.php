@@ -391,6 +391,15 @@ class IntegrationTelemetryService
         $activeDoctors = $doctors->where('is_active', true);
         $completeActiveDoctors = $activeDoctors->filter(fn (Doctor $doctor): bool => $doctor->is_profile_complete)->count();
 
+        $mediaDisk = (string) config('filesystems.media_disk', 's3');
+        $privateDisk = (string) config('filesystems.dynamic_form_private_disk', 's3_private');
+        $publicBucket = trim((string) config("filesystems.disks.{$mediaDisk}.bucket", ''));
+        $privateBucket = trim((string) config("filesystems.disks.{$privateDisk}.bucket", ''));
+        $publicEndpoint = trim((string) config("filesystems.disks.{$mediaDisk}.endpoint", ''));
+        $privateEndpoint = trim((string) config("filesystems.disks.{$privateDisk}.endpoint", ''));
+        $privateBucketIsolated = $privateBucket !== ''
+            && ($privateBucket !== $publicBucket || ($privateEndpoint !== '' && $privateEndpoint !== $publicEndpoint));
+
         return [
             'webhook_configured' => filled(config('web_frontend.webhook_url'))
                 && filled(config('web_frontend.cons_id'))
@@ -400,8 +409,9 @@ class IntegrationTelemetryService
             'cms_api_clients_count' => count($clients),
             'rs_api_enabled' => (bool) config('rsapi.enabled', true),
             'rs_api_blacklist_specialties' => array_values((array) config('rsapi.blacklist_specialties', [])),
-            'media_disk' => (string) config('filesystems.media_disk', 's3'),
-            'private_disk' => (string) config('filesystems.dynamic_form_private_disk', 's3_private'),
+            'media_disk' => $mediaDisk,
+            'private_disk' => $privateDisk,
+            'private_bucket_isolated' => $privateBucketIsolated,
             'cache_store' => (string) config('cache.default', 'database'),
             'queue_connection' => (string) config('queue.default', 'database'),
             'app_timezone' => (string) config('app.timezone', 'Asia/Jakarta'),

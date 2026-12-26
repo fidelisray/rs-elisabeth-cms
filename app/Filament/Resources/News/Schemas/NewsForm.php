@@ -62,6 +62,9 @@ class NewsForm
 
                         RichEditor::make('content.id')
                             ->label(__('Isi Konten Berita (Indonesia)'))
+                            ->fileAttachmentsDisk(config('filesystems.media_disk'))
+                            ->fileAttachmentsDirectory('news/attachments')
+                            ->fileAttachmentsVisibility('public')
                             ->required()
                             ->clearErrorOnInput()
                             ->columnSpanFull(),
@@ -107,6 +110,9 @@ class NewsForm
 
                         RichEditor::make('content.en')
                             ->label(__('Isi Konten Berita (English)'))
+                            ->fileAttachmentsDisk(config('filesystems.media_disk'))
+                            ->fileAttachmentsDirectory('news/attachments')
+                            ->fileAttachmentsVisibility('public')
                             ->required()
                             ->clearErrorOnInput()
                             ->columnSpanFull(),

@@ -61,6 +61,9 @@ class PromotionForm
 
                         RichEditor::make('description.id')
                             ->label(__('Deskripsi (Indonesia)'))
+                            ->fileAttachmentsDisk(config('filesystems.media_disk'))
+                            ->fileAttachmentsDirectory('promotions/attachments')
+                            ->fileAttachmentsVisibility('public')
                             ->required()
                             ->clearErrorOnInput()
                             ->columnSpanFull(),
@@ -101,6 +104,9 @@ class PromotionForm
 
                         RichEditor::make('description.en')
                             ->label(__('Deskripsi (English)'))
+                            ->fileAttachmentsDisk(config('filesystems.media_disk'))
+                            ->fileAttachmentsDirectory('promotions/attachments')
+                            ->fileAttachmentsVisibility('public')
                             ->required()
                             ->clearErrorOnInput()
                             ->columnSpanFull(),
