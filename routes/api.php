@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\Cms\FacilityServiceApiController;
 use App\Http\Controllers\Api\Cms\FeedbackApiController;
 use App\Http\Controllers\Api\Cms\NewsApiController;
 use App\Http\Controllers\Api\Cms\OnlineLibraryApiController;
+use App\Http\Controllers\Api\Cms\PoliReferenceApiController;
 use App\Http\Controllers\Api\Cms\PromotionApiController;
 use App\Http\Controllers\Api\Cms\QuestionnaireApiController;
 use App\Http\Controllers\Api\Cms\RoomFacilityApiController;
@@ -46,6 +47,9 @@ Route::prefix('v1/cms')
         // Doctors (Profil Dokter)
         Route::get('/doctors', [DoctorApiController::class, 'index']);
         Route::get('/doctors/{paramedicCode}', [DoctorApiController::class, 'show']);
+
+        // Referensi Poliklinik RegOnline (Mirror Read-Only dbo.ref_poli_online)
+        Route::get('/poli-references', [PoliReferenceApiController::class, 'index']);
 
         // Perpustakaan Online (Online Library Documents)
         Route::get('/online-libraries', [OnlineLibraryApiController::class, 'index']);

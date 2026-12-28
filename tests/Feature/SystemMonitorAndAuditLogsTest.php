@@ -340,8 +340,9 @@ class SystemMonitorAndAuditLogsTest extends TestCase
         $response->assertDontSee('TOPSECRET123');
         $response->assertDontSee('user:pass@');
 
-        // Verifikasi ApiCacheInvalidator::modules() lengkap 12 modul (termasuk site_themes, lead_topics, dan questionnaires)
-        $this->assertCount(12, ApiCacheInvalidator::modules());
+        // Verifikasi ApiCacheInvalidator::modules() lengkap 13 modul (termasuk poli_references, site_themes, lead_topics, dan questionnaires)
+        $this->assertCount(13, ApiCacheInvalidator::modules());
+        $this->assertContains('poli_references', ApiCacheInvalidator::modules());
         $this->assertContains('site_themes', ApiCacheInvalidator::modules());
         $this->assertContains('lead_topics', ApiCacheInvalidator::modules());
         $this->assertContains('questionnaires', ApiCacheInvalidator::modules());
@@ -350,7 +351,8 @@ class SystemMonitorAndAuditLogsTest extends TestCase
         $moduleOptions = SystemMonitorPage::moduleOptions();
         $this->assertArrayHasKey('lead_topics', $moduleOptions);
         $this->assertArrayHasKey('questionnaires', $moduleOptions);
-        $this->assertCount(13, $moduleOptions);
+        $this->assertArrayHasKey('poli_references', $moduleOptions);
+        $this->assertCount(14, $moduleOptions);
 
         // Verifikasi aksi header Uji Notifikasi mengirim notifikasi in-app ke akun aktif
         $this->assertSame(0, $this->superAdmin->fresh()->unreadNotifications()->count());

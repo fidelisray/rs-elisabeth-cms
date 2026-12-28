@@ -12,6 +12,7 @@ use App\Filament\Resources\CrmLeads\Widgets\CrmLeadConversionStatsWidget;
 use App\Filament\Resources\Doctors\DoctorResource;
 use App\Filament\Resources\DynamicFormSubmissions\DynamicFormSubmissionResource;
 use App\Filament\Resources\Feedbacks\FeedbackResource;
+use App\Filament\Resources\PoliReferences\PoliReferenceResource;
 use App\Filament\Resources\Questionnaires\QuestionnaireResource;
 use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\Users\UserResource;
@@ -107,6 +108,11 @@ return [
                 'view',
                 'update',
             ],
+            // Referensi Poli Online (mirror read-only dbo.ref_poli_online): hanya View; Sync ada di Izin Khusus.
+            PoliReferenceResource::class => [
+                'viewAny',
+                'view',
+            ],
             // Kritik & Saran bersifat read-only bagi non-super_admin; tindak lanjut eksklusif super_admin.
             FeedbackResource::class => [
                 'viewAny',
@@ -177,6 +183,7 @@ return [
         'Export:QuestionnaireResponse' => 'Export:QuestionnaireResponse',
         'Export:DynamicFormSubmission' => 'Export:DynamicFormSubmission',
         'Export:CrmLead' => 'Export:CrmLead',
+        'Sync:PoliReference' => 'Sync:PoliReference',
     ],
 
     'discovery' => [

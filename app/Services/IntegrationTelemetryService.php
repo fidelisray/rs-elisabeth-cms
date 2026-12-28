@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Doctor;
+use App\Models\PoliReference;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
@@ -26,6 +27,8 @@ class IntegrationTelemetryService
     public const CACHE_KEY_WEBHOOK_LAST = 'integration:telemetry:webhook_last';
 
     public const CACHE_KEY_DOCTOR_SYNC_LAST = 'integration:telemetry:doctor_sync_last';
+
+    public const CACHE_KEY_POLI_SYNC_LAST = 'integration:telemetry:poli_sync_last';
 
     private const TELEMETRY_TTL_DAYS = 30;
 
@@ -102,6 +105,55 @@ class IntegrationTelemetryService
             );
         } catch (\Throwable) {
             // Jangan gagalkan sinkronisasi SIMRS bila cache store sementara bermasalah.
+        }
+    }
+
+    /**
+     * Rekam hasil sinkronisasi referensi poli RegOnline terakhir ke Cache store (non-sensitif).
+     *
+     * @param  array<string, mixed>  $result
+     */
+    public static function recordPoliSyncResult(array $result): void
+    {
+        try {
+            $errorSummary = isset($result['error_summary']) && is_string($result['error_summary']) && trim($result['error_summary']) !== ''
+                ? self::sanitizeMessage($result['error_summary'])
+                : null;
+
+            Cache::put(
+                self::CACHE_KEY_POLI_SYNC_LAST,
+                [
+                    'status' => (string) ($result['status'] ?? 'unknown'),
+                    'source' => (string) ($result['source'] ?? 'dbo.ref_poli_online'),
+                    'total' => (int) ($result['total'] ?? 0),
+                    'active' => (int) ($result['active'] ?? 0),
+                    'inactive' => (int) ($result['inactive'] ?? 0),
+                    'created' => (int) ($result['created'] ?? 0),
+                    'updated' => (int) ($result['updated'] ?? 0),
+                    'removed' => (int) ($result['removed'] ?? 0),
+                    'unchanged' => (int) ($result['unchanged'] ?? 0),
+                    'webhook_dispatched' => (bool) ($result['webhook_dispatched'] ?? false),
+                    'error_summary' => $errorSummary,
+                    'recorded_at' => now()->toIso8601String(),
+                ],
+                now()->addDays(self::TELEMETRY_TTL_DAYS),
+            );
+        } catch (\Throwable) {
+            // Jangan gagalkan sinkronisasi poli bila cache store sementara bermasalah.
+        }
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getLastPoliSyncSnapshot(): ?array
+    {
+        try {
+            $snapshot = Cache::get(self::CACHE_KEY_POLI_SYNC_LAST);
+
+            return is_array($snapshot) ? $snapshot : null;
+        } catch (\Throwable) {
+            return null;
         }
     }
 
@@ -400,6 +452,17 @@ class IntegrationTelemetryService
         $privateBucketIsolated = $privateBucket !== ''
             && ($privateBucket !== $publicBucket || ($privateEndpoint !== '' && $privateEndpoint !== $publicEndpoint));
 
+        $poliConnection = (string) config('regonline.db_connection', 'sqlsrv');
+        $poliDriver = (string) config("database.connections.{$poliConnection}.driver", 'sqlsrv');
+        $poliHost = trim((string) config("database.connections.{$poliConnection}.host", ''));
+        $poliDatabase = trim((string) config("database.connections.{$poliConnection}.database", ''));
+        $poliSqlsrvConfigured = $poliDriver === 'sqlite'
+            ? $poliDatabase !== ''
+            : ($poliHost !== '' && $poliDatabase !== '');
+
+        $poliTotal = Schema::hasTable('regonline_poli_references') ? PoliReference::query()->count() : 0;
+        $poliActive = Schema::hasTable('regonline_poli_references') ? PoliReference::query()->active()->count() : 0;
+
         return [
             'webhook_configured' => filled(config('web_frontend.webhook_url'))
                 && filled(config('web_frontend.cons_id'))
@@ -418,6 +481,11 @@ class IntegrationTelemetryService
             'total_doctors_count' => $doctors->count(),
             'active_doctors_count' => $activeDoctors->count(),
             'complete_doctors_count' => $completeActiveDoctors,
+            'poli_sync_enabled' => (bool) config('regonline.enabled', true),
+            'poli_sqlsrv_configured' => $poliSqlsrvConfigured,
+            'poli_pdo_sqlsrv_loaded' => extension_loaded('pdo_sqlsrv'),
+            'poli_references_total' => $poliTotal,
+            'poli_references_active' => $poliActive,
         ];
     }
 

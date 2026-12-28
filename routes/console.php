@@ -51,3 +51,22 @@ Schedule::command('app:ops:prune-notifications')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping()
     ->onOneServer();
+
+// Sinkronisasi read-only mirror referensi poliklinik RegOnline (dbo.ref_poli_online) setiap jam.
+Schedule::command('poli:sync')
+    ->when(function (): bool {
+        if (! (bool) config('regonline.enabled', true)) {
+            return false;
+        }
+
+        $connection = (string) config('regonline.db_connection', 'sqlsrv');
+        $driver = (string) config("database.connections.{$connection}.driver", 'sqlsrv');
+        $host = trim((string) config("database.connections.{$connection}.host", ''));
+        $database = trim((string) config("database.connections.{$connection}.database", ''));
+
+        return $driver === 'sqlite' ? $database !== '' : ($host !== '' && $database !== '');
+    })
+    ->hourly()
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping()
+    ->onOneServer();

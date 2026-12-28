@@ -33,6 +33,7 @@ class ApiCacheInvalidator
         'facilities' => 'rs_web_cms_api_facility_services',
         'room_facilities' => 'rs_web_cms_api_room_facilities',
         'doctors' => 'rs_web_cms_api_doctors',
+        'poli_references' => 'rs_web_cms_api_poli_references',
         'online_libraries' => 'rs_web_cms_api_online_libraries',
         'dynamic_forms' => 'rs_web_cms_api_dynamic_forms',
         'site_themes' => 'rs_web_cms_api_site_themes',
@@ -73,6 +74,13 @@ class ApiCacheInvalidator
         $version = Cache::rememberForever(self::baseKey('doctors').'_version', fn (): string => (string) Str::uuid());
 
         return self::keyForModule('doctors', $locale).'_v'.$version.'_'.hash('sha256', $specialty ?? '');
+    }
+
+    public static function poliReferenceListKey(bool $activeOnly = false): string
+    {
+        $version = Cache::rememberForever(self::baseKey('poli_references').'_version', fn (): string => (string) Str::uuid());
+
+        return self::baseKey('poli_references').'_v'.$version.'_'.($activeOnly ? 'active' : 'all');
     }
 
     public static function dynamicFormListKey(?string $locale = null, ?string $mode = null, bool $includeUnlisted = false): string
@@ -127,7 +135,7 @@ class ApiCacheInvalidator
         // Also expire the pre-locale key during the transition from older application versions.
         Cache::forget(self::baseKey($module));
 
-        if ($module === 'doctors' || $module === 'dynamic_forms' || in_array($module, self::PAGINATED_MODULES, true)) {
+        if ($module === 'doctors' || $module === 'poli_references' || $module === 'dynamic_forms' || in_array($module, self::PAGINATED_MODULES, true)) {
             // UUID avoids retaining a generation when two mutations happen in one second.
             Cache::forever(self::baseKey($module).'_version', (string) Str::uuid());
 

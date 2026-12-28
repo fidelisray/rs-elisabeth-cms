@@ -2,6 +2,9 @@
     @php
         $webhookStatus = $webhookLast['status'] ?? null;
         $doctorSyncStatus = $doctorSyncLast['status'] ?? null;
+        $poliSyncStatus = $poliSyncLast['status'] ?? null;
+        $poliTotal = (int) ($flags['poli_references_total'] ?? 0);
+        $poliActive = (int) ($flags['poli_references_active'] ?? 0);
         $failedTotal = (int) ($failedJobs['total'] ?? 0);
         $failedRows = $failedJobs['recent'] ?? [];
         $pendingTotal = (int) ($pendingJobs['total'] ?? 0);
@@ -64,7 +67,7 @@
 
         @media (min-width: 1024px) {
             .rse-sm-grid {
-                grid-template-columns: repeat(3, minmax(0, 1fr));
+                grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
 
@@ -486,9 +489,80 @@
                     </div>
                 @endif
             </section>
+            {{-- 4. RegOnline Poli References Sync --}}
+            <section class="rse-sm-card" aria-labelledby="rse-sm-poli-heading">
+                <div class="rse-sm-card-head">
+                    <div>
+                        <h2 id="rse-sm-poli-heading" class="rse-sm-card-title">{{ __('Sinkronisasi Referensi Poli (RegOnline)') }}</h2>
+                        <p class="rse-sm-card-sub">{{ __('Jadwal otomatis per jam (read-only mirror)') }}</p>
+                    </div>
+                    <span class="rse-sm-badge rse-sm-badge--{{ ($flags['poli_sync_enabled'] ?? true) ? (($flags['poli_sqlsrv_configured'] ?? false) ? 'success' : 'warning') : 'neutral' }}">
+                        @if (! ($flags['poli_sync_enabled'] ?? true))
+                            {{ __('Nonaktif') }}
+                        @elseif ($flags['poli_sqlsrv_configured'] ?? false)
+                            {{ __('Terkonfigurasi') }}
+                        @else
+                            {{ __('Belum Dikonfigurasi') }}
+                        @endif
+                    </span>
+                </div>
+
+                <dl class="rse-sm-dl">
+                    <div class="rse-sm-row">
+                        <dt>{{ __('Status Sinkronisasi Terakhir') }}</dt>
+                        <dd>
+                            <span class="rse-sm-badge rse-sm-badge--{{ $statusTone($poliSyncStatus) }}">
+                                {{ $statusLabel($poliSyncStatus) }}
+                            </span>
+                        </dd>
+                    </div>
+                    <div class="rse-sm-row">
+                        <dt>{{ __('Total Poli / Aktif') }}</dt>
+                        <dd>{{ $poliTotal }} / {{ $poliActive }}</dd>
+                    </div>
+                    <div class="rse-sm-row">
+                        <dt>{{ __('Driver pdo_sqlsrv') }}</dt>
+                        <dd>
+                            <span class="rse-sm-badge rse-sm-badge--{{ ($flags['poli_pdo_sqlsrv_loaded'] ?? false) ? 'success' : 'warning' }}">
+                                {{ ($flags['poli_pdo_sqlsrv_loaded'] ?? false) ? __('Aktif') : __('Tidak Aktif') }}
+                            </span>
+                        </dd>
+                    </div>
+                    <div class="rse-sm-row">
+                        <dt>{{ __('Hasil Sync Terakhir') }}</dt>
+                        <dd>
+                            @if ($poliSyncLast && ($poliSyncLast['status'] ?? null) === 'success')
+                                {{ __('+:created baru, :updated diubah, :removed dihapus', [
+                                    'created' => (int) ($poliSyncLast['created'] ?? 0),
+                                    'updated' => (int) ($poliSyncLast['updated'] ?? 0),
+                                    'removed' => (int) ($poliSyncLast['removed'] ?? 0),
+                                ]) }}
+                            @else
+                                -
+                            @endif
+                        </dd>
+                    </div>
+                    <div class="rse-sm-row">
+                        <dt>{{ __('Waktu Tercatat') }}</dt>
+                        <dd>{{ $poliSyncLastAt ?? __('Belum ada riwayat pada sesi cache ini') }}</dd>
+                    </div>
+                </dl>
+
+                @if (! empty($poliSyncLast['error_summary']))
+                    <div class="rse-sm-note">
+                        <strong>{{ __('Ringkasan Error Terakhir:') }}</strong>
+                        {{ $poliSyncLast['error_summary'] }}
+                    </div>
+                @else
+                    <div class="rse-sm-note">
+                        {{ __('Sinkronisasi manual referensi poli dijalankan melalui konsol server:') }}
+                        <span class="rse-sm-code">php artisan poli:sync</span>
+                    </div>
+                @endif
+            </section>
         </div>
 
-        {{-- 4. Failed Jobs Safe Read-Only Table --}}
+        {{-- 5. Failed Jobs Safe Read-Only Table --}}
         <section class="rse-sm-card" aria-labelledby="rse-sm-failed-jobs-heading">
             <div class="rse-sm-card-head">
                 <div>

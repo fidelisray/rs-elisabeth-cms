@@ -111,6 +111,10 @@ class PermissionSeeder extends Seeder
         foreach (['ViewAny', 'View', 'Update', 'Delete', 'Restore', 'ForceDelete', 'Export'] as $crmAction) {
             Permission::findOrCreate("{$crmAction}:CrmLead", 'web');
         }
+
+        foreach (['ViewAny', 'View', 'Sync'] as $poliAction) {
+            Permission::findOrCreate("{$poliAction}:PoliReference", 'web');
+        }
     }
 
     /**

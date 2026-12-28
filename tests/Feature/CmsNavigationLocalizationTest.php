@@ -13,6 +13,7 @@ use App\Filament\Resources\FacilityServices\FacilityServiceResource;
 use App\Filament\Resources\Feedbacks\FeedbackResource;
 use App\Filament\Resources\News\NewsResource;
 use App\Filament\Resources\OnlineLibraries\OnlineLibraryResource;
+use App\Filament\Resources\PoliReferences\PoliReferenceResource;
 use App\Filament\Resources\Promotions\PromotionResource;
 use App\Filament\Resources\Questionnaires\QuestionnaireResource;
 use App\Filament\Resources\Roles\RoleResource;
@@ -91,6 +92,9 @@ class CmsNavigationLocalizationTest extends TestCase
             'ViewAny:Article',
             'ViewAny:BannerPromotion',
             'ViewAny:Doctor',
+            'ViewAny:PoliReference',
+            'View:PoliReference',
+            'Sync:PoliReference',
             'ViewAny:DynamicForm',
             'ViewAny:DynamicFormSubmission',
             'ViewAny:FacilityService',
@@ -192,6 +196,14 @@ class CmsNavigationLocalizationTest extends TestCase
                         'group_enum' => AdminNavigationGroup::DoctorsLibrary,
                         'group_label' => 'Dokter & Perpustakaan',
                         'sort' => 2,
+                    ],
+                    PoliReferenceResource::class => [
+                        'nav' => 'Referensi Poli Online',
+                        'plural' => 'Referensi Poli Online',
+                        'singular' => 'Referensi Poli Online',
+                        'group_enum' => AdminNavigationGroup::DoctorsLibrary,
+                        'group_label' => 'Dokter & Perpustakaan',
+                        'sort' => 3,
                     ],
                     FeedbackResource::class => [
                         'nav' => 'Kritik & Saran',
@@ -318,6 +330,14 @@ class CmsNavigationLocalizationTest extends TestCase
                         'group_label' => 'Doctors & Library',
                         'sort' => 2,
                     ],
+                    PoliReferenceResource::class => [
+                        'nav' => 'Online Clinic References',
+                        'plural' => 'Online Clinic References',
+                        'singular' => 'Online Clinic Reference',
+                        'group_enum' => AdminNavigationGroup::DoctorsLibrary,
+                        'group_label' => 'Doctors & Library',
+                        'sort' => 3,
+                    ],
                     FeedbackResource::class => [
                         'nav' => 'Feedback & Suggestions',
                         'plural' => 'Feedback & Suggestions',
@@ -403,7 +423,7 @@ class CmsNavigationLocalizationTest extends TestCase
                     ['label' => null, 'items' => ['Dasbor']],
                     ['label' => 'Pemasaran & Editorial', 'items' => ['Artikel', 'Banner Promosi', 'Berita', 'Promosi', 'Kategori Promosi', 'Tema Website']],
                     ['label' => 'Layanan & Kamar', 'items' => ['Fasilitas & Layanan', 'Kamar Rawat Inap']],
-                    ['label' => 'Dokter & Perpustakaan', 'items' => ['Profil Dokter', 'Perpustakaan Online']],
+                    ['label' => 'Dokter & Perpustakaan', 'items' => ['Profil Dokter', 'Perpustakaan Online', 'Referensi Poli Online']],
                     ['label' => 'Masukan Pasien', 'items' => ['Kritik & Saran', 'Kuesioner Kepuasan', 'Formulir Kuesioner Kustom', 'Respons Formulir Kustom', 'Prospek Pasien', 'Topik Prospek']],
                     ['label' => 'Sistem & Operasional', 'items' => ['Sistem & Integrasi']],
                     ['label' => 'Kontrol Akses', 'items' => ['Manajemen Pengguna', 'Peran', 'Log Audit']],
@@ -447,7 +467,7 @@ class CmsNavigationLocalizationTest extends TestCase
                     ['label' => null, 'items' => ['Dashboard']],
                     ['label' => 'Marketing & Editorial', 'items' => ['Articles', 'Banner Promotions', 'News', 'Promotions', 'Promotion Categories', 'Site Themes']],
                     ['label' => 'Services & Rooms', 'items' => ['Facilities & Services', 'Inpatient Rooms']],
-                    ['label' => 'Doctors & Library', 'items' => ['Doctor Profiles', 'Online Library']],
+                    ['label' => 'Doctors & Library', 'items' => ['Doctor Profiles', 'Online Library', 'Online Clinic References']],
                     ['label' => 'Patient Feedback', 'items' => ['Feedback & Suggestions', 'Satisfaction Questionnaires', 'Custom Questionnaire Form', 'Custom Questionnaire Responses', 'Patient Inquiries', 'Inquiry Topics']],
                     ['label' => 'System & Operations', 'items' => ['System & Integrations']],
                     ['label' => 'Access Control', 'items' => ['User Management', 'Roles', 'Audit Logs']],
@@ -819,6 +839,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 RoomFacilityResource::getUrl('index') => 'Kamar Rawat Inap',
                 NewsResource::getUrl('index') => 'Berita',
                 OnlineLibraryResource::getUrl('index') => 'Perpustakaan Online',
+                PoliReferenceResource::getUrl('index') => 'Referensi Poli Online',
                 PromotionResource::getUrl('index') => 'Promosi',
                 SiteThemeResource::getUrl('index') => 'Tema Website',
                 QuestionnaireResource::getUrl('index') => 'Kuesioner Kepuasan',
@@ -859,6 +880,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 RoomFacilityResource::getUrl('index') => 'Inpatient Rooms',
                 NewsResource::getUrl('index') => 'News',
                 OnlineLibraryResource::getUrl('index') => 'Online Library',
+                PoliReferenceResource::getUrl('index') => 'Online Clinic References',
                 PromotionResource::getUrl('index') => 'Promotions',
                 SiteThemeResource::getUrl('index') => 'Site Themes',
                 QuestionnaireResource::getUrl('index') => 'Satisfaction Questionnaires',
@@ -965,6 +987,7 @@ class CmsNavigationLocalizationTest extends TestCase
                     'Profil Dokter',
                     'Promosi',
                     'Prospek Pasien',
+                    'Referensi Poli Online',
                     'Respons Formulir Kustom',
                     'Tema Website',
                     'Topik Prospek',
@@ -977,6 +1000,7 @@ class CmsNavigationLocalizationTest extends TestCase
                     'Ekspor Data Kuesioner Kepuasan (CSV/XLSX)',
                     'Ekspor Respons Formulir Kustom (CSV/XLSX)',
                     'Ekspor Data Prospek Pasien (CSV/XLSX)',
+                    'Sinkronisasi Referensi Poli Online',
                 ],
             ],
             'en' => [
@@ -992,6 +1016,7 @@ class CmsNavigationLocalizationTest extends TestCase
                     'Inpatient Room',
                     'Inquiry Topics',
                     'News',
+                    'Online Clinic Reference',
                     'Online Library',
                     'Patient Inquiry',
                     'Promotion',
@@ -1007,6 +1032,7 @@ class CmsNavigationLocalizationTest extends TestCase
                     'Export Satisfaction Questionnaires (CSV/XLSX)',
                     'Export Custom Form Responses (CSV/XLSX)',
                     'Export Patient Inquiries (CSV/XLSX)',
+                    'Sync Online Clinic References',
                 ],
             ],
         ];

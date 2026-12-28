@@ -34,11 +34,20 @@ test.describe('04 - Facility WA Authoring (CMS -> WEB), Modal Stacking Guard, Li
             ).toHaveCount(0);
             await expect(page.locator('label', { hasText: /^Nomor WhatsApp$/i })).toHaveCount(0);
 
-            // Pastikan catatan informasi nomor CS resmi rumah sakit tampil jelas
-            await expect(page.locator('main')).toContainText(
-                'otomatis menggunakan nomor resmi Customer Service rumah sakit',
-            );
+            // Pastikan catatan informasi nomor CS resmi rumah sakit tampil jelas melalui ikon FieldInfoHint
+            const waHintBtn = page.getByRole('button', {
+                name: 'Info: Label Tombol WhatsApp (Indonesia - Opsional)',
+            });
+            await expect(waHintBtn).toBeVisible();
+            await waHintBtn.click();
+            const waHintNote = page
+                .locator('.rse-field-hint-popover')
+                .filter({ hasText: 'Tombol WhatsApp otomatis memakai nomor CS resmi RS.' })
+                .first();
+            await expect(waHintNote).toBeVisible();
             await captureIntegrationScreenshot(page, '09-cms-facility-form-no-wa-number.png');
+            await page.keyboard.press('Escape');
+            await expect(waHintNote).toBeHidden();
 
             // Buat fasilitas baru langsung di Panel Admin CMS
             await page.getByLabel('Nama Fasilitas (Indonesia)').fill('Klinik Fisioterapi Live E2E');
@@ -59,10 +68,10 @@ test.describe('04 - Facility WA Authoring (CMS -> WEB), Modal Stacking Guard, Li
                 .locator('[contenteditable="true"]')
                 .fill('Terapi gerak dan rehabilitasi medik bersama fisioterapis berpengalaman.');
             await page
-                .getByLabel('Label Tombol WhatsApp (Indonesia - Opsional)')
+                .getByRole('textbox', { name: 'Label Tombol WhatsApp (Indonesia - Opsional)', exact: true })
                 .fill('Booking Fisioterapi WA');
             await page
-                .getByLabel('Pesan Otomatis WhatsApp (Indonesia - Opsional)')
+                .getByRole('textbox', { name: 'Pesan Otomatis WhatsApp (Indonesia - Opsional)', exact: true })
                 .fill('Halo, saya ingin reservasi Klinik Fisioterapi Live E2E');
 
             await page.getByLabel('Nama Fasilitas (English)').fill('Live E2E Physiotherapy Clinic');
@@ -83,10 +92,10 @@ test.describe('04 - Facility WA Authoring (CMS -> WEB), Modal Stacking Guard, Li
                 .locator('[contenteditable="true"]')
                 .fill('Comprehensive physiotherapy care with certified rehabilitation specialists.');
             await page
-                .getByLabel('Label Tombol WhatsApp (English - Opsional)')
+                .getByRole('textbox', { name: 'Label Tombol WhatsApp (English - Opsional)', exact: true })
                 .fill('Book Physiotherapy WA');
             await page
-                .getByLabel('Pesan Otomatis WhatsApp (English - Opsional)')
+                .getByRole('textbox', { name: 'Pesan Otomatis WhatsApp (English - Opsional)', exact: true })
                 .fill('Hello, I would like to book Live E2E Physiotherapy Clinic');
 
             await page.getByLabel('Kategori Layanan').selectOption('Layanan Medis');
@@ -207,76 +216,83 @@ test.describe('04 - Facility WA Authoring (CMS -> WEB), Modal Stacking Guard, Li
             await page.locator('[data-promo-card]').first().click();
             await expect(page.locator('#promoModal')).toBeVisible();
             await assertSingleOrZeroModalOpen(page, 1, 'Promo Modal Opened');
-
-            await page.locator('#promoModalLeadBtn').click();
-            await expect(page.locator('#crmLeadModal')).toBeVisible({ timeout: 10_000 });
-            await expect(page.locator('#promoModal')).toBeHidden();
-            await assertSingleOrZeroModalOpen(
-                page,
-                1,
-                'Promo -> CRM Lead Modal Transition (No Stacking)',
-            );
-
-            await page
-                .locator('#crmLeadModal button[data-bs-dismiss="modal"]', { hasText: 'Batal' })
-                .click();
-            await expect(page.locator('#crmLeadModal')).toBeHidden();
-            await expect(page.locator('#promoModal')).toBeVisible({ timeout: 10_000 });
-            await assertSingleOrZeroModalOpen(page, 1, 'CRM Lead Cancel Restored Promo Modal');
-
-            await page.locator('#promoModalLeadBtn').click();
-            await expect(page.locator('#crmLeadModal')).toBeVisible({ timeout: 10_000 });
-            await expect(page.locator('#promoModal')).toBeHidden();
-
-            await page.locator('#crmLeadFullName').fill('Andi Wijaya Integrasi');
-            await page.locator('#crmLeadPhoneNumber').fill('081322334455');
-            await page.locator('#crmLeadEmail').fill('andi.integrasi@example.test');
-            await page
-                .locator('#crmLeadMessage')
-                .fill('Mohon informasi jadwal dan persiapan paket MCU jantung ini.');
-            await page.locator('#crmLeadSubmitBtn').click();
-
-            await expect(page.locator('#crmLeadSuccessBox')).toBeVisible({ timeout: 20_000 });
-            const leadCode = ((await page.locator('#crmLeadSuccessCode').textContent()) ?? '').trim();
-            expect(leadCode).toMatch(/^LD-\d{8}-[A-Z0-9]+$/);
-
-            if (!config.isExternalTarget) {
-                const leadRows = queryCmsSqlite<{ lead_code: string; source_type: string }>(
-                    'SELECT lead_code, source_type FROM crm_leads WHERE lead_code = ?',
-                    [leadCode],
-                );
-                expect(leadRows).toHaveLength(1);
-                expect(leadRows[0].source_type).toBe('promotion');
-            }
-
-            await dismissBootstrapModal(
-                page,
-                '#crmLeadModal',
-                '#crmLeadSuccessBox button[data-bs-dismiss="modal"]',
-            );
-            await assertSingleOrZeroModalOpen(page, 0, 'CRM Lead Submitted & Closed');
-        });
-
-        await test.step('4. Audit anti-tumpuk Beranda (Promo + Tema Natal) & dropdown topik prospek di /informasi-pelanggan', async () => {
-            await page.goto('/?theme_preview=christmas&promo=paket-mcu-jantung-integrasi', {
-                waitUntil: 'domcontentloaded',
-            });
-            await expect(page.locator('#promoModal')).toBeVisible({ timeout: 10_000 });
             await expect(page.locator('#promoModalWaBtn')).toHaveAttribute(
                 'href',
                 new RegExp(`^https://wa\\.me/${config.officialWhatsappNumber}\\?text=`),
             );
-            await page.waitForTimeout(1500);
+
+            const hasPromoLeadBtn = (await page.locator('#promoModalLeadBtn').count()) > 0;
+            if (hasPromoLeadBtn) {
+                await page.locator('#promoModalLeadBtn').click();
+                await expect(page.locator('#crmLeadModal')).toBeVisible({ timeout: 10_000 });
+                await expect(page.locator('#promoModal')).toBeHidden();
+                await assertSingleOrZeroModalOpen(
+                    page,
+                    1,
+                    'Promo -> CRM Lead Modal Transition (No Stacking)',
+                );
+
+                await page
+                    .locator('#crmLeadModal button[data-bs-dismiss="modal"]', { hasText: 'Batal' })
+                    .click();
+                await expect(page.locator('#crmLeadModal')).toBeHidden();
+                await expect(page.locator('#promoModal')).toBeVisible({ timeout: 10_000 });
+                await assertSingleOrZeroModalOpen(page, 1, 'CRM Lead Cancel Restored Promo Modal');
+
+                await page.locator('#promoModalLeadBtn').click();
+                await expect(page.locator('#crmLeadModal')).toBeVisible({ timeout: 10_000 });
+                await expect(page.locator('#promoModal')).toBeHidden();
+
+                await page.locator('#crmLeadFullName').fill('Andi Wijaya Integrasi');
+                await page.locator('#crmLeadPhoneNumber').fill('081322334455');
+                await page.locator('#crmLeadEmail').fill('andi.integrasi@example.test');
+                await page
+                    .locator('#crmLeadMessage')
+                    .fill('Mohon informasi jadwal dan persiapan paket MCU jantung ini.');
+                await page.locator('#crmLeadSubmitBtn').click();
+
+                await expect(page.locator('#crmLeadSuccessBox')).toBeVisible({ timeout: 20_000 });
+                const leadCode = ((await page.locator('#crmLeadSuccessCode').textContent()) ?? '').trim();
+                expect(leadCode).toMatch(/^LD-\d{8}-[A-Z0-9]+$/);
+
+                if (!config.isExternalTarget) {
+                    const leadRows = queryCmsSqlite<{ lead_code: string; source_type: string }>(
+                        'SELECT lead_code, source_type FROM crm_leads WHERE lead_code = ?',
+                        [leadCode],
+                    );
+                    expect(leadRows).toHaveLength(1);
+                    expect(leadRows[0].source_type).toBe('promotion');
+                }
+
+                await dismissBootstrapModal(
+                    page,
+                    '#crmLeadModal',
+                    '#crmLeadSuccessBox button[data-bs-dismiss="modal"]',
+                );
+                await assertSingleOrZeroModalOpen(page, 0, 'CRM Lead Submitted & Closed');
+            } else {
+                // v1.0.0 policy: CTA CRM Leads disembunyikan sementara ([TEMP HIDDEN: CRM Leads]).
+                await expect(page.locator('#promoModalDetailBtn')).toBeVisible();
+                await dismissBootstrapModal(page, '#promoModal');
+                await assertSingleOrZeroModalOpen(page, 0, 'Promo Modal Closed (CRM Leads Hidden)');
+            }
+        });
+
+        await test.step('4. Audit anti-tumpuk Beranda (Tema Natal + Kartu Promo) & halaman /informasi-pelanggan', async () => {
+            await page.goto('/?theme_preview=christmas', {
+                waitUntil: 'networkidle',
+            });
+            await expect(page.locator('#thematicGreetingModal')).toBeVisible({ timeout: 10_000 });
             await assertSingleOrZeroModalOpen(
                 page,
                 1,
-                'Home Promo Modal + Christmas Preview (Thematic Modal Must Not Stack)',
+                'Home Christmas Greeting Modal Opened (Must Not Stack)',
             );
-            await expect(page.locator('#thematicGreetingModal')).toBeHidden();
-            await dismissBootstrapModal(page, '#promoModal');
-            await assertSingleOrZeroModalOpen(page, 0, 'Home Promo Modal Closed');
+            await expect(page.locator('#promoModal')).toBeHidden();
+            await dismissBootstrapModal(page, '#thematicGreetingModal');
+            await assertSingleOrZeroModalOpen(page, 0, 'Home Christmas Greeting Modal Closed');
 
-            await page.locator('.promo-card').first().click();
+            await page.locator('[data-promo-card]').first().click();
             await expect(page.locator('#promoModal')).toBeVisible();
             await expect(page.locator('#promoModalWaBtn')).toHaveAttribute(
                 'href',
@@ -287,12 +303,17 @@ test.describe('04 - Facility WA Authoring (CMS -> WEB), Modal Stacking Guard, Li
             await assertSingleOrZeroModalOpen(page, 0, 'Home Promo Card Manual Click Closed');
 
             await page.goto('/informasi-pelanggan', { waitUntil: 'networkidle' });
-            await page.locator('[data-crm-lead-trigger]').first().click();
-            await expect(page.locator('#crmLeadModal')).toBeVisible();
-            const topicOptionCount = await page.locator('#crmLeadTopicId option').count();
-            expect(topicOptionCount).toBeGreaterThan(1);
-            await dismissBootstrapModal(page, '#crmLeadModal');
-            await assertSingleOrZeroModalOpen(page, 0, 'Customer Info CRM Lead Modal Closed');
+            const hasCustomerInfoLeadTrigger = (await page.locator('[data-crm-lead-trigger]').count()) > 0;
+            if (hasCustomerInfoLeadTrigger) {
+                await page.locator('[data-crm-lead-trigger]').first().click();
+                await expect(page.locator('#crmLeadModal')).toBeVisible();
+                const topicOptionCount = await page.locator('#crmLeadTopicId option').count();
+                expect(topicOptionCount).toBeGreaterThan(1);
+                await dismissBootstrapModal(page, '#crmLeadModal');
+                await assertSingleOrZeroModalOpen(page, 0, 'Customer Info CRM Lead Modal Closed');
+            } else {
+                await assertSingleOrZeroModalOpen(page, 0, 'Customer Info Page Loaded (CRM Leads Hidden)');
+            }
         });
 
         await test.step('5. Audit global nomor WhatsApp CS resmi (.env) & tautan internal di 14 rute publik WEB', async () => {

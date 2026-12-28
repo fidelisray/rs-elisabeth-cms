@@ -397,6 +397,7 @@ class GoLiveHardeningTest extends TestCase
             'queue:prune-failed --hours=168',
             'app:ops:check-alerts',
             'app:ops:prune-notifications',
+            'poli:sync',
         ];
 
         foreach ($expectedCommands as $commandFragment) {

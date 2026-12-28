@@ -91,6 +91,7 @@ class SystemMonitorPage extends Page
             'facilities' => __('Fasilitas & Layanan'),
             'room_facilities' => __('Kamar Rawat Inap'),
             'doctors' => __('Profil Dokter'),
+            'poli_references' => __('Referensi Poli Online'),
             'online_libraries' => __('Perpustakaan Online'),
             'dynamic_forms' => __('Formulir Kuesioner Kustom'),
             'site_themes' => __('Tema Website'),
@@ -167,6 +168,7 @@ class SystemMonitorPage extends Page
         $flags = $telemetry->getSystemConfigFlags();
         $webhookLast = $telemetry->getLastWebhookSnapshot();
         $doctorSyncLast = $telemetry->getLastDoctorSyncSnapshot();
+        $poliSyncLast = $telemetry->getLastPoliSyncSnapshot();
         $failedJobs = $telemetry->getFailedJobsSummary(10);
         $pendingJobs = $telemetry->getPendingJobsSummary();
 
@@ -174,12 +176,14 @@ class SystemMonitorPage extends Page
             'flags' => $flags,
             'webhookLast' => $webhookLast,
             'doctorSyncLast' => $doctorSyncLast,
+            'poliSyncLast' => $poliSyncLast,
             'failedJobs' => $failedJobs,
             'pendingJobs' => $pendingJobs,
             'pendingOldestAt' => $this->formatRecordedAt($pendingJobs['oldest_at']),
             'canTriggerCacheInvalidation' => static::canTriggerCacheInvalidation(),
             'webhookLastAt' => $this->formatRecordedAt($webhookLast['recorded_at'] ?? null),
             'doctorSyncLastAt' => $this->formatRecordedAt($doctorSyncLast['recorded_at'] ?? null),
+            'poliSyncLastAt' => $this->formatRecordedAt($poliSyncLast['recorded_at'] ?? null),
             'moduleLabels' => static::moduleOptions(),
         ];
     }

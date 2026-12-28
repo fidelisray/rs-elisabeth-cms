@@ -1,47 +1,48 @@
 # ==============================================================================
-# STAGE 0: PHP Base + Composer Dependencies
+# STAGE 0: PHP Base + Composer Dependencies (Debian 12 Bookworm)
+# Menggunakan Debian 12 (glibc) agar selaras dengan dukungan resmi Tier-1
+# Microsoft ODBC Driver 18 (msodbcsql18) untuk sinkronisasi read-only SQL Server.
 # ==============================================================================
-FROM php:8.4.27-fpm-alpine AS composer_deps
+FROM php:8.4.29-fpm-bookworm AS composer_deps
 
-# 1+2. Install runtime libraries (permanen) lalu kompilasi ekstensi PHP dengan
-#      build dependencies sementara (--virtual) yang dihapus pada layer yang sama,
-#      sehingga paket *-dev (compiler, llvm dari postgresql-dev, dll) tidak
-#      tertinggal di image akhir (menghindari layer ratusan MB).
-RUN apk add --no-cache \
+ENV DEBIAN_FRONTEND=noninteractive
+
+# 1+2. Install runtime libraries, Microsoft ODBC Driver 18, dan ekstensi PHP
+#      (termasuk pdo_sqlsrv untuk dbo.ref_poli_online dan phpredis untuk cache/queue).
+RUN apt-get update && apt-get install -y --no-install-recommends \
         bash \
         curl \
+        gnupg2 \
+        ca-certificates \
+        apt-transport-https \
         git \
         tzdata \
         zip \
         unzip \
-        libpq \
-        icu-libs \
-        icu-data-full \
-        libpng \
-        libjpeg-turbo \
-        freetype \
-        libwebp \
-        libzip \
-        oniguruma \
-        libxml2 \
-    && apk add --no-cache --virtual .build-deps \
-        $PHPIZE_DEPS \
-        libpq-dev \
-        icu-dev \
         libpng-dev \
-        libjpeg-turbo-dev \
-        freetype-dev \
+        libjpeg-dev \
+        libfreetype6-dev \
         libwebp-dev \
-        libzip-dev \
-        zlib-dev \
-        oniguruma-dev \
         libxml2-dev \
+        libzip-dev \
+        libpq-dev \
+        libicu-dev \
+        libonig-dev \
+    && curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg \
+    && curl -fsSL https://packages.microsoft.com/config/debian/12/prod.list > /etc/apt/sources.list.d/mssql-release.list \
+    && apt-get update \
+    && ACCEPT_EULA=Y apt-get install -y --no-install-recommends \
+        msodbcsql18 \
+        unixodbc-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-configure intl \
     && docker-php-ext-install -j"$(nproc)" pdo_pgsql mbstring exif pcntl bcmath gd intl zip opcache \
-    && pecl install redis \
-    && docker-php-ext-enable redis \
-    && apk del --no-network .build-deps \
-    && rm -rf /tmp/* /var/cache/apk/* \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=mlocati/php-extension-installer:2.13.4 /usr/bin/install-php-extensions /usr/local/bin/
+RUN install-php-extensions pdo_sqlsrv redis \
+    && rm -f /usr/local/bin/install-php-extensions \
+    && rm -rf /tmp/* \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && { \
         echo "upload_max_filesize = 64M"; \

@@ -97,6 +97,49 @@ class OperationalAlertService
     }
 
     /**
+     * Kirim alert saat sinkronisasi referensi poli RegOnline (dbo.ref_poli_online) gagal.
+     *
+     * @param  array<string, mixed>  $result
+     */
+    public function notifyPoliSyncIssue(array $result): int
+    {
+        if (! $this->isOperational()) {
+            return 0;
+        }
+
+        $status = (string) ($result['status'] ?? 'unknown');
+        if ($status !== 'failed') {
+            return 0;
+        }
+
+        $safeError = IntegrationTelemetryService::sanitizeMessage((string) ($result['error_summary'] ?? '-'), 160);
+        $fingerprint = 'poli_sync:failed:'.hash('sha256', $safeError);
+        $cooldown = (int) config('ops_alerts.cooldown_minutes.poli_sync', 60);
+
+        if (! $this->acquireCooldown($fingerprint, $cooldown)) {
+            return 0;
+        }
+
+        $recipients = $this->resolveTechnicalRecipients();
+        if ($recipients->isEmpty()) {
+            return 0;
+        }
+
+        $this->sendFilamentDatabaseNotification(
+            recipients: $recipients,
+            title: __('Sinkronisasi Referensi Poli Gagal'),
+            body: __('Mirror lokal dipertahankan. Periksa koneksi SQL Server RegOnline atau gunakan Impor Snapshot JSON. Ringkasan: :error', [
+                'error' => $safeError,
+            ]),
+            level: 'danger',
+            actionLabel: __('Buka Referensi Poli Online'),
+            actionUrl: '/admin/poli-references',
+        );
+
+        return $recipients->count();
+    }
+
+    /**
      * Kirim alert saat job webhook cache invalidation gagal setelah retry habis.
      */
     public function notifyWebhookFailure(string $module, string $event, string $errorSummary): int

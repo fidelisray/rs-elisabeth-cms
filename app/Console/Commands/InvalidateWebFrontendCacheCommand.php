@@ -13,7 +13,7 @@ class InvalidateWebFrontendCacheCommand extends Command
      * @var string
      */
     protected $signature = 'webhook:cache-invalidate
-                            {module=all : Module to invalidate (news, articles, promotions, facilities, room_facilities, banner_promotions, doctors, online_libraries, dynamic_forms, site_themes, all)}
+                            {module=all : Module to invalidate (news, articles, promotions, facilities, room_facilities, banner_promotions, doctors, poli_references, online_libraries, dynamic_forms, site_themes, lead_topics, questionnaires, all)}
                             {--event=content.updated : Event type (content.updated, content.created, content.deleted)}
                             {--slug= : Specific entity slug (optional)}';
 
