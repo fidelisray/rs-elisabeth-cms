@@ -18,6 +18,7 @@ return [
     'cooldown_minutes' => [
         'doctor_sync' => max(5, (int) env('OPS_ALERTS_COOLDOWN_DOCTOR_SYNC_MINUTES', 30)),
         'poli_sync' => max(5, (int) env('OPS_ALERTS_COOLDOWN_POLI_SYNC_MINUTES', 60)),
+        'poli_sync_unconfigured' => max(30, (int) env('OPS_ALERTS_COOLDOWN_POLI_SYNC_UNCONFIGURED_MINUTES', 360)),
         'failed_jobs' => max(5, (int) env('OPS_ALERTS_COOLDOWN_FAILED_JOBS_MINUTES', 30)),
         'stalled_queue' => max(5, (int) env('OPS_ALERTS_COOLDOWN_STALLED_QUEUE_MINUTES', 30)),
         'sla_approaching' => max(30, (int) env('OPS_ALERTS_COOLDOWN_SLA_APPROACHING_MINUTES', 240)),

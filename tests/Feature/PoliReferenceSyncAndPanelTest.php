@@ -13,6 +13,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\IntegrationTelemetryService;
 use App\Services\PoliReferenceSyncService;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -148,19 +149,140 @@ class PoliReferenceSyncAndPanelTest extends TestCase
         Queue::assertNothingPushed();
     }
 
-    public function test_unconfigured_sqlsrv_reports_unconfigured_without_spamming_alerts(): void
+    public function test_unconfigured_sqlsrv_dispatches_warning_alert_with_six_hour_cooldown(): void
     {
         config([
             'regonline.db_connection' => 'sqlsrv',
             'database.connections.sqlsrv.host' => '',
             'database.connections.sqlsrv.database' => '',
+            'ops_alerts.cooldown_minutes.poli_sync_unconfigured' => 360,
         ]);
+
+        $service = app(PoliReferenceSyncService::class);
+        $first = $service->syncFromSqlServer('schedule');
+
+        $this->assertSame('unconfigured', $first['status']);
+        $this->assertSame('unconfigured', app(IntegrationTelemetryService::class)->getLastPoliSyncSnapshot()['status'] ?? null);
+        $this->assertSame(1, $this->superAdmin->fresh()->unreadNotifications()->count());
+
+        $notification = $this->superAdmin->fresh()->unreadNotifications()->firstOrFail();
+        $this->assertSame('Sinkronisasi Referensi Poli Belum Dikonfigurasi', $notification->data['title'] ?? null);
+        $this->assertSame('warning', $notification->data['status'] ?? null);
+
+        // Panggilan ulang dalam jendela cooldown 6 jam tidak boleh mengirim spam notifikasi.
+        $service->syncFromSqlServer('schedule');
+        $this->assertSame(1, $this->superAdmin->fresh()->unreadNotifications()->count());
+
+        // Setelah cooldown 360 menit berakhir, peringatan kembali dikirim.
+        $this->travel(361)->minutes();
+        $service->syncFromSqlServer('schedule');
+        $this->assertSame(2, $this->superAdmin->fresh()->unreadNotifications()->count());
+    }
+
+    public function test_drastic_drop_safety_guard_blocks_large_drop_and_allows_cli_force_override(): void
+    {
+        for ($i = 1; $i <= 10; $i++) {
+            PoliReference::factory()->create([
+                'code' => sprintf('PL-%02d', $i),
+                'name' => sprintf('KLINIK %02d', $i),
+                'is_active' => true,
+            ]);
+        }
+
+        // Sumber hanya mengembalikan 5 dari 10 poli (turun 50%) -> ditahan safety guard.
+        for ($i = 1; $i <= 5; $i++) {
+            DB::connection('poli_source_test')->table('ref_poli_online')->insert([
+                'kode_poli' => sprintf('PL-%02d', $i),
+                'nama_poli' => sprintf('KLINIK %02d', $i),
+                'isActive' => 'y',
+            ]);
+        }
+
+        $service = app(PoliReferenceSyncService::class);
+        $blocked = $service->syncFromSqlServer('schedule');
+
+        $this->assertSame('failed', $blocked['status']);
+        $this->assertStringContainsString('turun drastis', (string) $blocked['error_summary']);
+        $this->assertDatabaseCount('regonline_poli_references', 10);
+        $this->assertSame(1, $this->superAdmin->fresh()->unreadNotifications()->count());
+        Queue::assertNothingPushed();
+
+        // Tambah 1 poli sehingga menjadi 6 dari 10 (turun 40% < 50%) -> diizinkan.
+        DB::connection('poli_source_test')->table('ref_poli_online')->insert([
+            'kode_poli' => 'PL-06',
+            'nama_poli' => 'KLINIK 06',
+            'isActive' => 'y',
+        ]);
+
+        $allowed = $service->syncFromSqlServer('schedule');
+        $this->assertSame('success', $allowed['status']);
+        $this->assertSame(6, $allowed['total']);
+        $this->assertDatabaseCount('regonline_poli_references', 6);
+        Queue::assertPushed(SendCacheInvalidationWebhookJob::class, 1);
+
+        // Kembalikan mirror menjadi 10 poli lalu turunkan sumber menjadi 4 (turun 60%), jalankan --force.
+        for ($i = 7; $i <= 10; $i++) {
+            PoliReference::factory()->create([
+                'code' => sprintf('PL-%02d', $i),
+                'name' => sprintf('KLINIK %02d', $i),
+                'is_active' => true,
+            ]);
+        }
+        DB::connection('poli_source_test')->table('ref_poli_online')->whereIn('kode_poli', ['PL-05', 'PL-06'])->delete();
+
+        Queue::fake();
+        $this->artisan('poli:sync', ['--force' => true])->assertExitCode(0);
+
+        $this->assertDatabaseCount('regonline_poli_references', 4);
+        Queue::assertPushed(SendCacheInvalidationWebhookJob::class, 1);
+
+        $audit = AuditLog::query()->where('action', 'poli_references.synced')->latest('id')->firstOrFail();
+        $this->assertTrue($audit->metadata['forced'] ?? false);
+    }
+
+    public function test_drastic_drop_guard_allows_reduction_when_existing_mirror_is_below_minimum_threshold(): void
+    {
+        for ($i = 1; $i <= 8; $i++) {
+            PoliReference::factory()->create([
+                'code' => sprintf('PL-%02d', $i),
+                'name' => sprintf('KLINIK %02d', $i),
+                'is_active' => true,
+            ]);
+        }
+
+        for ($i = 1; $i <= 2; $i++) {
+            DB::connection('poli_source_test')->table('ref_poli_online')->insert([
+                'kode_poli' => sprintf('PL-%02d', $i),
+                'nama_poli' => sprintf('KLINIK %02d', $i),
+                'isActive' => 'y',
+            ]);
+        }
 
         $result = app(PoliReferenceSyncService::class)->syncFromSqlServer('schedule');
 
-        $this->assertSame('unconfigured', $result['status']);
-        $this->assertSame(0, $this->superAdmin->fresh()->unreadNotifications()->count());
-        $this->assertSame('unconfigured', app(IntegrationTelemetryService::class)->getLastPoliSyncSnapshot()['status'] ?? null);
+        $this->assertSame('success', $result['status']);
+        $this->assertSame(2, $result['total']);
+        $this->assertDatabaseCount('regonline_poli_references', 2);
+    }
+
+    public function test_poli_sync_schedule_runs_when_enabled_even_if_sqlsrv_unconfigured_and_skips_when_disabled(): void
+    {
+        config([
+            'regonline.enabled' => true,
+            'regonline.db_connection' => 'sqlsrv',
+            'database.connections.sqlsrv.host' => '',
+            'database.connections.sqlsrv.database' => '',
+        ]);
+
+        $events = collect(app(Schedule::class)->events())
+            ->filter(static fn ($event): bool => str_contains((string) $event->command, 'poli:sync'));
+
+        $this->assertCount(1, $events);
+        $event = $events->first();
+        $this->assertTrue($event->filtersPass($this->app));
+
+        config(['regonline.enabled' => false]);
+        $this->assertFalse($event->filtersPass($this->app));
     }
 
     public function test_cli_poli_sync_imports_json_and_prints_status(): void

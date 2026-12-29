@@ -97,7 +97,7 @@ class OperationalAlertService
     }
 
     /**
-     * Kirim alert saat sinkronisasi referensi poli RegOnline (dbo.ref_poli_online) gagal.
+     * Kirim alert saat sinkronisasi referensi poli RegOnline (dbo.ref_poli_online) gagal atau belum terkonfigurasi.
      *
      * @param  array<string, mixed>  $result
      */
@@ -108,13 +108,18 @@ class OperationalAlertService
         }
 
         $status = (string) ($result['status'] ?? 'unknown');
-        if ($status !== 'failed') {
+        if (! in_array($status, ['failed', 'unconfigured'], true)) {
             return 0;
         }
 
+        $isUnconfigured = $status === 'unconfigured';
         $safeError = IntegrationTelemetryService::sanitizeMessage((string) ($result['error_summary'] ?? '-'), 160);
-        $fingerprint = 'poli_sync:failed:'.hash('sha256', $safeError);
-        $cooldown = (int) config('ops_alerts.cooldown_minutes.poli_sync', 60);
+        $fingerprint = $isUnconfigured
+            ? 'poli_sync:unconfigured'
+            : 'poli_sync:failed:'.hash('sha256', $safeError);
+        $cooldown = $isUnconfigured
+            ? (int) config('ops_alerts.cooldown_minutes.poli_sync_unconfigured', 360)
+            : (int) config('ops_alerts.cooldown_minutes.poli_sync', 60);
 
         if (! $this->acquireCooldown($fingerprint, $cooldown)) {
             return 0;
@@ -125,13 +130,21 @@ class OperationalAlertService
             return 0;
         }
 
+        $title = $isUnconfigured
+            ? __('Sinkronisasi Referensi Poli Belum Dikonfigurasi')
+            : __('Sinkronisasi Referensi Poli Gagal');
+
+        $body = $isUnconfigured
+            ? __('Mirror lokal tidak diperbarui otomatis karena konfigurasi koneksi SQL Server RegOnline belum lengkap. Lengkapi koneksi atau gunakan Impor Snapshot JSON sementara.')
+            : __('Mirror lokal dipertahankan. Periksa koneksi SQL Server RegOnline atau gunakan Impor Snapshot JSON. Ringkasan: :error', [
+                'error' => $safeError,
+            ]);
+
         $this->sendFilamentDatabaseNotification(
             recipients: $recipients,
-            title: __('Sinkronisasi Referensi Poli Gagal'),
-            body: __('Mirror lokal dipertahankan. Periksa koneksi SQL Server RegOnline atau gunakan Impor Snapshot JSON. Ringkasan: :error', [
-                'error' => $safeError,
-            ]),
-            level: 'danger',
+            title: $title,
+            body: $body,
+            level: $isUnconfigured ? 'warning' : 'danger',
             actionLabel: __('Buka Referensi Poli Online'),
             actionUrl: '/admin/poli-references',
         );

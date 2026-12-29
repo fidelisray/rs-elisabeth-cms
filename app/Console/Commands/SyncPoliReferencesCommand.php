@@ -13,7 +13,8 @@ class SyncPoliReferencesCommand extends Command
 {
     protected $signature = 'poli:sync
         {--status : Tampilkan status koneksi, driver pdo_sqlsrv, dan ringkasan mirror referensi poli}
-        {--import= : Impor berkas JSON snapshot referensi poli (format poli_references.json)}';
+        {--import= : Impor berkas JSON snapshot referensi poli (format poli_references.json)}
+        {--force : Lewati safety guard penurunan drastis jumlah poli bila perubahan di sumber memang valid}';
 
     protected $description = 'Sinkronisasi read-only mirror referensi poliklinik RegOnline (dbo.ref_poli_online) ke database CMS';
 
@@ -29,7 +30,7 @@ class SyncPoliReferencesCommand extends Command
         }
 
         $this->info('Memulai sinkronisasi referensi poliklinik dari sumber RegOnline...');
-        $result = $syncService->syncFromSqlServer('console');
+        $result = $syncService->syncFromSqlServer('console', force: (bool) $this->option('force'));
 
         if ($result['status'] !== 'success') {
             $this->error("Sinkronisasi berstatus {$result['status']}: ".($result['error_summary'] ?? 'Periksa konfigurasi sumber data.'));

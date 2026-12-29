@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace Tests\Feature\Api\Cms;
 
 use App\Models\PoliReference;
+use App\Services\PoliReferenceSyncService;
 use App\Support\ApiCacheInvalidator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class PoliReferenceApiTest extends TestCase
@@ -106,6 +110,103 @@ class PoliReferenceApiTest extends TestCase
             ->assertJsonCount(3, 'data')
             ->assertJsonPath('data.0.code', 'PL-01')
             ->assertJsonPath('meta.total', 3)
-            ->assertJsonPath('meta.active_count', 2);
+            ->assertJsonPath('meta.active_count', 2)
+            ->assertJsonPath('meta.source', 'dbo.ref_poli_online');
+    }
+
+    public function test_endpoint_exposes_meta_source_for_empty_single_and_mixed_mirror(): void
+    {
+        $this->withHeaders($this->hmacHeaders())
+            ->getJson('/api/v1/cms/poli-references')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 0)
+            ->assertJsonPath('meta.source', null);
+
+        PoliReference::factory()->create([
+            'code' => 'PL-02',
+            'name' => 'KLINIK BEDAH',
+            'is_active' => true,
+            'source' => 'manual_json_import',
+        ]);
+        ApiCacheInvalidator::forgetForModule('poli_references');
+
+        $this->withHeaders($this->hmacHeaders())
+            ->getJson('/api/v1/cms/poli-references')
+            ->assertOk()
+            ->assertJsonPath('meta.source', 'manual_json_import');
+
+        PoliReference::factory()->create([
+            'code' => 'PL-03',
+            'name' => 'KLINIK ANAK',
+            'is_active' => true,
+            'source' => 'dbo.ref_poli_online',
+        ]);
+        ApiCacheInvalidator::forgetForModule('poli_references');
+
+        $this->withHeaders($this->hmacHeaders())
+            ->getJson('/api/v1/cms/poli-references')
+            ->assertOk()
+            ->assertJsonPath('meta.source', 'mixed');
+    }
+
+    public function test_zero_diff_sync_refreshes_cached_meta_synced_at_without_dispatching_webhook(): void
+    {
+        Queue::fake();
+
+        $tempSourceDb = sys_get_temp_dir().DIRECTORY_SEPARATOR.'poli_api_sync_'.uniqid('', true).'.sqlite';
+        touch($tempSourceDb);
+
+        try {
+            config([
+                'regonline.enabled' => true,
+                'regonline.db_connection' => 'poli_api_source_test',
+                'regonline.source_table' => 'ref_poli_online',
+                'database.connections.poli_api_source_test' => [
+                    'driver' => 'sqlite',
+                    'database' => $tempSourceDb,
+                    'prefix' => '',
+                ],
+            ]);
+
+            Schema::connection('poli_api_source_test')->create('ref_poli_online', function ($table): void {
+                $table->string('kode_poli', 50);
+                $table->string('nama_poli', 255);
+                $table->string('isActive', 5);
+            });
+
+            DB::connection('poli_api_source_test')->table('ref_poli_online')->insert([
+                ['kode_poli' => 'PL-02', 'nama_poli' => 'KLINIK BEDAH', 'isActive' => 'y'],
+                ['kode_poli' => 'PL-27', 'nama_poli' => 'KLINIK UMUM', 'isActive' => 'n'],
+            ]);
+
+            $this->travelTo('2026-12-28 10:00:00');
+            app(PoliReferenceSyncService::class)->syncFromSqlServer('schedule');
+
+            $this->withHeaders($this->hmacHeaders())
+                ->getJson('/api/v1/cms/poli-references')
+                ->assertOk()
+                ->assertJsonPath('meta.synced_at', '2026-12-28T10:00:00+07:00')
+                ->assertJsonPath('meta.source', 'ref_poli_online');
+
+            // Satu jam kemudian tanpa perubahan isi -> cache API lokal tetap disegarkan, tanpa webhook.
+            Queue::fake();
+            $this->travelTo('2026-12-28 11:00:00');
+            $unchanged = app(PoliReferenceSyncService::class)->syncFromSqlServer('schedule');
+
+            $this->assertSame('success', $unchanged['status']);
+            $this->assertSame(2, $unchanged['unchanged']);
+            $this->assertFalse($unchanged['webhook_dispatched']);
+            Queue::assertNothingPushed();
+
+            $this->withHeaders($this->hmacHeaders())
+                ->getJson('/api/v1/cms/poli-references')
+                ->assertOk()
+                ->assertJsonPath('meta.synced_at', '2026-12-28T11:00:00+07:00');
+        } finally {
+            DB::purge('poli_api_source_test');
+            if (is_file($tempSourceDb)) {
+                @unlink($tempSourceDb);
+            }
+        }
     }
 }

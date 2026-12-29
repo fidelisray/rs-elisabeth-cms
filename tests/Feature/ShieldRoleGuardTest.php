@@ -294,7 +294,7 @@ class ShieldRoleGuardTest extends TestCase
         $this->assertSame([], FilamentShield::getPages() ?? []);
         $this->assertSame([], FilamentShield::getWidgets() ?? []);
 
-        // 6 Custom Permissions (5 Fase 1 + Export:CrmLead Fase 2C) terekspos utuh dengan kunci presisi.
+        // 7 Custom Permissions (5 Fase 1 + Export:CrmLead Fase 2C + Sync:PoliReference) terekspos utuh dengan kunci presisi.
         $this->assertSame([
             'View:SystemMonitor',
             'Trigger:WebCacheInvalidation',
@@ -302,6 +302,7 @@ class ShieldRoleGuardTest extends TestCase
             'Export:QuestionnaireResponse',
             'Export:DynamicFormSubmission',
             'Export:CrmLead',
+            'Sync:PoliReference',
         ], array_keys(RoleResource::customPermissionLabels()));
     }
 }

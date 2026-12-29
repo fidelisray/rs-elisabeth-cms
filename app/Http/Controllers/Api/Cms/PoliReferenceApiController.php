@@ -31,12 +31,23 @@ class PoliReferenceApiController extends Controller
         $ttlSeconds = max(60, (int) config('regonline.cache_ttl_seconds', 21600));
         $cacheKey = ApiCacheInvalidator::poliReferenceListKey($activeOnly);
 
-        /** @var array{items: list<array{code: string, name: string, is_active: bool}>, meta: array{total: int, active_count: int, inactive_count: int, synced_at: ?string}} $payload */
+        /** @var array{items: list<array{code: string, name: string, is_active: bool}>, meta: array{total: int, active_count: int, inactive_count: int, synced_at: ?string, source: ?string}} $payload */
         $payload = Cache::remember($cacheKey, now()->addSeconds($ttlSeconds), static function () use ($activeOnly, $request): array {
             $all = PoliReference::query()->ordered()->get();
             $activeCount = $all->where('is_active', true)->count();
             $totalCount = $all->count();
             $maxSyncedAt = $all->max('synced_at');
+            $sources = $all
+                ->pluck('source')
+                ->filter(static fn (mixed $value): bool => is_string($value) && trim($value) !== '')
+                ->map(static fn (string $value): string => trim($value))
+                ->unique()
+                ->values();
+            $source = match ($sources->count()) {
+                0 => null,
+                1 => $sources->first(),
+                default => 'mixed',
+            };
 
             $filtered = $activeOnly ? $all->where('is_active', true)->values() : $all->values();
             $items = PoliReferenceResource::collection($filtered)->resolve($request);
@@ -50,6 +61,7 @@ class PoliReferenceApiController extends Controller
                     'synced_at' => $maxSyncedAt !== null
                         ? Carbon::parse($maxSyncedAt)->timezone((string) config('app.timezone', 'Asia/Jakarta'))->toIso8601String()
                         : null,
+                    'source' => $source,
                 ],
             ];
         });

@@ -55,9 +55,15 @@ class SetupMinioStorageCommandTest extends TestCase
             }
 
             $source = (string) file_get_contents($file->getPathname());
-            if (preg_match_all("/->(?:directory|fileAttachmentsDirectory)\\(\\s*'([^']+)'\\s*\\)/", $source, $matches)) {
-                foreach ($matches[1] as $dir) {
-                    $topLevelPrefix = explode('/', trim($dir, '/'))[0];
+            if (preg_match_all("/->(?:directory|fileAttachmentsDirectory)\\(\\s*'([^']+)'\\s*\\)/", $source, $matches, PREG_OFFSET_CAPTURE)) {
+                foreach ($matches[1] as $index => $dirMatch) {
+                    $fullOffset = (int) $matches[0][$index][1];
+                    $precedingChain = substr($source, max(0, $fullOffset - 160), min(160, $fullOffset));
+                    if (preg_match("/->disk\\(\\s*'local'\\s*\\)/", $precedingChain) === 1) {
+                        continue;
+                    }
+
+                    $topLevelPrefix = explode('/', trim($dirMatch[0], '/'))[0];
                     if ($topLevelPrefix !== '') {
                         $foundDirectories[$topLevelPrefix] = $file->getPathname();
                     }

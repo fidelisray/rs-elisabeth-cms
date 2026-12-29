@@ -53,19 +53,9 @@ Schedule::command('app:ops:prune-notifications')
     ->onOneServer();
 
 // Sinkronisasi read-only mirror referensi poliklinik RegOnline (dbo.ref_poli_online) setiap jam.
+// Tetap dijalankan selama REGONLINE_POLI_SYNC_ENABLED=true agar konfigurasi kosong tercatat dan memicu peringatan.
 Schedule::command('poli:sync')
-    ->when(function (): bool {
-        if (! (bool) config('regonline.enabled', true)) {
-            return false;
-        }
-
-        $connection = (string) config('regonline.db_connection', 'sqlsrv');
-        $driver = (string) config("database.connections.{$connection}.driver", 'sqlsrv');
-        $host = trim((string) config("database.connections.{$connection}.host", ''));
-        $database = trim((string) config("database.connections.{$connection}.database", ''));
-
-        return $driver === 'sqlite' ? $database !== '' : ($host !== '' && $database !== '');
-    })
+    ->when(fn (): bool => (bool) config('regonline.enabled', true))
     ->hourly()
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping()

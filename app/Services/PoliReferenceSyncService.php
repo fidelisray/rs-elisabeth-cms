@@ -38,7 +38,7 @@ class PoliReferenceSyncService
      *     error_summary: ?string
      * }
      */
-    public function syncFromSqlServer(string $trigger = 'schedule'): array
+    public function syncFromSqlServer(string $trigger = 'schedule', bool $force = false): array
     {
         $sourceTable = (string) config('regonline.source_table', 'dbo.ref_poli_online');
 
@@ -57,6 +57,7 @@ class PoliReferenceSyncService
         if ($driver === 'sqlsrv' && ($host === '' || $database === '')) {
             $result = $this->emptyResult('unconfigured', $sourceTable, 'Konfigurasi koneksi SQL Server belum lengkap.');
             IntegrationTelemetryService::recordPoliSyncResult($result);
+            $this->dispatchFailureAlert($result);
 
             return $result;
         }
@@ -64,6 +65,7 @@ class PoliReferenceSyncService
         if ($driver === 'sqlite' && $database === '') {
             $result = $this->emptyResult('unconfigured', $sourceTable, 'Konfigurasi database sumber belum lengkap.');
             IntegrationTelemetryService::recordPoliSyncResult($result);
+            $this->dispatchFailureAlert($result);
 
             return $result;
         }
@@ -118,13 +120,48 @@ class PoliReferenceSyncService
             return $result;
         }
 
+        $existingCount = PoliReference::query()->count();
+        $minExisting = max(1, (int) config('regonline.drop_guard_min_existing', 10));
+        $maxDropPercent = max(1, min(99, (int) config('regonline.drop_guard_max_drop_percent', 50)));
+        $incomingCount = count($items);
+
+        if (! $force && $existingCount >= $minExisting && $incomingCount < $existingCount) {
+            $dropPercent = (($existingCount - $incomingCount) / $existingCount) * 100;
+
+            if ($dropPercent >= $maxDropPercent) {
+                $result = $this->emptyResult(
+                    'failed',
+                    $sourceTable,
+                    sprintf(
+                        'Safety guard aktif: jumlah poli turun drastis dari %d menjadi %d (turun %.1f%%, batas %d%%). Mirror eksisting dipertahankan; gunakan poli:sync --force jika perubahan valid.',
+                        $existingCount,
+                        $incomingCount,
+                        $dropPercent,
+                        $maxDropPercent,
+                    )
+                );
+
+                Log::warning('PoliReferenceSyncService: Safety guard penurunan drastis aktif; mirror tidak diubah.', [
+                    'existing_count' => $existingCount,
+                    'incoming_count' => $incomingCount,
+                    'drop_percent' => round($dropPercent, 1),
+                    'max_drop_percent' => $maxDropPercent,
+                ]);
+                IntegrationTelemetryService::recordPoliSyncResult($result);
+                $this->dispatchFailureAlert($result);
+
+                return $result;
+            }
+        }
+
         $result = $this->reconcileItems($items, $sourceTable);
         IntegrationTelemetryService::recordPoliSyncResult($result);
 
         $hasDiff = ($result['created'] + $result['updated'] + $result['removed']) > 0;
-        if ($trigger === 'manual' || $hasDiff) {
+        if ($trigger === 'manual' || $hasDiff || $force) {
             AuditLog::record('poli_references.synced', null, [
                 'trigger' => $trigger,
+                'forced' => $force,
                 'source' => $sourceTable,
                 'total' => $result['total'],
                 'active' => $result['active'],
@@ -312,6 +349,9 @@ class PoliReferenceSyncService
         if (($created + $updated + $removed) > 0) {
             ApiCacheInvalidator::forModule('poli_references');
             $webhookDispatched = true;
+        } elseif ($unchanged > 0) {
+            // Segarkan cache API lokal CMS agar meta.synced_at terbaru langsung terbaca tanpa memicu webhook ke website.
+            ApiCacheInvalidator::forgetForModule('poli_references');
         }
 
         $activeCount = count(array_filter($items, static fn (array $item): bool => $item['is_active']));
