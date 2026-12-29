@@ -159,12 +159,12 @@ test.describe('Live Black-Box: Referensi Poli Online (CMS <-> Web)', () => {
         await runWcagAudit(page, 'CMS /admin/system-monitor (default theme)');
 
         // Verify both Light and Dark themes on System Monitor 2x2 grid
-        await page.evaluate(() => localStorage.setItem('theme', 'light'));
+        await page.evaluate(() => localStorage.setItem('filament:theme:mode', 'light'));
         await page.reload({ waitUntil: 'networkidle' });
         await expect(page.getByRole('region', { name: 'Sinkronisasi Referensi Poli (RegOnline)' })).toBeVisible();
         await runWcagAudit(page, 'CMS /admin/system-monitor (Light)');
 
-        await page.evaluate(() => localStorage.setItem('theme', 'dark'));
+        await page.evaluate(() => localStorage.setItem('filament:theme:mode', 'dark'));
         await page.reload({ waitUntil: 'networkidle' });
         await expect(page.getByRole('region', { name: 'Sinkronisasi Referensi Poli (RegOnline)' })).toBeVisible();
         await runWcagAudit(page, 'CMS /admin/system-monitor (Dark)');

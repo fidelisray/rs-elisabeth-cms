@@ -56,11 +56,11 @@ test.describe('01 - CMS Onboarding, Zero-PII Dashboard, Panel UX & Staff RBAC un
             ]);
             await expect(page.locator('h1[data-rse-dashboard-greeting]')).toContainText(/Selamat /i);
 
-            await page.evaluate(() => localStorage.setItem('theme', 'light'));
+            await page.evaluate(() => localStorage.setItem('filament:theme:mode', 'light'));
             await page.reload({ waitUntil: 'networkidle' });
             expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(false);
 
-            await page.evaluate(() => localStorage.setItem('theme', 'dark'));
+            await page.evaluate(() => localStorage.setItem('filament:theme:mode', 'dark'));
             await page.reload({ waitUntil: 'networkidle' });
             expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(true);
         });

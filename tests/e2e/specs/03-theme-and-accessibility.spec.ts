@@ -52,7 +52,7 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
         await auditWcagAA(page, 'Admin Dashboard Dark (/admin)');
 
         await page.evaluate(() => {
-            localStorage.setItem('theme', 'light');
+            localStorage.setItem('filament:theme:mode', 'light');
         });
         await page.reload({ waitUntil: 'networkidle' });
         await expect
@@ -67,7 +67,7 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
 
         // Return to Dark default mode for interactive dashboard verification.
         await page.evaluate(() => {
-            localStorage.setItem('theme', 'dark');
+            localStorage.setItem('filament:theme:mode', 'dark');
         });
         await page.reload({ waitUntil: 'networkidle' });
         await expect
@@ -236,7 +236,7 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
         await auditWcagAA(page, 'Questionnaires Analytics Dark (/admin/questionnaires)');
 
         await page.evaluate(() => {
-            localStorage.setItem('theme', 'light');
+            localStorage.setItem('filament:theme:mode', 'light');
         });
         await page.reload({ waitUntil: 'networkidle' });
         await expect
@@ -245,7 +245,7 @@ test.describe('Theme Branding, Responsiveness & WCAG AA Accessibility', () => {
         await auditWcagAA(page, 'Questionnaires Analytics Light (/admin/questionnaires)');
 
         await page.evaluate(() => {
-            localStorage.setItem('theme', 'dark');
+            localStorage.setItem('filament:theme:mode', 'dark');
         });
 
         errors.assertZeroErrors();

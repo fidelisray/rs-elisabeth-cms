@@ -72,12 +72,12 @@ test.describe('Phase 2B: Module Executive PDF Reports & Dynamic Form Answer-Valu
 
             // WCAG AA Light & Dark Mode
             await page.evaluate(() => {
-                localStorage.setItem('theme', 'light');
+                localStorage.setItem('filament:theme:mode', 'light');
             });
             await page.reload({ waitUntil: 'networkidle' });
             await auditWcagAA(page, 'Questionnaire Monthly Analytics Light');
             await page.evaluate(() => {
-                localStorage.setItem('theme', 'dark');
+                localStorage.setItem('filament:theme:mode', 'dark');
             });
             await page.reload({ waitUntil: 'networkidle' });
             await expect
@@ -87,7 +87,7 @@ test.describe('Phase 2B: Module Executive PDF Reports & Dynamic Form Answer-Valu
 
             // Reflow mobile 390x844 tanpa horizontal overflow di level halaman (tabel scroll internal di .rse-ma-scroll)
             await page.evaluate(() => {
-                localStorage.setItem('theme', 'light');
+                localStorage.setItem('filament:theme:mode', 'light');
             });
             await page.setViewportSize({ width: 390, height: 844 });
             await page.reload({ waitUntil: 'networkidle' });
@@ -164,7 +164,7 @@ test.describe('Phase 2B: Module Executive PDF Reports & Dynamic Form Answer-Valu
 
             // Beralih ke Light Mode dan audit WCAG AA untuk kedua mode (Per Dimensi & Per Periode).
             await page.evaluate(() => {
-                localStorage.setItem('theme', 'light');
+                localStorage.setItem('filament:theme:mode', 'light');
             });
             await page.reload({ waitUntil: 'networkidle' });
             await expect
@@ -241,7 +241,7 @@ test.describe('Phase 2B: Module Executive PDF Reports & Dynamic Form Answer-Valu
 
             // Audit WCAG AA Dark Mode (reload agar transisi 150ms selesai)
             await page.evaluate(() => {
-                localStorage.setItem('theme', 'dark');
+                localStorage.setItem('filament:theme:mode', 'dark');
             });
             await page.reload({ waitUntil: 'networkidle' });
             await expect
@@ -251,7 +251,7 @@ test.describe('Phase 2B: Module Executive PDF Reports & Dynamic Form Answer-Valu
 
             // Kembalikan ke Light Mode lalu cek reflow mobile 390x844 tanpa horizontal overflow
             await page.evaluate(() => {
-                localStorage.setItem('theme', 'light');
+                localStorage.setItem('filament:theme:mode', 'light');
             });
             await page.setViewportSize({ width: 390, height: 844 });
             await page.reload({ waitUntil: 'networkidle' });

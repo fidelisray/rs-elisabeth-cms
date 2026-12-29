@@ -81,7 +81,7 @@ test.describe('Phase 2C: Scheduled Publish, Live Preview, Dynamic Form Templates
 
             // Audit WCAG AA Dark Mode
             await page.evaluate(() => {
-                localStorage.setItem('theme', 'dark');
+                localStorage.setItem('filament:theme:mode', 'dark');
             });
             await page.reload({ waitUntil: 'networkidle' });
             await expect
@@ -91,7 +91,7 @@ test.describe('Phase 2C: Scheduled Publish, Live Preview, Dynamic Form Templates
 
             // Reflow mobile 390x844 tanpa horizontal overflow
             await page.evaluate(() => {
-                localStorage.setItem('theme', 'light');
+                localStorage.setItem('filament:theme:mode', 'light');
             });
             await page.setViewportSize({ width: 390, height: 844 });
             await page.reload({ waitUntil: 'networkidle' });
@@ -108,7 +108,7 @@ test.describe('Phase 2C: Scheduled Publish, Live Preview, Dynamic Form Templates
             // 3. Buka halaman detail Prospek & verifikasi desain ulang header, stepper 5-tahap, timeline, atribusi, modal, WCAG AA, & responsif
             await page.setViewportSize({ width: 1440, height: 900 });
             await page.evaluate(() => {
-                localStorage.setItem('theme', 'dark');
+                localStorage.setItem('filament:theme:mode', 'dark');
             });
             await page.goto('/admin/crm-leads/1', { waitUntil: 'networkidle' });
             await expect
@@ -161,7 +161,7 @@ test.describe('Phase 2C: Scheduled Publish, Live Preview, Dynamic Form Templates
 
             // WCAG AA Light Mode pada detail prospek
             await page.evaluate(() => {
-                localStorage.setItem('theme', 'light');
+                localStorage.setItem('filament:theme:mode', 'light');
             });
             await page.reload({ waitUntil: 'networkidle' });
             await expect

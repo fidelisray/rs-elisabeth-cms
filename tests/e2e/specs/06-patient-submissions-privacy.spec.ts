@@ -137,7 +137,7 @@ test.describe('Patient Submissions Privacy & Strict Super Admin Follow-Up', () =
                 await page.setViewportSize({ width: 1440, height: 900 });
                 await page.goto(target.url, { waitUntil: 'networkidle' });
                 await page.evaluate(() => {
-                    localStorage.setItem('theme', 'dark');
+                    localStorage.setItem('filament:theme:mode', 'dark');
                 });
                 await page.reload({ waitUntil: 'networkidle' });
                 await expect
@@ -153,7 +153,7 @@ test.describe('Patient Submissions Privacy & Strict Super Admin Follow-Up', () =
                 await auditWcagAA(page, `${target.name} Dark (${target.url})`);
 
                 await page.evaluate(() => {
-                    localStorage.setItem('theme', 'light');
+                    localStorage.setItem('filament:theme:mode', 'light');
                 });
                 await page.reload({ waitUntil: 'networkidle' });
                 await expect

@@ -801,7 +801,7 @@ class CmsNavigationLocalizationTest extends TestCase
             'name' => ['id' => 'Layanan Ibu & Anak', 'en' => 'Maternity & Child Service'],
             'slug' => ['id' => 'layanan-ibu-anak', 'en' => 'maternity-child-service'],
         ]);
-        $feedback = Feedback::factory()->create(['ticket_number' => 'FB-NAV-001']);
+        $feedback = Feedback::factory()->create(['ticket_number' => 'FB-NAV-001', 'reporter_name' => 'Budi Santoso']);
         $room = RoomFacility::create([
             'name' => ['id' => 'Ruang Anggrek', 'en' => 'Orchid Room'],
             'slug' => ['id' => 'ruang-anggrek', 'en' => 'orchid-room'],
