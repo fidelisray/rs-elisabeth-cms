@@ -46,6 +46,7 @@ class ContentPreviewApiController extends Controller
                 'success' => false,
                 'status_code' => 404,
                 'message' => 'Modul pratinjau tidak dikenali.',
+                'errors' => null,
             ], 404);
         }
 
@@ -57,6 +58,7 @@ class ContentPreviewApiController extends Controller
                 'success' => false,
                 'status_code' => 403,
                 'message' => 'Token pratinjau tidak valid atau sudah kedaluwarsa.',
+                'errors' => null,
             ], 403);
         }
 
@@ -66,6 +68,7 @@ class ContentPreviewApiController extends Controller
                 'success' => false,
                 'status_code' => 404,
                 'message' => 'Konten pratinjau tidak ditemukan.',
+                'errors' => null,
             ], 404);
         }
 
@@ -85,6 +88,9 @@ class ContentPreviewApiController extends Controller
         $resourcePayload = $this->previewService->makeResource($module, $record)->resolve($request);
 
         return response()->json([
+            'success' => true,
+            'status_code' => 200,
+            'message' => 'Data retrieved successfully.',
             'data' => $resourcePayload,
             'meta' => [
                 'is_preview' => true,
@@ -92,6 +98,8 @@ class ContentPreviewApiController extends Controller
                 'locale' => $locale,
                 'publication_state' => $publicationState,
             ],
-        ])->header('Cache-Control', 'no-store, private');
+        ])
+            ->header('Cache-Control', 'no-store, private')
+            ->header('X-Robots-Tag', 'noindex, nofollow');
     }
 }

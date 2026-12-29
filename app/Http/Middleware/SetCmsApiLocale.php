@@ -43,8 +43,15 @@ class SetCmsApiLocale
 
         $response = $next($request);
 
-        // Informasikan bahasa konten yang dikembalikan ke klien via header HTTP
-        $response->headers->set('Content-Language', $requestedLocale);
+        $effectiveLocale = app()->getLocale();
+        if (! is_string($effectiveLocale) || ! in_array(strtolower($effectiveLocale), $supportedLocales, true)) {
+            $effectiveLocale = $requestedLocale;
+        } else {
+            $effectiveLocale = strtolower($effectiveLocale);
+        }
+
+        // Informasikan bahasa konten aktual yang dikembalikan ke klien via header HTTP
+        $response->headers->set('Content-Language', $effectiveLocale);
         $response->headers->set('Vary', 'Accept-Language', false);
 
         return $response;

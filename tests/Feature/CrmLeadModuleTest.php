@@ -531,4 +531,23 @@ class CrmLeadModuleTest extends TestCase
             ->assertActionHidden('updatePipeline')
             ->assertDontSee('data-rse-lead-edit-trigger', false);
     }
+
+    public function test_public_leads_api_normalizes_submitted_at_to_wib(): void
+    {
+        // Ketiganya menunjuk saat yang sama: 2026-09-01 01:30:00 WIB.
+        foreach (['2026-08-31T18:30:00Z', '2026-09-01T01:30:00+07:00', '2026-09-01 01:30:00'] as $submittedAt) {
+            $this->signedRawPost('/api/v1/cms/leads', json_encode([
+                'full_name' => 'Pengirim Uji',
+                'phone_number' => '081234567890',
+                'message' => 'Mohon info jadwal layanan.',
+                'source_type' => CrmLeadSourceType::General->value,
+                'submitted_at' => $submittedAt,
+            ], JSON_THROW_ON_ERROR))
+                ->assertCreated()
+                ->assertJsonPath('data.submitted_at', '2026-09-01T01:30:00+07:00');
+
+            $lead = CrmLead::query()->latest('id')->firstOrFail();
+            $this->assertSame('2026-09-01 01:30:00', $lead->submitted_at?->format('Y-m-d H:i:s'), $submittedAt);
+        }
+    }
 }

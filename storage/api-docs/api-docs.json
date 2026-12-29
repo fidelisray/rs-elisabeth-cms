@@ -2,7 +2,7 @@
     "openapi": "3.0.0",
     "info": {
         "title": "RS Elisabeth CMS API",
-        "description": "API documentation for RS Elisabeth CMS endpoints.",
+        "description": "Headless CMS & Hybrid CRM REST API (/api/v1/cms/*). All endpoints require server-to-server HMAC-SHA256 authentication with X-Cons-ID, X-Timestamp (Unix seconds, default tolerance +/- 5 minutes), and X-Signature headers. Signing patterns: (1) GET/HEAD: base64(HMAC-SHA256(timestamp + consId, secret)); (2) JSON write requests: base64(HMAC-SHA256(timestamp + consId + rawBody, secret)); (3) Multipart upload (/forms/{token}/uploads): base64(HMAC-SHA256(timestamp + consId + X-Content-SHA256, secret)).",
         "version": "1.0.0"
     },
     "paths": {
@@ -112,7 +112,8 @@
                                 "articles",
                                 "promotions",
                                 "facility_services",
-                                "room_facilities"
+                                "room_facilities",
+                                "site_themes"
                             ]
                         }
                     },
@@ -216,6 +217,10 @@
                                         "type": "integer",
                                         "nullable": true
                                     },
+                                    "lead_topic_id": {
+                                        "type": "integer",
+                                        "nullable": true
+                                    },
                                     "utm_source": {
                                         "type": "string",
                                         "nullable": true
@@ -257,6 +262,129 @@
                     },
                     "422": {
                         "description": "Validation error or referenced content not found"
+                    }
+                },
+                "security": [
+                    {
+                        "HmacAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/cms/lead-topics": {
+            "get": {
+                "tags": [
+                    "CrmLeads"
+                ],
+                "summary": "Get active CRM lead topics for general inquiry form",
+                "description": "Returns active general inquiry topics ordered by sort_order for rs-elisabeth-web.",
+                "operationId": "1f426ffe0f6755190aaa2cace3d36500",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation"
+                    }
+                },
+                "security": [
+                    {
+                        "HmacAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/cms/doctors": {
+            "get": {
+                "tags": [
+                    "Doctors"
+                ],
+                "summary": "Get list of active doctors",
+                "description": "Returns all active doctors synced from SIMRS with optional bilingual marketing profile fields. Uses a bounded cache per locale (id/en) and filters ?specialty= in memory.",
+                "operationId": "6322e761dd87bf0e140ce7239bfd4966",
+                "parameters": [
+                    {
+                        "name": "specialty",
+                        "in": "query",
+                        "description": "Optional exact match filter on specialty_code or specialty_name",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 255
+                        }
+                    },
+                    {
+                        "name": "lang",
+                        "in": "query",
+                        "description": "Content locale: id or en. Unsupported values use id.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "id",
+                            "enum": [
+                                "id",
+                                "en"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation"
+                    },
+                    "401": {
+                        "description": "Unauthorized HMAC signature"
+                    },
+                    "422": {
+                        "description": "Invalid specialty query parameter"
+                    }
+                },
+                "security": [
+                    {
+                        "HmacAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/cms/doctors/{paramedicCode}": {
+            "get": {
+                "tags": [
+                    "Doctors"
+                ],
+                "summary": "Get active doctor profile by SIMRS paramedic code",
+                "description": "Returns a single active doctor profile matched strictly by SIMRS paramedic_code.",
+                "operationId": "12d5e2580a8bfc01d48d69944b7cb7a7",
+                "parameters": [
+                    {
+                        "name": "paramedicCode",
+                        "in": "path",
+                        "description": "SIMRS paramedic code",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "lang",
+                        "in": "query",
+                        "description": "Content locale: id or en. Unsupported values use id.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "id",
+                            "enum": [
+                                "id",
+                                "en"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation"
+                    },
+                    "401": {
+                        "description": "Unauthorized HMAC signature"
+                    },
+                    "404": {
+                        "description": "Resource Not Found"
                     }
                 },
                 "security": [
@@ -332,19 +460,19 @@
                 ]
             }
         },
-        "/api/v1/cms/forms/{slug}": {
+        "/api/v1/cms/forms/{token}": {
             "get": {
                 "tags": [
                     "DynamicForms"
                 ],
-                "summary": "Get published dynamic form schema and availability",
-                "description": "Returns published form schema snapshot, conditional logic, and live quota/schedule availability.",
-                "operationId": "e6df540e88b89ffee9e21bf74ebe9773",
+                "summary": "Get published dynamic form schema and availability by unique public token",
+                "description": "Returns published form schema snapshot, conditional logic, and live quota/schedule availability strictly by cryptographic public_token.",
+                "operationId": "2287cd6eb2d4ce5c3699af7889a9b1e6",
                 "parameters": [
                     {
-                        "name": "slug",
+                        "name": "token",
                         "in": "path",
-                        "description": "Dynamic form slug",
+                        "description": "Unique dynamic form public token",
                         "required": true,
                         "schema": {
                             "type": "string"
@@ -366,19 +494,19 @@
                 ]
             }
         },
-        "/api/v1/cms/forms/{slug}/submissions": {
+        "/api/v1/cms/forms/{token}/submissions": {
             "post": {
                 "tags": [
                     "DynamicForms"
                 ],
                 "summary": "Submit answers to a published dynamic form",
-                "description": "Validates conditional visibility, section jumps, field rules, atomic quota, and upload_tokens, then stores the submission.",
-                "operationId": "77c9c6265c9a8b29f7891216408a87d6",
+                "description": "Validates conditional visibility, section jumps, field rules, atomic quota, and upload_tokens, normalizes submitted_at to Asia/Jakarta (WIB), and stores the submission. Legacy field data.ticket_number is intentionally returned as null for v1 backward compatibility.",
+                "operationId": "62c6e4d38b191c3126bfa281057b46d6",
                 "parameters": [
                     {
-                        "name": "slug",
+                        "name": "token",
                         "in": "path",
-                        "description": "Dynamic form slug",
+                        "description": "Unique dynamic form public token",
                         "required": true,
                         "schema": {
                             "type": "string"
@@ -445,19 +573,19 @@
                 ]
             }
         },
-        "/api/v1/cms/forms/{slug}/uploads": {
+        "/api/v1/cms/forms/{token}/uploads": {
             "post": {
                 "tags": [
                     "DynamicForms"
                 ],
                 "summary": "Step-1 private file upload for a dynamic form field",
                 "description": "Validates MIME/extension/size against the published form schema, converts JPG/PNG images to optimized WebP, and stores the file in private MinIO/storage, returning a short-lived upload_token.",
-                "operationId": "155a1e7a829e9ee0d6e36f33b6cf501a",
+                "operationId": "38be67ef3a808f7bf591db06c86ecc64",
                 "parameters": [
                     {
-                        "name": "slug",
+                        "name": "token",
                         "in": "path",
-                        "description": "Dynamic form slug",
+                        "description": "Unique dynamic form public token",
                         "required": true,
                         "schema": {
                             "type": "string"
@@ -517,7 +645,7 @@
                     "Facilities"
                 ],
                 "summary": "Get list of facilities and services",
-                "description": "Returns active facilities without pagination, ordered by sort_order, name in the selected locale, and ID.",
+                "description": "Returns active facilities without pagination, ordered by sort_order, name in the selected locale, and ID. Legacy fields wa_number and wa_action_url are intentionally returned as null for v1 backward compatibility.",
                 "operationId": "89109c1ac2845a29ce485f89d97f9c1f",
                 "responses": {
                     "200": {
@@ -537,7 +665,7 @@
                     "Facilities"
                 ],
                 "summary": "Get facility or service detail",
-                "description": "Returns an active facility matching the exact slug in the selected locale. Slugs from other locales return 404. Use alternate_slugs to switch languages.",
+                "description": "Returns an active facility matching the exact slug in the selected locale. Slugs from other locales return 404. Use alternate_slugs to switch languages. Legacy fields wa_number and wa_action_url are intentionally returned as null for v1 backward compatibility.",
                 "operationId": "2a917b78db176bb12ece3269056b5d1b",
                 "parameters": [
                     {
@@ -567,6 +695,159 @@
                     },
                     "404": {
                         "description": "Resource Not Found"
+                    }
+                },
+                "security": [
+                    {
+                        "HmacAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/cms/feedbacks": {
+            "post": {
+                "tags": [
+                    "Feedbacks"
+                ],
+                "summary": "Submit patient feedback or complaint",
+                "description": "Stores patient feedback atomically with normalized categories and SLA calculation. Preserves top-level ticket_number for v1 backward compatibility. Patient PII is never logged.",
+                "operationId": "837f6d55f3484fbbeca9702c6d6cd23e",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "reporter_name",
+                                    "relation_to_patient",
+                                    "patient_name",
+                                    "phone_number",
+                                    "categories",
+                                    "complaint_detail",
+                                    "expected_solution"
+                                ],
+                                "properties": {
+                                    "reporter_name": {
+                                        "type": "string",
+                                        "maxLength": 150
+                                    },
+                                    "relation_to_patient": {
+                                        "type": "string",
+                                        "enum": [
+                                            "Diri Sendiri",
+                                            "Orang Tua",
+                                            "Suami/Istri",
+                                            "Saudara Kandung",
+                                            "Anak Kandung",
+                                            "Lainnya"
+                                        ]
+                                    },
+                                    "relation_other": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "maxLength": 150
+                                    },
+                                    "patient_name": {
+                                        "type": "string",
+                                        "maxLength": 150
+                                    },
+                                    "phone_number": {
+                                        "type": "string",
+                                        "maxLength": 30
+                                    },
+                                    "categories": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "enum": [
+                                                "Pelayanan Medis (Tindakan medis, penegakan diagnosis, penundaan pelayanan, dll)",
+                                                "Pelayanan Non Medis (Prosedur pendaftaran, pembayaran, klaim asuransi, dll)",
+                                                "Fasilitas & Sarana Prasarana",
+                                                "Tarif dan biaya pemeriksaan",
+                                                "Etika dan perilaku petugas",
+                                                "Lainnya"
+                                            ]
+                                        }
+                                    },
+                                    "category_other": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "maxLength": 150
+                                    },
+                                    "complaint_detail": {
+                                        "type": "string",
+                                        "maxLength": 3000,
+                                        "minLength": 10
+                                    },
+                                    "expected_solution": {
+                                        "type": "string",
+                                        "maxLength": 1500,
+                                        "minLength": 5
+                                    },
+                                    "locale": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "enum": [
+                                            "id",
+                                            "en"
+                                        ]
+                                    },
+                                    "source": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "enum": [
+                                            "web_public"
+                                        ]
+                                    },
+                                    "submitted_at": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "nullable": true
+                                    },
+                                    "hp_website": {
+                                        "type": "string",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Feedback recorded (returns top-level ticket_number without patient PII)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "status_code": {
+                                            "type": "integer",
+                                            "example": 201
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Feedback berhasil dikirimkan."
+                                        },
+                                        "ticket_number": {
+                                            "type": "string",
+                                            "example": "FB-20261229-ABC123"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized HMAC signature"
+                    },
+                    "422": {
+                        "description": "Validation error"
                     }
                 },
                 "security": [
@@ -706,6 +987,40 @@
                 ]
             }
         },
+        "/api/v1/cms/poli-references": {
+            "get": {
+                "tags": [
+                    "Doctors"
+                ],
+                "summary": "Get RegOnline clinic references mirrored from dbo.ref_poli_online",
+                "description": "Returns clinic reference entries mirrored from SQL Server dbo.ref_poli_online. Supports optional ?active_only=1.",
+                "operationId": "862b638d3be07b83a6774a65ff13d47b",
+                "parameters": [
+                    {
+                        "name": "active_only",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "enum": [
+                                0,
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation"
+                    }
+                },
+                "security": [
+                    {
+                        "HmacAuth": []
+                    }
+                ]
+            }
+        },
         "/api/v1/cms/promotions": {
             "get": {
                 "tags": [
@@ -762,6 +1077,159 @@
                     },
                     "404": {
                         "description": "Resource Not Found"
+                    }
+                },
+                "security": [
+                    {
+                        "HmacAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/cms/questionnaires/schema": {
+            "get": {
+                "tags": [
+                    "Questionnaires"
+                ],
+                "summary": "Get static satisfaction questionnaire schema (SSOT)",
+                "description": "Returns the canonical static satisfaction questionnaire schema (version_hash, scales, demographics, allowed_sources, 3 units, 13 dimensions, and 45 questions).",
+                "operationId": "b09037147243b109f26d98da0c3ae378",
+                "responses": {
+                    "200": {
+                        "description": "Questionnaire schema retrieved"
+                    },
+                    "401": {
+                        "description": "Unauthorized HMAC signature"
+                    }
+                },
+                "security": [
+                    {
+                        "HmacAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/cms/questionnaires/{type}": {
+            "post": {
+                "tags": [
+                    "Questionnaires"
+                ],
+                "summary": "Submit static patient satisfaction questionnaire response",
+                "description": "Stores one satisfaction questionnaire response for igd (15 items), rawat-jalan (11 items, suggestions required), or rawat-inap (19 items). Normalizes submitted_at to Asia/Jakarta (WIB).",
+                "operationId": "e89c0fe56922e912a1da6fa72051c456",
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "path",
+                        "description": "Questionnaire unit type",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "igd",
+                                "rawat-jalan",
+                                "rawat-inap"
+                            ]
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "demographics",
+                                    "ratings"
+                                ],
+                                "properties": {
+                                    "demographics": {
+                                        "required": [
+                                            "age_group",
+                                            "gender",
+                                            "payment_method"
+                                        ],
+                                        "properties": {
+                                            "age_group": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "< 15 tahun",
+                                                    "15 - 64 tahun",
+                                                    "> 64 tahun"
+                                                ]
+                                            },
+                                            "gender": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "Laki-laki",
+                                                    "Perempuan"
+                                                ]
+                                            },
+                                            "payment_method": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "Tunai",
+                                                    "BPJS Kesehatan",
+                                                    "Asuransi",
+                                                    "Jaminan Perusahaan"
+                                                ]
+                                            }
+                                        },
+                                        "type": "object"
+                                    },
+                                    "ratings": {
+                                        "description": "Map of exact question_code to allowed scale label for the selected unit type.",
+                                        "type": "object"
+                                    },
+                                    "suggestions": {
+                                        "description": "Required (3-3000 chars) for rawat-jalan; optional for igd and rawat-inap.",
+                                        "type": "string",
+                                        "nullable": true,
+                                        "maxLength": 3000
+                                    },
+                                    "locale": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "enum": [
+                                            "id",
+                                            "en"
+                                        ]
+                                    },
+                                    "source": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "enum": [
+                                            "qr_barcode",
+                                            "web_public"
+                                        ]
+                                    },
+                                    "submitted_at": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "nullable": true
+                                    },
+                                    "hp_website": {
+                                        "type": "string",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Questionnaire response recorded"
+                    },
+                    "401": {
+                        "description": "Unauthorized HMAC signature"
+                    },
+                    "404": {
+                        "description": "Unknown questionnaire type"
+                    },
+                    "422": {
+                        "description": "Validation error"
                     }
                 },
                 "security": [
@@ -835,12 +1303,33 @@
                     }
                 ]
             }
+        },
+        "/api/v1/cms/site-theme": {
+            "get": {
+                "tags": [
+                    "Site Theme"
+                ],
+                "summary": "Get currently active site theme configuration",
+                "description": "Returns the currently active thematic UI campaign (or null when using default hospital theme) along with Asia/Jakarta timezone and next schedule transition timestamp.",
+                "operationId": "cd2707740c082dbb5d56587a2d7e2d1c",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation"
+                    }
+                },
+                "security": [
+                    {
+                        "HmacAuth": []
+                    }
+                ]
+            }
         }
     },
     "components": {
         "securitySchemes": {
             "HmacAuth": {
                 "type": "apiKey",
+                "description": "Required headers on every request: X-Cons-ID (registered client identifier), X-Timestamp (Unix timestamp in seconds), and X-Signature (base64 HMAC-SHA256 raw signature). Multipart uploads to /api/v1/cms/forms/{token}/uploads also require X-Content-SHA256 (lowercase hex SHA-256 digest of the single uploaded file).",
                 "name": "X-Signature",
                 "in": "header"
             }
@@ -864,12 +1353,20 @@
             "description": "CrmLeads"
         },
         {
+            "name": "Doctors",
+            "description": "Doctors"
+        },
+        {
             "name": "DynamicForms",
             "description": "DynamicForms"
         },
         {
             "name": "Facilities",
             "description": "Facilities"
+        },
+        {
+            "name": "Feedbacks",
+            "description": "Feedbacks"
         },
         {
             "name": "News",
@@ -884,8 +1381,16 @@
             "description": "Promotions"
         },
         {
+            "name": "Questionnaires",
+            "description": "Questionnaires"
+        },
+        {
             "name": "Room Facilities",
             "description": "Room Facilities"
+        },
+        {
+            "name": "Site Theme",
+            "description": "Site Theme"
         }
     ]
 }

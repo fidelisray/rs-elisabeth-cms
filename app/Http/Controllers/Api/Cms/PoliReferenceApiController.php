@@ -67,6 +67,9 @@ class PoliReferenceApiController extends Controller
         });
 
         return response()->json([
+            'success' => true,
+            'status_code' => 200,
+            'message' => 'Data retrieved successfully.',
             'data' => $payload['items'],
             'meta' => $payload['meta'],
         ]);

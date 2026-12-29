@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\Cms\DynamicFormListResource;
 use App\Http\Resources\Api\Cms\DynamicFormSchemaResource;
 use App\Models\DynamicForm;
+use App\Models\DynamicFormSubmission;
 use App\Support\ApiCacheInvalidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -64,10 +65,26 @@ class DynamicFormApiController extends Controller
             return true;
         })->values();
 
+        $submissionCounts = $activeForms->isNotEmpty()
+            ? DynamicFormSubmission::query()
+                ->whereIn('dynamic_form_id', $activeForms->pluck('id'))
+                ->selectRaw('dynamic_form_id, COUNT(*) as aggregate')
+                ->groupBy('dynamic_form_id')
+                ->pluck('aggregate', 'dynamic_form_id')
+            : collect();
+
+        $hydratedForms = $activeForms->map(static function (DynamicForm $form) use ($submissionCounts): DynamicForm {
+            $cloned = clone $form;
+            $cloned->setAttribute('submissions_count', (int) $submissionCounts->get($form->id, 0));
+
+            return $cloned;
+        })->values();
+
         return response()->json([
             'success' => true,
             'status_code' => 200,
-            'data' => DynamicFormListResource::collection($activeForms)->resolve(),
+            'message' => 'Data retrieved successfully.',
+            'data' => DynamicFormListResource::collection($hydratedForms)->resolve(),
         ]);
     }
 
@@ -106,6 +123,7 @@ class DynamicFormApiController extends Controller
         return response()->json([
             'success' => true,
             'status_code' => 200,
+            'message' => 'Data retrieved successfully.',
             'data' => (new DynamicFormSchemaResource($form))->resolve(),
         ]);
     }

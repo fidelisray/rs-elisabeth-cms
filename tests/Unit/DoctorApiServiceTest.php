@@ -122,4 +122,57 @@ class DoctorApiServiceTest extends TestCase
         $this->assertCount(1, $response['ScheduleRoutine']);
         $this->assertEquals('dr. John Doe, Sp.B', $response['ScheduleRoutine'][0]->ParamedicName);
     }
+
+    public function test_failed_specialty_list_is_not_cached(): void
+    {
+        Http::fake(['*/api/reference/master/lst_spc' => Http::sequence()
+            ->push('Service Unavailable', 503)
+            ->pushFailedConnection()
+            ->push(['Data' => json_encode([['Code' => 'KSM-01', 'Name' => 'Bedah']])])]);
+
+        $this->assertSame([], $this->service->getDaftarSpesialisasi());
+        $this->assertSame([], $this->service->getDaftarSpesialisasi());
+        $this->assertCount(1, $this->service->getDaftarSpesialisasi());
+    }
+
+    public function test_failed_units_are_not_cached(): void
+    {
+        Http::fake(['*/api/reference/master/lst_hsu' => Http::sequence()
+            ->push('Server Error', 500)
+            ->push(['Data' => json_encode([['Code' => 'PL-01', 'Name' => 'Poli Umum']])])]);
+
+        $this->assertSame([], $this->service->getDaftarUnits());
+        $this->assertCount(1, $this->service->getDaftarUnits());
+    }
+
+    public function test_failed_unit_doctors_are_not_cached(): void
+    {
+        Http::fake(['*/api/physician/list/doctor-schedule/PL-01' => Http::sequence()
+            ->push('Server Error', 500)
+            ->push(['Data' => json_encode([['ParamedicCode' => '12345']])])]);
+
+        $this->assertSame([], $this->service->getDaftarDokterByUnitId('PL-01'));
+        $this->assertCount(1, $this->service->getDaftarDokterByUnitId('PL-01'));
+    }
+
+    public function test_failed_specialty_schedule_is_not_cached(): void
+    {
+        Http::fake(['*/api/paramedicschedule/base/list/specialty/KSM-01' => Http::sequence()
+            ->push('Service Unavailable', 503)
+            ->push(['Data' => json_encode(['ScheduleRoutine' => [['ParamedicCode' => '12345']]])])]);
+
+        $this->assertFalse($this->service->getDokterBySpesialisasi('KSM-01')['Success']);
+        $this->assertTrue($this->service->getDokterBySpesialisasi('KSM-01')['Success']);
+    }
+
+    public function test_successful_specialty_without_schedule_is_still_cached(): void
+    {
+        Http::fake(['*/api/paramedicschedule/base/list/specialty/KSM-02' => Http::response([
+            'Data' => json_encode(['LeaveSchedule' => [], 'ScheduleByDate' => [], 'ScheduleRoutine' => []]),
+        ])]);
+
+        $this->assertTrue($this->service->getDokterBySpesialisasi('KSM-02')['Success']);
+        $this->assertTrue($this->service->getDokterBySpesialisasi('KSM-02')['Success']);
+        Http::assertSentCount(1);
+    }
 }

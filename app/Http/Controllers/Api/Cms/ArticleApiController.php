@@ -67,6 +67,7 @@ class ArticleApiController extends Controller
                 'success' => false,
                 'status_code' => 404,
                 'message' => 'Artikel tidak ditemukan.',
+                'errors' => null,
             ], 404);
         }
 

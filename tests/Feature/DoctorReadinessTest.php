@@ -8,6 +8,7 @@ use App\Services\DoctorSyncService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 use Tests\Traits\GeneratesHmacHeaders;
 
@@ -102,5 +103,56 @@ class DoctorReadinessTest extends TestCase
             ['degree' => null, 'institution' => ['id' => 'FK Undip', 'en' => '<p>&nbsp;</p>'], 'year' => null],
         ];
         $this->assertFalse($doctor->is_profile_complete);
+    }
+
+    public function test_doctor_specialty_filters_reuse_single_bounded_cache_key_per_locale(): void
+    {
+        Cache::setDefaultDriver('array');
+        Cache::flush();
+
+        Doctor::create(['paramedic_code' => 'DOC-A', 'name' => 'dr. Alpha', 'specialty_code' => 'SP-A', 'specialty_name' => 'Anak', 'is_active' => true]);
+        Doctor::create(['paramedic_code' => 'DOC-B', 'name' => 'dr. Beta', 'specialty_code' => 'SP-B', 'specialty_name' => 'Bedah', 'is_active' => true]);
+
+        // Warm cache once with an arbitrary specialty query.
+        $this->withHmac()->getJson('/api/v1/cms/doctors?specialty=RANDOM-0&lang=id')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        try {
+            for ($i = 1; $i <= 15; $i++) {
+                $this->withHmac()->getJson("/api/v1/cms/doctors?specialty=RANDOM-{$i}&lang=id")
+                    ->assertOk()
+                    ->assertJsonCount(0, 'data');
+            }
+
+            $this->withHmac()->getJson('/api/v1/cms/doctors?specialty=SP-A&lang=id')
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.paramedic_code', 'DOC-A');
+
+            $this->withHmac()->getJson('/api/v1/cms/doctors?specialty=Bedah&lang=id')
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.paramedic_code', 'DOC-B');
+
+            $doctorQueries = array_filter(
+                DB::getQueryLog(),
+                static fn (array $entry): bool => str_contains($entry['query'], 'from "doctors"')
+            );
+            $this->assertSame([], array_values($doctorQueries), 'Warm doctor cache must serve specialty filters without querying DB.');
+        } finally {
+            DB::disableQueryLog();
+        }
+
+        $store = Cache::getStore();
+        $storage = (new \ReflectionProperty($store, 'storage'))->getValue($store);
+        $doctorDataKeys = array_values(array_filter(
+            array_keys($storage),
+            static fn (string $key): bool => str_contains($key, 'rs_web_cms_api_doctors_id_v')
+        ));
+
+        $this->assertCount(1, $doctorDataKeys, 'Doctor list cache must stay bounded to 1 key per locale.');
     }
 }

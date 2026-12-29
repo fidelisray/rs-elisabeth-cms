@@ -11,6 +11,7 @@ use App\Services\DynamicForm\DynamicFormVersionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -662,5 +663,85 @@ class DynamicFormApiTest extends TestCase
                 'upload_bukti' => [$pngToken, $fallbackToken],
             ],
         ])->assertStatus(201)->assertJsonPath('success', true);
+    }
+
+    public function test_submission_normalizes_submitted_at_to_wib(): void
+    {
+        $form = $this->createPublishedForm(['allow_multiple_submissions' => true]);
+
+        // Ketiganya menunjuk saat yang sama: 2026-09-01 01:30:00 WIB.
+        foreach (['2026-08-31T18:30:00Z', '2026-09-01T01:30:00+07:00', '2026-09-01 01:30:00'] as $submittedAt) {
+            $this->signedJsonPost('/api/v1/cms/forms/'.$form->public_token.'/submissions', [
+                'version_id' => $form->published_version_id,
+                'answers' => ['unit' => ['selected' => 'igd'], 'skor' => 5],
+                'submitted_at' => $submittedAt,
+            ])->assertCreated()->assertJsonPath('data.submitted_at', '2026-09-01T01:30:00+07:00');
+
+            $stored = DynamicFormSubmission::query()->latest('id')->firstOrFail();
+            $this->assertSame('2026-09-01 01:30:00', $stored->submitted_at?->format('Y-m-d H:i:s'), $submittedAt);
+        }
+    }
+
+    public function test_forms_index_batches_submission_counts_in_one_query_without_mutating_cache(): void
+    {
+        $forms = [];
+        for ($i = 1; $i <= 5; $i++) {
+            $form = $this->createPublishedForm([
+                'title' => "Form Quota {$i}",
+                'slug' => "form-quota-{$i}",
+                'max_responses' => 10,
+                'allow_multiple_submissions' => true,
+                'is_public_listed' => true,
+            ]);
+            $forms[] = $form;
+
+            for ($s = 0; $s < $i - 1; $s++) {
+                DynamicFormSubmission::create([
+                    'dynamic_form_id' => $form->id,
+                    'dynamic_form_version_id' => $form->published_version_id,
+                    'answers' => ['unit' => ['selected' => 'igd'], 'skor' => 5],
+                    'locale' => 'id',
+                    'source' => 'web_public',
+                    'submitted_at' => now(),
+                ]);
+            }
+        }
+
+        // Warm form list cache first.
+        $this->withHmac()->getJson('/api/v1/cms/forms?lang=id')->assertOk();
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        try {
+            $response = $this->withHmac()->getJson('/api/v1/cms/forms?lang=id')->assertOk();
+            $countQueries = array_values(array_filter(
+                DB::getQueryLog(),
+                static fn (array $entry): bool => str_contains($entry['query'], 'dynamic_form_submissions')
+            ));
+            $this->assertCount(1, $countQueries, 'Expected exactly one batched COUNT query for all active forms.');
+        } finally {
+            DB::disableQueryLog();
+        }
+
+        $byId = collect($response->json('data'))->keyBy('id');
+        foreach ($forms as $index => $form) {
+            $expectedRemaining = 10 - $index;
+            $this->assertSame($expectedRemaining, $byId[$form->id]['remaining_quota']);
+        }
+
+        // Add one new submission to the first form and confirm remaining_quota updates live without cache mutation.
+        DynamicFormSubmission::create([
+            'dynamic_form_id' => $forms[0]->id,
+            'dynamic_form_version_id' => $forms[0]->published_version_id,
+            'answers' => ['unit' => ['selected' => 'igd'], 'skor' => 5],
+            'locale' => 'id',
+            'source' => 'web_public',
+            'submitted_at' => now(),
+        ]);
+
+        $updated = $this->withHmac()->getJson('/api/v1/cms/forms?lang=id')->assertOk();
+        $updatedById = collect($updated->json('data'))->keyBy('id');
+        $this->assertSame(9, $updatedById[$forms[0]->id]['remaining_quota']);
+        $this->assertSame(6, $updatedById[$forms[4]->id]['remaining_quota']);
     }
 }

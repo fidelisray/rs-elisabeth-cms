@@ -300,4 +300,21 @@ class FeedbackQuestionnaireApiTest extends TestCase
         $this->assertSame('web_public', $stored->source);
         $this->assertSame('2026-09-01 01:30:00', $stored->submitted_at?->format('Y-m-d H:i:s'));
     }
+
+    public function test_feedback_normalizes_submitted_at_to_wib_and_derives_sla_from_it(): void
+    {
+        // Ketiganya menunjuk saat yang sama: 2026-09-01 01:30:00 WIB.
+        foreach (['2026-08-31T18:30:00Z', '2026-09-01T01:30:00+07:00', '2026-09-01 01:30:00'] as $submittedAt) {
+            $this->signedPost('/api/v1/cms/feedbacks', $this->feedbackPayload(['submitted_at' => $submittedAt]))
+                ->assertCreated();
+
+            $stored = Feedback::query()->latest('id')->firstOrFail();
+            $this->assertSame('2026-09-01 01:30:00', $stored->submitted_at?->format('Y-m-d H:i:s'), $submittedAt);
+            $this->assertEquals(
+                $stored->submitted_at->copy()->addHours($stored->priorityEnum()->slaHours()),
+                $stored->sla_due_at,
+                $submittedAt,
+            );
+        }
+    }
 }

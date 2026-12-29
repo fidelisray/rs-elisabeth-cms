@@ -8,6 +8,7 @@ use App\Services\DoctorSyncService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /** Ditulis pada fase offline; belum dieksekusi. Tidak memanggil API nyata. */
@@ -84,6 +85,28 @@ class DoctorSyncResultTest extends TestCase
             'status' => 'partial', 'total' => 1, 'created' => 1, 'updated' => 0, 'failed_specialties' => ['BAD'],
         ]);
         $this->artisan('dokter:sync')->assertFailed();
+    }
+
+    public function test_sync_succeeds_on_the_next_run_after_simrs_recovers(): void
+    {
+        config([
+            'rsapi.base_url' => 'https://test-api.rs-elisabeth.com',
+            'rsapi.medin_endpoint' => '/medinfrasapi/test',
+        ]);
+        Cache::flush();
+        Http::fake([
+            '*/api/reference/master/lst_spc' => Http::sequence()
+                ->push('Service Unavailable', 503)
+                ->push(['Data' => json_encode([['Code' => 'KSM-01', 'Name' => 'Bedah']])]),
+            '*/api/paramedicschedule/base/list/specialty/KSM-01' => Http::response([
+                'Data' => json_encode(['ScheduleRoutine' => [['ParamedicCode' => 'DOC-1', 'ParamedicName' => 'Dokter Satu']]]),
+            ]),
+        ]);
+        $service = new DoctorSyncService(new DoctorApiService);
+
+        $this->assertSame('failed', $service->syncFromMedInfras()['status']);
+        $this->assertSame('success', $service->syncFromMedInfras()['status']);
+        $this->assertDatabaseHas('doctors', ['paramedic_code' => 'DOC-1']);
     }
 
     private function partialApi(): DoctorApiService

@@ -321,4 +321,41 @@ class ScheduledPublishAndPreviewTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_draft_preview_syncs_content_language_from_signed_token_and_sets_noindex_header(): void
+    {
+        $now = Carbon::parse('2026-12-01 10:00:00', 'Asia/Jakarta');
+        Carbon::setTestNow($now);
+
+        try {
+            $draftNews = News::factory()->create([
+                'title' => ['id' => 'Berita Draf ID', 'en' => 'Draft News EN'],
+                'slug' => ['id' => 'berita-draf-id', 'en' => 'draft-news-en'],
+                'is_published' => false,
+            ]);
+
+            $service = app(ContentPreviewService::class);
+            $signed = $service->signDraftToken('news', $draftNews->id, 'en', $now);
+            $this->assertNotNull($signed);
+
+            // Tanpa query ?lang= -> Content-Language harus mengikuti locale token ('en').
+            $response = $this->withHmac()
+                ->getJson("/api/v1/cms/preview/news/{$draftNews->id}?token=".urlencode($signed['token']));
+
+            $response->assertOk()
+                ->assertHeader('Content-Language', 'en')
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->assertJsonPath('success', true)
+                ->assertJsonPath('status_code', 200)
+                ->assertJsonPath('message', 'Data retrieved successfully.')
+                ->assertJsonPath('meta.locale', 'en')
+                ->assertJsonPath('data.title', 'Draft News EN');
+
+            $cacheControl = (string) $response->headers->get('Cache-Control');
+            $this->assertStringContainsString('no-store', $cacheControl);
+            $this->assertStringContainsString('private', $cacheControl);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }

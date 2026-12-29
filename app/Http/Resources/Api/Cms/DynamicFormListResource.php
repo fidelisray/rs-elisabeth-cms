@@ -16,7 +16,10 @@ class DynamicFormListResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $availability = $this->evaluateAvailability();
+        $submittedCount = array_key_exists('submissions_count', $this->resource->getAttributes())
+            ? (int) $this->resource->getAttribute('submissions_count')
+            : null;
+        $availability = $this->evaluateAvailability($submittedCount);
 
         return [
             'id' => $this->id,

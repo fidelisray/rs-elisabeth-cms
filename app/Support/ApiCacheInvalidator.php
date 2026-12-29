@@ -69,11 +69,11 @@ class ApiCacheInvalidator
         return self::baseKey($module).'_'.TranslatedContentOrder::locale($locale ?? app()->getLocale());
     }
 
-    public static function doctorListKey(?string $locale, ?string $specialty = null): string
+    public static function doctorListKey(?string $locale = null): string
     {
         $version = Cache::rememberForever(self::baseKey('doctors').'_version', fn (): string => (string) Str::uuid());
 
-        return self::keyForModule('doctors', $locale).'_v'.$version.'_'.hash('sha256', $specialty ?? '');
+        return self::keyForModule('doctors', $locale).'_v'.$version;
     }
 
     public static function poliReferenceListKey(bool $activeOnly = false): string

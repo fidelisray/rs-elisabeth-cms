@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use OpenApi\Attributes as OA;
 
 class QuestionnaireApiController extends Controller
 {
@@ -20,6 +21,15 @@ class QuestionnaireApiController extends Controller
      * Mengembalikan skema resmi kuesioner kepuasan (skala, demografi, 13 dimensi, pertanyaan)
      * agar Web Frontend dapat mengonsumsi CMS sebagai Single Source of Truth dengan fallback lokal.
      */
+    #[OA\Get(
+        path: '/api/v1/cms/questionnaires/schema',
+        summary: 'Get static satisfaction questionnaire schema (SSOT)',
+        security: [['HmacAuth' => []]],
+        tags: ['Questionnaires'],
+        description: 'Returns the canonical static satisfaction questionnaire schema (version_hash, scales, demographics, allowed_sources, 3 units, 13 dimensions, and 45 questions).'
+    )]
+    #[OA\Response(response: 200, description: 'Questionnaire schema retrieved')]
+    #[OA\Response(response: 401, description: 'Unauthorized HMAC signature')]
     public function schema(): JsonResponse
     {
         $cacheKey = ApiCacheInvalidator::keyForModule('questionnaires');
@@ -39,6 +49,42 @@ class QuestionnaireApiController extends Controller
      * Jenis kuesioner (igd, rawat-jalan, rawat-inap) berasal dari URL, dan submitted_at
      * dinormalisasi ke zona waktu RS (WIB) agar cut-off laporan bulanan selalu konsisten.
      */
+    #[OA\Post(
+        path: '/api/v1/cms/questionnaires/{type}',
+        summary: 'Submit static patient satisfaction questionnaire response',
+        security: [['HmacAuth' => []]],
+        tags: ['Questionnaires'],
+        description: 'Stores one satisfaction questionnaire response for igd (15 items), rawat-jalan (11 items, suggestions required), or rawat-inap (19 items). Normalizes submitted_at to Asia/Jakarta (WIB).'
+    )]
+    #[OA\Parameter(name: 'type', description: 'Questionnaire unit type', in: 'path', required: true, schema: new OA\Schema(type: 'string', enum: ['igd', 'rawat-jalan', 'rawat-inap']))]
+    #[OA\RequestBody(
+        required: true,
+        content: new OA\JsonContent(
+            required: ['demographics', 'ratings'],
+            properties: [
+                new OA\Property(
+                    property: 'demographics',
+                    type: 'object',
+                    required: ['age_group', 'gender', 'payment_method'],
+                    properties: [
+                        new OA\Property(property: 'age_group', type: 'string', enum: StoreQuestionnaireApiRequest::AGE_GROUPS),
+                        new OA\Property(property: 'gender', type: 'string', enum: StoreQuestionnaireApiRequest::GENDERS),
+                        new OA\Property(property: 'payment_method', type: 'string', enum: StoreQuestionnaireApiRequest::PAYMENTS),
+                    ]
+                ),
+                new OA\Property(property: 'ratings', type: 'object', description: 'Map of exact question_code to allowed scale label for the selected unit type.'),
+                new OA\Property(property: 'suggestions', type: 'string', maxLength: 3000, nullable: true, description: 'Required (3-3000 chars) for rawat-jalan; optional for igd and rawat-inap.'),
+                new OA\Property(property: 'locale', type: 'string', enum: ['id', 'en'], nullable: true),
+                new OA\Property(property: 'source', type: 'string', enum: StoreQuestionnaireApiRequest::SOURCES, nullable: true),
+                new OA\Property(property: 'submitted_at', type: 'string', format: 'date-time', nullable: true),
+                new OA\Property(property: 'hp_website', type: 'string', nullable: true),
+            ]
+        )
+    )]
+    #[OA\Response(response: 201, description: 'Questionnaire response recorded')]
+    #[OA\Response(response: 401, description: 'Unauthorized HMAC signature')]
+    #[OA\Response(response: 404, description: 'Unknown questionnaire type')]
+    #[OA\Response(response: 422, description: 'Validation error')]
     public function store(StoreQuestionnaireApiRequest $request, string $type): JsonResponse
     {
         if (! array_key_exists($type, QuestionnaireResponse::TYPES)) {

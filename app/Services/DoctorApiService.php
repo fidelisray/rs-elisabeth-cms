@@ -76,7 +76,8 @@ class DoctorApiService
         $cacheKey = 'units_'.md5(serialize($filters));
         $ttl = (int) config('rsapi.cache_ttl.units', 3600);
 
-        return Cache::remember($cacheKey, $ttl, function () {
+        // TTL 0 = tidak disimpan: hasil kosong bisa berarti SIMRS sedang gagal dan tidak boleh bertahan selama TTL.
+        return Cache::remember($cacheKey, fn (array $units): int => $units === [] ? 0 : $ttl, function () {
             try {
                 $response = $this->apiRequest()
                     ->get("{$this->baseUrl}{$this->medinEndpoint}/api/reference/master/lst_hsu");
@@ -112,7 +113,8 @@ class DoctorApiService
         $cacheKey = 'dokterUnitId_'.$id;
         $ttl = (int) config('rsapi.cache_ttl.dokter', 3600);
 
-        return Cache::remember($cacheKey, $ttl, function () use ($id) {
+        // TTL 0 = tidak disimpan: hasil kosong bisa berarti SIMRS sedang gagal dan tidak boleh bertahan selama TTL.
+        return Cache::remember($cacheKey, fn (array $doctors): int => $doctors === [] ? 0 : $ttl, function () use ($id) {
             try {
                 $response = $this->apiRequest()
                     ->get("{$this->baseUrl}{$this->medinEndpoint}/api/physician/list/doctor-schedule/{$id}");
@@ -150,7 +152,8 @@ class DoctorApiService
         $cacheKey = 'specialty_list_';
         $ttl = (int) config('rsapi.cache_ttl.specialty', 3600);
 
-        return Cache::remember($cacheKey, $ttl, function () {
+        // TTL 0 = tidak disimpan: hasil kosong bisa berarti SIMRS sedang gagal dan tidak boleh bertahan selama TTL.
+        return Cache::remember($cacheKey, fn (array $specialties): int => $specialties === [] ? 0 : $ttl, function () {
             try {
                 $response = $this->apiRequest()
                     ->get("{$this->baseUrl}{$this->medinEndpoint}/api/reference/master/lst_spc");
@@ -213,7 +216,8 @@ class DoctorApiService
         $cacheKey = 'doctor_specialty_'.$specialtyCode;
         $ttl = (int) config('rsapi.cache_ttl.dokter_by_speciality', 3600);
 
-        return Cache::remember($cacheKey, $ttl, function () use ($specialtyCode) {
+        // Hanya respons sukses yang disimpan; jadwal kosong dengan Success=true tetap sah untuk disimpan.
+        return Cache::remember($cacheKey, fn (array $result): int => (bool) ($result['Success'] ?? false) ? $ttl : 0, function () use ($specialtyCode) {
             try {
                 $response = $this->apiRequest()
                     ->get("{$this->baseUrl}{$this->medinEndpoint}/api/paramedicschedule/base/list/specialty/{$specialtyCode}");

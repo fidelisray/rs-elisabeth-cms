@@ -21,7 +21,7 @@ class FacilityServiceApiController extends Controller
         summary: 'Get list of facilities and services',
         security: [['HmacAuth' => []]],
         tags: ['Facilities'],
-        description: 'Returns active facilities without pagination, ordered by sort_order, name in the selected locale, and ID.'
+        description: 'Returns active facilities without pagination, ordered by sort_order, name in the selected locale, and ID. Legacy fields wa_number and wa_action_url are intentionally returned as null for v1 backward compatibility.'
     )]
     #[OA\Response(response: 200, description: 'Successful operation')]
     public function index()
@@ -47,7 +47,7 @@ class FacilityServiceApiController extends Controller
         summary: 'Get facility or service detail',
         security: [['HmacAuth' => []]],
         tags: ['Facilities'],
-        description: 'Returns an active facility matching the exact slug in the selected locale. Slugs from other locales return 404. Use alternate_slugs to switch languages.'
+        description: 'Returns an active facility matching the exact slug in the selected locale. Slugs from other locales return 404. Use alternate_slugs to switch languages. Legacy fields wa_number and wa_action_url are intentionally returned as null for v1 backward compatibility.'
     )]
     #[OA\Parameter(name: 'slug', description: 'Facility slug', in: 'path', required: true)]
     #[OA\Parameter(name: 'lang', description: 'Content locale: id or en. Unsupported values use id.', in: 'query', required: false, schema: new OA\Schema(type: 'string', enum: ['id', 'en'], default: 'id'))]

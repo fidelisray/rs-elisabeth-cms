@@ -2,6 +2,11 @@
 
 namespace Tests\Feature\Api\Cms;
 
+use App\Enums\DynamicFormMode;
+use App\Enums\DynamicFormStatus;
+use App\Models\DynamicForm;
+use App\Models\DynamicFormVersion;
+use App\Services\ContentPreviewService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -118,5 +123,90 @@ class ApiErrorHandlingTest extends TestCase
         $response = $this->getJson('/api/v1/cms/news');
 
         $this->assertEnvelope($response, 401);
+    }
+
+    public function test_manual_error_responses_include_null_errors_key_and_preserve_messages(): void
+    {
+        $this->withHmac()->getJson('/api/v1/cms/articles/slug-tidak-ada')
+            ->assertStatus(404)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('status_code', 404)
+            ->assertJsonPath('message', 'Artikel tidak ditemukan.')
+            ->assertJsonPath('errors', null)
+            ->assertJsonStructure(['success', 'status_code', 'message', 'errors']);
+
+        $this->withHmac()->getJson('/api/v1/cms/promotions/slug-tidak-ada')
+            ->assertStatus(404)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('status_code', 404)
+            ->assertJsonPath('message', 'Promosi tidak ditemukan.')
+            ->assertJsonPath('errors', null)
+            ->assertJsonStructure(['success', 'status_code', 'message', 'errors']);
+
+        $this->withHmac()->getJson('/api/v1/cms/preview/unknown_module/1?token=invalid')
+            ->assertStatus(404)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('status_code', 404)
+            ->assertJsonPath('message', 'Modul pratinjau tidak dikenali.')
+            ->assertJsonPath('errors', null)
+            ->assertJsonStructure(['success', 'status_code', 'message', 'errors']);
+
+        config(['web_frontend.preview_secret' => 'test-preview-secret']);
+        $this->withHmac()->getJson('/api/v1/cms/preview/news/1?token=tampered.token')
+            ->assertStatus(403)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('status_code', 403)
+            ->assertJsonPath('message', 'Token pratinjau tidak valid atau sudah kedaluwarsa.')
+            ->assertJsonPath('errors', null)
+            ->assertJsonStructure(['success', 'status_code', 'message', 'errors']);
+
+        $signed = app(ContentPreviewService::class)->signDraftToken('news', 999999, 'id');
+        $this->withHmac()->getJson('/api/v1/cms/preview/news/999999?token='.urlencode($signed['token']))
+            ->assertStatus(404)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('status_code', 404)
+            ->assertJsonPath('message', 'Konten pratinjau tidak ditemukan.')
+            ->assertJsonPath('errors', null)
+            ->assertJsonStructure(['success', 'status_code', 'message', 'errors']);
+    }
+
+    public function test_collection_and_custom_endpoints_expose_additive_success_envelope(): void
+    {
+        $form = DynamicForm::create([
+            'title' => 'Form Envelope Test',
+            'slug' => 'form-envelope-test',
+            'mode' => DynamicFormMode::Questionnaire->value,
+            'locale' => 'id',
+            'status' => DynamicFormStatus::Published->value,
+            'is_public_listed' => true,
+            'allow_multiple_submissions' => true,
+        ]);
+        $version = DynamicFormVersion::create([
+            'dynamic_form_id' => $form->id,
+            'version_number' => 1,
+            'status' => 'published',
+            'published_at' => now(),
+            'schema_snapshot' => ['sections' => []],
+        ]);
+        $form->update(['published_version_id' => $version->id]);
+
+        $paths = [
+            '/api/v1/cms/news',
+            '/api/v1/cms/doctors',
+            '/api/v1/cms/banner-promotions',
+            '/api/v1/cms/lead-topics',
+            '/api/v1/cms/poli-references',
+            '/api/v1/cms/forms',
+            '/api/v1/cms/forms/'.$form->public_token,
+        ];
+
+        foreach ($paths as $path) {
+            $this->withHmac()->getJson($path)
+                ->assertOk()
+                ->assertJsonPath('success', true)
+                ->assertJsonPath('status_code', 200)
+                ->assertJsonPath('message', 'Data retrieved successfully.')
+                ->assertJsonStructure(['success', 'status_code', 'message', 'data']);
+        }
     }
 }

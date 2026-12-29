@@ -16,6 +16,7 @@ use App\Models\Promotion;
 use App\Models\RoomFacility;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use OpenApi\Attributes as OA;
 
@@ -106,36 +107,43 @@ class CrmLeadApiController extends Controller
 
         $timezone = (string) config('app.timezone', 'Asia/Jakarta');
         $submittedAt = filled($validated['submitted_at'] ?? null)
-            ? Carbon::parse((string) $validated['submitted_at'], $timezone)
+            ? Carbon::parse((string) $validated['submitted_at'], $timezone)->setTimezone($timezone)
             : now($timezone);
 
-        $lead = CrmLead::create([
-            'full_name' => trim((string) $validated['full_name']),
-            'phone_number' => (string) $validated['phone_number'],
-            'email' => filled($validated['email'] ?? null) ? trim((string) $validated['email']) : null,
-            'message' => trim((string) $validated['message']),
-            'source_type' => $sourceType->value,
-            'source_id' => $sourceId,
-            'lead_topic_id' => $leadTopicId,
-            'source_title_snapshot' => $sourceSnapshot,
-            'utm_source' => filled($validated['utm_source'] ?? null) ? trim((string) $validated['utm_source']) : null,
-            'utm_campaign' => filled($validated['utm_campaign'] ?? null) ? trim((string) $validated['utm_campaign']) : null,
-            'locale' => (string) ($validated['locale'] ?? app()->getLocale()),
-            'source_channel' => (string) ($validated['source_channel'] ?? 'web_public'),
-            'status' => CrmLeadStatus::New->value,
-            'submitted_at' => $submittedAt,
-            'created_by' => 'api_public',
-        ]);
+        $locale = (string) ($validated['locale'] ?? app()->getLocale());
+        $sourceChannel = (string) ($validated['source_channel'] ?? 'web_public');
 
-        // Nol PII di AuditLog: hanya mencatat lead_code & metadata atribusi.
-        AuditLog::record('crm_lead.received', $lead, [
-            'lead_code' => $lead->lead_code,
-            'source_type' => $lead->source_type,
-            'source_id' => $lead->source_id,
-            'lead_topic_id' => $lead->lead_topic_id,
-            'source_channel' => $lead->source_channel,
-            'utm_source' => $lead->utm_source,
-        ]);
+        $lead = DB::transaction(static function () use ($validated, $sourceType, $sourceId, $leadTopicId, $sourceSnapshot, $locale, $sourceChannel, $submittedAt): CrmLead {
+            $createdLead = CrmLead::create([
+                'full_name' => trim((string) $validated['full_name']),
+                'phone_number' => (string) $validated['phone_number'],
+                'email' => filled($validated['email'] ?? null) ? trim((string) $validated['email']) : null,
+                'message' => trim((string) $validated['message']),
+                'source_type' => $sourceType->value,
+                'source_id' => $sourceId,
+                'lead_topic_id' => $leadTopicId,
+                'source_title_snapshot' => $sourceSnapshot,
+                'utm_source' => filled($validated['utm_source'] ?? null) ? trim((string) $validated['utm_source']) : null,
+                'utm_campaign' => filled($validated['utm_campaign'] ?? null) ? trim((string) $validated['utm_campaign']) : null,
+                'locale' => $locale,
+                'source_channel' => $sourceChannel,
+                'status' => CrmLeadStatus::New->value,
+                'submitted_at' => $submittedAt,
+                'created_by' => 'api_public',
+            ]);
+
+            // Nol PII di AuditLog: hanya mencatat lead_code & metadata atribusi.
+            AuditLog::record('crm_lead.received', $createdLead, [
+                'lead_code' => $createdLead->lead_code,
+                'source_type' => $createdLead->source_type,
+                'source_id' => $createdLead->source_id,
+                'lead_topic_id' => $createdLead->lead_topic_id,
+                'source_channel' => $createdLead->source_channel,
+                'utm_source' => $createdLead->utm_source,
+            ]);
+
+            return $createdLead;
+        });
 
         return response()->json([
             'success' => true,

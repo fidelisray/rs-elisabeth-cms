@@ -576,6 +576,26 @@ class GoLiveHardeningTest extends TestCase
         $this->get('/docs/api-docs.json')->assertNotFound();
     }
 
+    public function test_generated_swagger_spec_covers_previously_missing_endpoints(): void
+    {
+        $specPath = storage_path('api-docs/api-docs.json');
+        $this->assertFileExists($specPath);
+
+        $decoded = json_decode((string) File::get($specPath), true);
+        $this->assertIsArray($decoded);
+        $paths = array_keys((array) ($decoded['paths'] ?? []));
+
+        foreach ([
+            '/api/v1/cms/doctors',
+            '/api/v1/cms/doctors/{paramedicCode}',
+            '/api/v1/cms/feedbacks',
+            '/api/v1/cms/questionnaires/schema',
+            '/api/v1/cms/questionnaires/{type}',
+        ] as $expectedPath) {
+            $this->assertContains($expectedPath, $paths, "Missing OpenAPI path: {$expectedPath}");
+        }
+    }
+
     public function test_public_robots_txt_disallows_all_crawlers(): void
     {
         $robotsPath = public_path('robots.txt');

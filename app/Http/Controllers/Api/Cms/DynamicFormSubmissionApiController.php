@@ -21,7 +21,7 @@ class DynamicFormSubmissionApiController extends Controller
         summary: 'Submit answers to a published dynamic form',
         security: [['HmacAuth' => []]],
         tags: ['DynamicForms'],
-        description: 'Validates conditional visibility, section jumps, field rules, atomic quota, and upload_tokens, then stores the submission.'
+        description: 'Validates conditional visibility, section jumps, field rules, atomic quota, and upload_tokens, normalizes submitted_at to Asia/Jakarta (WIB), and stores the submission. Legacy field data.ticket_number is intentionally returned as null for v1 backward compatibility.'
     )]
     #[OA\Parameter(name: 'token', description: 'Unique dynamic form public token', in: 'path', required: true, schema: new OA\Schema(type: 'string'))]
     #[OA\RequestBody(

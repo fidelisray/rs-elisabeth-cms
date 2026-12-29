@@ -9,6 +9,7 @@ use App\Models\DynamicFormSubmission;
 use App\Models\DynamicFormSubmissionAnswer;
 use App\Models\DynamicFormUpload;
 use App\Models\DynamicFormVersion;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -91,7 +92,10 @@ class DynamicFormSubmissionService
                 (array) ($payload['answers'] ?? [])
             );
 
-            $submittedAt = isset($payload['submitted_at']) ? now()->parse($payload['submitted_at']) : now();
+            $timezone = (string) config('app.timezone', 'Asia/Jakarta');
+            $submittedAt = filled($payload['submitted_at'] ?? null)
+                ? Carbon::parse((string) $payload['submitted_at'], $timezone)->setTimezone($timezone)
+                : now($timezone);
 
             $submission = DynamicFormSubmission::create([
                 'dynamic_form_id' => $lockedForm->id,

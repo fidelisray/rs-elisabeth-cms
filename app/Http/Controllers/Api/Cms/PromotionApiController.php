@@ -81,6 +81,7 @@ class PromotionApiController extends Controller
                 'success' => false,
                 'status_code' => 404,
                 'message' => 'Promosi tidak ditemukan.',
+                'errors' => null,
             ], 404);
         }
 
