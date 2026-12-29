@@ -272,10 +272,10 @@ class DynamicFormOwnershipAndTokenTest extends TestCase
         $this->assertFalse($this->formA->is_public_listed);
 
         // API rejects slug enumeration with 404 and serves active form by public_token
-        $this->getJson('/api/v1/cms/forms/'.$this->formA->slug, $this->signedGetHeaders())
+        $this->getJson('/cms/api/v1/forms/'.$this->formA->slug, $this->signedGetHeaders())
             ->assertNotFound();
 
-        $this->getJson('/api/v1/cms/forms/'.$oldToken, $this->signedGetHeaders())
+        $this->getJson('/cms/api/v1/forms/'.$oldToken, $this->signedGetHeaders())
             ->assertOk()
             ->assertJsonPath('data.public_token', $oldToken)
             ->assertJsonPath('data.title', 'Survei Unit A Eksklusif');
@@ -293,10 +293,10 @@ class DynamicFormOwnershipAndTokenTest extends TestCase
         $this->assertSame(DynamicForm::PUBLIC_TOKEN_LENGTH, strlen($newToken));
 
         // Old token immediately returns 404, new token returns 200, and existing submission stays intact
-        $this->getJson('/api/v1/cms/forms/'.$oldToken, $this->signedGetHeaders())
+        $this->getJson('/cms/api/v1/forms/'.$oldToken, $this->signedGetHeaders())
             ->assertNotFound();
 
-        $this->getJson('/api/v1/cms/forms/'.$newToken, $this->signedGetHeaders())
+        $this->getJson('/cms/api/v1/forms/'.$newToken, $this->signedGetHeaders())
             ->assertOk()
             ->assertJsonPath('data.public_token', $newToken);
 

@@ -158,7 +158,7 @@ test.describe('07 - Verification of static_audit_fixes_plan.md (Static Audit Bag
 
         await test.step('Trash guard check: CrmLeads (soft-delete -> verify hidden View/WhatsApp/Pipeline -> restore)', async () => {
             const leadName = `Prospek Verifikasi Trash ${state.alphaTag}`;
-            const created = await cmsApiJson<{ data?: { lead_code?: string } }>('POST', '/api/v1/cms/leads', {
+            const created = await cmsApiJson<{ data?: { lead_code?: string } }>('POST', '/cms/api/v1/leads', {
                 full_name: leadName,
                 phone_number: '081234567890',
                 email: `trash.verify.${state.runTag}@example.test`,

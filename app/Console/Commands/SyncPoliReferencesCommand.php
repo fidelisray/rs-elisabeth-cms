@@ -14,7 +14,7 @@ class SyncPoliReferencesCommand extends Command
     protected $signature = 'poli:sync
         {--status : Tampilkan status koneksi, driver pdo_sqlsrv, dan ringkasan mirror referensi poli}
         {--import= : Impor berkas JSON snapshot referensi poli (format poli_references.json)}
-        {--force : Lewati safety guard penurunan drastis jumlah poli bila perubahan di sumber memang valid}';
+        {--force : Lewati safety guard penurunan drastis poli bila perubahan di sumber atau berkas --import memang valid}';
 
     protected $description = 'Sinkronisasi read-only mirror referensi poliklinik RegOnline (dbo.ref_poli_online) ke database CMS';
 
@@ -99,7 +99,7 @@ class SyncPoliReferencesCommand extends Command
                 return self::FAILURE;
             }
 
-            $result = $syncService->importFromJson($decoded, 'manual_json_import');
+            $result = $syncService->importFromJson($decoded, 'manual_json_import', force: (bool) $this->option('force'));
         } catch (JsonException|InvalidArgumentException $e) {
             $this->error('Gagal mengimpor snapshot JSON: '.$e->getMessage());
 

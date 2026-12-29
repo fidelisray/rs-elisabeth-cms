@@ -17,7 +17,7 @@ class DynamicFormSubmissionApiController extends Controller
     ) {}
 
     #[OA\Post(
-        path: '/api/v1/cms/forms/{token}/submissions',
+        path: '/cms/api/v1/forms/{token}/submissions',
         summary: 'Submit answers to a published dynamic form',
         security: [['HmacAuth' => []]],
         tags: ['DynamicForms'],

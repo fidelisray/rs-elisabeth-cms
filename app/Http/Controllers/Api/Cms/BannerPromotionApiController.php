@@ -16,7 +16,7 @@ class BannerPromotionApiController extends Controller
      * URL gambar dikembalikan sebagai absolute URL agar bisa diakses langsung.
      */
     #[OA\Get(
-        path: '/api/v1/cms/banner-promotions',
+        path: '/cms/api/v1/banner-promotions',
         summary: 'Get list of banner promotions',
         security: [['HmacAuth' => []]],
         tags: ['Banner Promotions'],

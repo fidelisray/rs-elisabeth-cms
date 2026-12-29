@@ -121,7 +121,14 @@ class VerifyCmsHmacSignature
 
     private function isDynamicFormMultipartUpload(Request $request): bool
     {
-        if (! $request->isMethod('POST') || ! $request->is('api/v1/cms/forms/*/uploads')) {
+        if (! $request->isMethod('POST')) {
+            return false;
+        }
+
+        $isUploadRoute = $request->routeIs('cms.api.*.forms.uploads')
+            || ($request->route() === null && $request->is('cms/api/v*/forms/*/uploads'));
+
+        if (! $isUploadRoute) {
             return false;
         }
 

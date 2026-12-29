@@ -20,7 +20,8 @@ use App\Http\Controllers\Api\Cms\RoomFacilityApiController;
 use App\Http\Controllers\Api\Cms\SiteThemeApiController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1/cms')
+Route::prefix('v1')
+    ->name('cms.api.v1.')
     // Batas per IP berjalan lebih dulu (untuk semua request, termasuk yang gagal HMAC).
     // Batas per klien dihitung di dalam verifyCmsHmac setelah signature valid.
     ->middleware(['throttleCmsIp', 'verifyCmsHmac', 'setCmsLocale'])
@@ -66,7 +67,8 @@ Route::prefix('v1/cms')
         // Formulir dinamis (Dynamic Forms: Kuesioner & Feedback Dinamis bertoken unik).
         Route::get('/forms', [DynamicFormApiController::class, 'index']);
         Route::get('/forms/{token}', [DynamicFormApiController::class, 'show']);
-        Route::post('/forms/{token}/uploads', [DynamicFormUploadApiController::class, 'store']);
+        Route::post('/forms/{token}/uploads', [DynamicFormUploadApiController::class, 'store'])
+            ->name('forms.uploads');
         Route::post('/forms/{token}/submissions', [DynamicFormSubmissionApiController::class, 'store']);
 
         // Pratinjau draf konten bertoken HMAC-SHA256 stateless (FR-11 Lanjutan).

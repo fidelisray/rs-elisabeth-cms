@@ -114,7 +114,7 @@ test.describe('04 - Pure UI Delivery on WEB (:2301), SiteTheme Modal, i18n alter
             await page.goto(`${cfg.webBaseUrl}/lang/id`, { waitUntil: 'networkidle' });
 
             // CMS API exact-match wajib 404 jika mengakses slug EN pada lang=id.
-            const apiMismatch = await cmsApiJson('GET', `/api/v1/cms/articles/${state.article.slugEn}?lang=id`);
+            const apiMismatch = await cmsApiJson('GET', `/cms/api/v1/articles/${state.article.slugEn}?lang=id`);
             expect(apiMismatch.status).toBe(404);
 
             // WEB otomatis mengalihkan slug EN ke slug ID saat sesi aktif ID.

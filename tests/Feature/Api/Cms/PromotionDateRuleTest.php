@@ -54,7 +54,7 @@ class PromotionDateRuleTest extends TestCase
 
     private function listedSlugs(): array
     {
-        return collect($this->withHmac()->getJson('/api/v1/cms/promotions')->assertOk()->json('data'))
+        return collect($this->withHmac()->getJson('/cms/api/v1/promotions')->assertOk()->json('data'))
             ->pluck('slug')->all();
     }
 
@@ -122,22 +122,22 @@ class PromotionDateRuleTest extends TestCase
     {
         $promo = $this->promo(['slug' => 'kedaluwarsa', 'start_date' => '2026-10-01', 'end_date' => '2026-10-19']);
 
-        $this->withHmac()->getJson('/api/v1/cms/promotions/kedaluwarsa')->assertNotFound();
-        $this->withHmac()->getJson('/api/v1/cms/promotions/'.$promo->id)->assertNotFound();
+        $this->withHmac()->getJson('/cms/api/v1/promotions/kedaluwarsa')->assertNotFound();
+        $this->withHmac()->getJson('/cms/api/v1/promotions/'.$promo->id)->assertNotFound();
     }
 
     public function test_detail_of_future_promo_is_not_found(): void
     {
         $this->promo(['slug' => 'nanti', 'start_date' => '2026-11-01', 'end_date' => '2026-11-30']);
 
-        $this->withHmac()->getJson('/api/v1/cms/promotions/nanti')->assertNotFound();
+        $this->withHmac()->getJson('/cms/api/v1/promotions/nanti')->assertNotFound();
     }
 
     public function test_detail_of_running_promo_is_found(): void
     {
         $this->promo(['slug' => 'berjalan', 'start_date' => '2026-10-01', 'end_date' => '2026-10-31']);
 
-        $this->withHmac()->getJson('/api/v1/cms/promotions/berjalan')
+        $this->withHmac()->getJson('/cms/api/v1/promotions/berjalan')
             ->assertOk()
             ->assertJsonPath('data.slug', 'berjalan');
     }
@@ -146,7 +146,7 @@ class PromotionDateRuleTest extends TestCase
     {
         $this->promo(['slug' => 'selalu', 'start_date' => null, 'end_date' => null]);
 
-        $this->withHmac()->getJson('/api/v1/cms/promotions/selalu')->assertOk();
+        $this->withHmac()->getJson('/cms/api/v1/promotions/selalu')->assertOk();
     }
 
     // ------------------------------------------------------- zona waktu
@@ -180,7 +180,7 @@ class PromotionDateRuleTest extends TestCase
     {
         $this->promo(['slug' => 'cache-key']);
 
-        $this->withHmac()->getJson('/api/v1/cms/promotions')->assertOk();
+        $this->withHmac()->getJson('/cms/api/v1/promotions')->assertOk();
 
         $keys = collect(array_keys($this->arrayCacheStore()))->filter(fn ($k) => str_contains($k, 'rs_web_cms_api_promotions_id_v'));
 
@@ -193,8 +193,8 @@ class PromotionDateRuleTest extends TestCase
             $this->promo(['slug' => "massal-{$i}", 'start_date' => '2026-10-01', 'end_date' => '2026-10-31']);
         }
 
-        $page1 = $this->withHmac()->getJson('/api/v1/cms/promotions?page=1')->assertOk();
-        $page2 = $this->withHmac()->getJson('/api/v1/cms/promotions?page=2')->assertOk();
+        $page1 = $this->withHmac()->getJson('/cms/api/v1/promotions?page=1')->assertOk();
+        $page2 = $this->withHmac()->getJson('/cms/api/v1/promotions?page=2')->assertOk();
 
         $this->assertCount(12, $page1->json('data'));
         $this->assertCount(2, $page2->json('data'));

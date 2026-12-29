@@ -101,7 +101,7 @@ test.describe('04 - CMS -> WEB Live Delivery: High-Volume Catalogs, i18n alterna
             await page.goto(`${cfg.webBaseUrl}/lang/id`, { waitUntil: 'networkidle' });
 
             // Exact-match pada CMS API: mengakses slug EN saat lang=id WAJIB HTTP 404 (tanpa fallback lintas bahasa).
-            const apiMismatch = await cmsApiJson('GET', `/api/v1/cms/articles/${sentinels.sentinels.article.slug_en}?lang=id`);
+            const apiMismatch = await cmsApiJson('GET', `/cms/api/v1/articles/${sentinels.sentinels.article.slug_en}?lang=id`);
             expect(apiMismatch.status).toBe(404);
 
             // Pada WEB publik: mengakses slug EN saat sesi ID otomatis redirect halus ke slug ID via alternate_slugs.

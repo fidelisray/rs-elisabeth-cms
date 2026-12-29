@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
  * - Halaman Login (/admin/login) dan seluruh request guest panel selalu dirender
  *   dalam Bahasa Inggris ('en') tanpa switcher bahasa.
  * - Pengguna terautentikasi memakai preferensi di Session dengan default Bahasa Indonesia ('id').
- * - APP_LOCALE dan APP_FALLBACK_LOCALE tetap 'id' sehingga endpoint /api/v1/cms/*
+ * - APP_LOCALE dan APP_FALLBACK_LOCALE tetap 'id' sehingga endpoint /cms/api/v1/*
  *   yang dikelola SetCmsApiLocale tidak pernah terpengaruh.
  */
 class SetAdminPanelLocale

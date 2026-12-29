@@ -37,10 +37,10 @@ class ApiRateLimitAndPageTest extends TestCase
     public function test_requests_beyond_the_limit_return_429_with_json_envelope(): void
     {
         for ($i = 0; $i < 5; $i++) {
-            $this->withHmac()->getJson('/api/v1/cms/news')->assertOk();
+            $this->withHmac()->getJson('/cms/api/v1/news')->assertOk();
         }
 
-        $this->withHmac()->getJson('/api/v1/cms/news')
+        $this->withHmac()->getJson('/cms/api/v1/news')
             ->assertStatus(429)
             ->assertJsonPath('success', false)
             ->assertJsonPath('status_code', 429);
@@ -49,10 +49,10 @@ class ApiRateLimitAndPageTest extends TestCase
     public function test_429_response_includes_retry_after_header(): void
     {
         for ($i = 0; $i < 5; $i++) {
-            $this->withHmac()->getJson('/api/v1/cms/news');
+            $this->withHmac()->getJson('/cms/api/v1/news');
         }
 
-        $response = $this->withHmac()->getJson('/api/v1/cms/news')->assertStatus(429);
+        $response = $this->withHmac()->getJson('/cms/api/v1/news')->assertStatus(429);
 
         $this->assertNotNull($response->headers->get('Retry-After'));
     }
@@ -60,18 +60,18 @@ class ApiRateLimitAndPageTest extends TestCase
     public function test_limit_is_shared_across_endpoints_for_the_same_client(): void
     {
         for ($i = 0; $i < 3; $i++) {
-            $this->withHmac()->getJson('/api/v1/cms/news')->assertOk();
+            $this->withHmac()->getJson('/cms/api/v1/news')->assertOk();
         }
         for ($i = 0; $i < 2; $i++) {
-            $this->withHmac()->getJson('/api/v1/cms/articles')->assertOk();
+            $this->withHmac()->getJson('/cms/api/v1/articles')->assertOk();
         }
 
-        $this->withHmac()->getJson('/api/v1/cms/promotions')->assertStatus(429);
+        $this->withHmac()->getJson('/cms/api/v1/promotions')->assertStatus(429);
     }
 
     public function test_successful_responses_expose_rate_limit_headers(): void
     {
-        $response = $this->withHmac()->getJson('/api/v1/cms/news')->assertOk();
+        $response = $this->withHmac()->getJson('/cms/api/v1/news')->assertOk();
 
         $this->assertNotNull($response->headers->get('X-RateLimit-Limit'));
         $this->assertNotNull($response->headers->get('X-RateLimit-Remaining'));
@@ -82,10 +82,10 @@ class ApiRateLimitAndPageTest extends TestCase
         config(['cms_api.rate_limit_per_ip_per_minute' => 1000]);
 
         for ($i = 0; $i < 8; $i++) {
-            $this->getJson('/api/v1/cms/news')->assertStatus(401);
+            $this->getJson('/cms/api/v1/news')->assertStatus(401);
         }
 
-        $this->withHmac()->getJson('/api/v1/cms/news')->assertOk();
+        $this->withHmac()->getJson('/cms/api/v1/news')->assertOk();
     }
 
     public function test_attacker_forging_signature_with_a_known_cons_id_cannot_lock_out_the_real_client(): void
@@ -100,10 +100,10 @@ class ApiRateLimitAndPageTest extends TestCase
                 'X-Timestamp' => (string) time(),
                 'X-Signature' => 'signature-palsu',
                 'Accept' => 'application/json',
-            ])->getJson('/api/v1/cms/news')->assertStatus(401);
+            ])->getJson('/cms/api/v1/news')->assertStatus(401);
         }
 
-        $this->withHmac()->getJson('/api/v1/cms/news')->assertOk();
+        $this->withHmac()->getJson('/cms/api/v1/news')->assertOk();
     }
 
     public function test_forged_requests_are_still_throttled_per_ip(): void
@@ -112,7 +112,7 @@ class ApiRateLimitAndPageTest extends TestCase
 
         $statuses = [];
         for ($i = 0; $i < 7; $i++) {
-            $statuses[] = $this->getJson('/api/v1/cms/news')->getStatusCode();
+            $statuses[] = $this->getJson('/cms/api/v1/news')->getStatusCode();
         }
 
         $this->assertContains(429, $statuses, 'Banjir request tanpa HMAC harus tetap dibatasi per IP.');
@@ -159,7 +159,7 @@ class ApiRateLimitAndPageTest extends TestCase
         $this->seedNews(14);
 
         foreach (['abc', '-1', '0', '1.5', ''] as $bad) {
-            $response = $this->withHmac()->getJson('/api/v1/cms/news?page='.urlencode($bad))->assertOk();
+            $response = $this->withHmac()->getJson('/cms/api/v1/news?page='.urlencode($bad))->assertOk();
 
             $this->assertSame(1, $response->json('meta.current_page'), "page={$bad} harus menjadi halaman 1.");
         }
@@ -171,7 +171,7 @@ class ApiRateLimitAndPageTest extends TestCase
         $this->seedNews(3);
 
         foreach (['abc', 'xyz', '-5', '0', '1.5', 'zzz'] as $bad) {
-            $this->withHmac()->getJson('/api/v1/cms/news?page='.urlencode($bad))->assertOk();
+            $this->withHmac()->getJson('/cms/api/v1/news?page='.urlencode($bad))->assertOk();
         }
 
         $this->assertCount(1, $this->pageKeys(), 'Semua page tidak valid harus memakai satu key cache (halaman 1).');
@@ -182,8 +182,8 @@ class ApiRateLimitAndPageTest extends TestCase
         config(['cms_api.rate_limit_per_minute' => 1000]);
         $this->seedNews(3);
 
-        $this->withHmac()->getJson('/api/v1/cms/news?page=5000')->assertOk();
-        $this->withHmac()->getJson('/api/v1/cms/news?page=9000')->assertOk();
+        $this->withHmac()->getJson('/cms/api/v1/news?page=5000')->assertOk();
+        $this->withHmac()->getJson('/cms/api/v1/news?page=9000')->assertOk();
 
         $this->assertCount(1, $this->pageKeys(), 'Page di atas batas harus dijepit ke satu key yang sama.');
     }
@@ -193,9 +193,9 @@ class ApiRateLimitAndPageTest extends TestCase
         config(['cms_api.rate_limit_per_minute' => 1000]);
         $this->seedNews(14);
 
-        $this->assertCount(12, $this->withHmac()->getJson('/api/v1/cms/news?page=1')->json('data'));
-        $this->assertCount(2, $this->withHmac()->getJson('/api/v1/cms/news?page=2')->json('data'));
-        $this->assertSame(2, $this->withHmac()->getJson('/api/v1/cms/news?page=2')->json('meta.current_page'));
+        $this->assertCount(12, $this->withHmac()->getJson('/cms/api/v1/news?page=1')->json('data'));
+        $this->assertCount(2, $this->withHmac()->getJson('/cms/api/v1/news?page=2')->json('data'));
+        $this->assertSame(2, $this->withHmac()->getJson('/cms/api/v1/news?page=2')->json('meta.current_page'));
     }
 
     public function test_articles_and_promotions_apply_the_same_page_rule(): void
@@ -214,7 +214,7 @@ class ApiRateLimitAndPageTest extends TestCase
             'is_active' => true,
         ]));
 
-        foreach (['/api/v1/cms/articles', '/api/v1/cms/promotions'] as $path) {
+        foreach (['/cms/api/v1/articles', '/cms/api/v1/promotions'] as $path) {
             $response = $this->withHmac()->getJson($path.'?page=abc')->assertOk();
             $this->assertSame(1, $response->json('meta.current_page'));
         }

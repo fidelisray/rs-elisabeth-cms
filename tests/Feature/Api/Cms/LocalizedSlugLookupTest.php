@@ -64,7 +64,7 @@ class LocalizedSlugLookupTest extends TestCase
         $record = $this->record($model, $titleField, $activeField);
 
         foreach (['id' => 'judul-indonesia', 'en' => 'english-title'] as $locale => $slug) {
-            $this->withHmac()->getJson('/api/v1/cms/'.$path.'/'.$slug.'?lang='.$locale)
+            $this->withHmac()->getJson('/cms/api/v1/'.$path.'/'.$slug.'?lang='.$locale)
                 ->assertOk()->assertHeader('Content-Language', $locale)
                 ->assertJsonPath('data.id', $record->getKey())
                 ->assertJsonPath('data.'.$titleField, $record->getTranslation($titleField, $locale, false))
@@ -78,9 +78,9 @@ class LocalizedSlugLookupTest extends TestCase
     {
         $this->record($model, $titleField, $activeField);
 
-        $this->withHmac()->getJson('/api/v1/cms/'.$path.'/judul-indonesia?lang=en')
+        $this->withHmac()->getJson('/cms/api/v1/'.$path.'/judul-indonesia?lang=en')
             ->assertNotFound()->assertJsonPath('success', false)->assertJsonPath('status_code', 404);
-        $this->withHmac()->getJson('/api/v1/cms/'.$path.'/english-title?lang=id')
+        $this->withHmac()->getJson('/cms/api/v1/'.$path.'/english-title?lang=id')
             ->assertNotFound()->assertJsonPath('success', false)->assertJsonPath('status_code', 404);
     }
 
@@ -90,10 +90,10 @@ class LocalizedSlugLookupTest extends TestCase
         $first = $this->record($model, $titleField, $activeField, ['slug' => ['id' => 'shared-slug', 'en' => 'first-en']]);
         $second = $this->record($model, $titleField, $activeField, ['slug' => ['id' => 'second-id', 'en' => 'shared-slug']]);
 
-        $this->withHmac()->getJson('/api/v1/cms/'.$path.'/shared-slug?lang=en')
+        $this->withHmac()->getJson('/cms/api/v1/'.$path.'/shared-slug?lang=en')
             ->assertOk()->assertJsonPath('data.id', $second->getKey())
             ->assertJsonPath('data.alternate_slugs', ['id' => 'second-id', 'en' => 'shared-slug']);
-        $this->withHmac()->getJson('/api/v1/cms/'.$path.'/shared-slug?lang=id')
+        $this->withHmac()->getJson('/cms/api/v1/'.$path.'/shared-slug?lang=id')
             ->assertOk()->assertJsonPath('data.id', $first->getKey())
             ->assertJsonPath('data.alternate_slugs', ['id' => 'shared-slug', 'en' => 'first-en']);
     }
@@ -102,7 +102,7 @@ class LocalizedSlugLookupTest extends TestCase
     public function test_locale_query_and_headers_follow_the_documented_precedence(string $path, string $model, string $titleField, string $activeField): void
     {
         $record = $this->record($model, $titleField, $activeField);
-        $base = '/api/v1/cms/'.$path.'/';
+        $base = '/cms/api/v1/'.$path.'/';
 
         $this->withHmac()->getJson($base.'english-title?lang=en&locale=id')
             ->assertOk()->assertHeader('Content-Language', 'en')->assertJsonPath('data.id', $record->getKey());
@@ -119,9 +119,9 @@ class LocalizedSlugLookupTest extends TestCase
     {
         $this->record($model, $titleField, $activeField);
 
-        $this->withHmac()->withHeaders(['Accept-Language' => 'en'])->getJson('/api/v1/cms/'.$path.'/judul-indonesia?lang=de')
+        $this->withHmac()->withHeaders(['Accept-Language' => 'en'])->getJson('/cms/api/v1/'.$path.'/judul-indonesia?lang=de')
             ->assertOk()->assertHeader('Content-Language', 'id')->assertJsonPath('data.slug', 'judul-indonesia');
-        $this->withHmac()->getJson('/api/v1/cms/'.$path.'/english-title?lang=de')->assertNotFound();
+        $this->withHmac()->getJson('/cms/api/v1/'.$path.'/english-title?lang=de')->assertNotFound();
     }
 
     #[DataProvider('detailModules')]
@@ -130,14 +130,14 @@ class LocalizedSlugLookupTest extends TestCase
         $record = $this->record($model, $titleField, $activeField, [$activeField => false]);
 
         foreach (['id' => 'judul-indonesia', 'en' => 'english-title'] as $locale => $slug) {
-            $this->withHmac()->getJson('/api/v1/cms/'.$path.'/'.$slug.'?lang='.$locale)->assertNotFound();
+            $this->withHmac()->getJson('/cms/api/v1/'.$path.'/'.$slug.'?lang='.$locale)->assertNotFound();
         }
 
         $record->update([$activeField => true]);
         $record->delete();
 
         foreach (['id' => 'judul-indonesia', 'en' => 'english-title'] as $locale => $slug) {
-            $this->withHmac()->getJson('/api/v1/cms/'.$path.'/'.$slug.'?lang='.$locale)->assertNotFound();
+            $this->withHmac()->getJson('/cms/api/v1/'.$path.'/'.$slug.'?lang='.$locale)->assertNotFound();
         }
     }
 
@@ -147,7 +147,7 @@ class LocalizedSlugLookupTest extends TestCase
         $record = $this->record($model, $titleField, $activeField);
 
         foreach (['id', 'en'] as $locale) {
-            $this->withHmac()->getJson('/api/v1/cms/'.$path.'/'.$record->getKey().'?lang='.$locale)
+            $this->withHmac()->getJson('/cms/api/v1/'.$path.'/'.$record->getKey().'?lang='.$locale)
                 ->assertOk()->assertJsonPath('data.id', $record->getKey())
                 ->assertJsonPath('data.slug', $record->getTranslation('slug', $locale, false));
         }
@@ -158,9 +158,9 @@ class LocalizedSlugLookupTest extends TestCase
     {
         $record = $this->record($model, $titleField, $activeField, ['slug' => ['id' => '900000000', 'en' => '900000001']]);
 
-        $this->withHmac()->getJson('/api/v1/cms/'.$path.'/900000000?lang=id')->assertNotFound();
-        $this->withHmac()->getJson('/api/v1/cms/'.$path.'/900000001?lang=en')->assertNotFound();
-        $this->withHmac()->getJson('/api/v1/cms/'.$path.'/'.$record->getKey().'?lang=en')
+        $this->withHmac()->getJson('/cms/api/v1/'.$path.'/900000000?lang=id')->assertNotFound();
+        $this->withHmac()->getJson('/cms/api/v1/'.$path.'/900000001?lang=en')->assertNotFound();
+        $this->withHmac()->getJson('/cms/api/v1/'.$path.'/'.$record->getKey().'?lang=en')
             ->assertOk()->assertJsonPath('data.id', $record->getKey());
     }
 
@@ -170,7 +170,7 @@ class LocalizedSlugLookupTest extends TestCase
         $this->record($model, $titleField, $activeField);
 
         foreach (['id', 'en'] as $locale) {
-            $this->withHmac()->getJson('/api/v1/cms/'.$path.'?lang='.$locale)
+            $this->withHmac()->getJson('/cms/api/v1/'.$path.'?lang='.$locale)
                 ->assertOk()->assertJsonPath('data.0.alternate_slugs', ['id' => 'judul-indonesia', 'en' => 'english-title']);
         }
     }

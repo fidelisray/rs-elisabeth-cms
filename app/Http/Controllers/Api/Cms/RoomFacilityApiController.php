@@ -17,7 +17,7 @@ class RoomFacilityApiController extends Controller
      * diurutkan berdasarkan sort_order, nama pada locale request, lalu ID.
      */
     #[OA\Get(
-        path: '/api/v1/cms/room-facilities',
+        path: '/cms/api/v1/room-facilities',
         summary: 'Get list of room facilities',
         security: [['HmacAuth' => []]],
         tags: ['Room Facilities'],
@@ -43,7 +43,7 @@ class RoomFacilityApiController extends Controller
     }
 
     #[OA\Get(
-        path: '/api/v1/cms/room-facilities/{slug}',
+        path: '/cms/api/v1/room-facilities/{slug}',
         summary: 'Get room facility detail',
         security: [['HmacAuth' => []]],
         tags: ['Room Facilities'],

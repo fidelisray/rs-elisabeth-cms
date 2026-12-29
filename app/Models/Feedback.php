@@ -8,6 +8,7 @@ use App\Enums\HospitalComplaintUnit;
 use App\Models\Concerns\GuardsHardDelete;
 use App\Models\Concerns\TracksAuditUsers;
 use App\Services\DashboardKpiService;
+use App\Support\WhatsappLink;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -376,15 +377,6 @@ class Feedback extends Model
      */
     public function whatsappUrl(): ?string
     {
-        $digits = preg_replace('/[^0-9]/', '', (string) $this->phone_number);
-        if (! is_string($digits) || strlen($digits) < 9) {
-            return null;
-        }
-
-        if (str_starts_with($digits, '0')) {
-            $digits = '62'.substr($digits, 1);
-        }
-
         $ticket = filled($this->ticket_number) ? trim((string) $this->ticket_number) : '-';
 
         $message = sprintf(
@@ -392,6 +384,6 @@ class Feedback extends Model
             $ticket,
         );
 
-        return 'https://wa.me/'.$digits.'?text='.rawurlencode($message);
+        return WhatsappLink::to($this->phone_number, $message);
     }
 }

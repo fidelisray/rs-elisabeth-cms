@@ -19,7 +19,7 @@ class FeedbackApiController extends Controller
      * Data pribadi tidak dicatat ke log. Respons hanya memuat nomor tiket.
      */
     #[OA\Post(
-        path: '/api/v1/cms/feedbacks',
+        path: '/cms/api/v1/feedbacks',
         summary: 'Submit patient feedback or complaint',
         security: [['HmacAuth' => []]],
         tags: ['Feedbacks'],
@@ -34,7 +34,7 @@ class FeedbackApiController extends Controller
                 new OA\Property(property: 'relation_to_patient', type: 'string', enum: StoreFeedbackApiRequest::RELATIONS),
                 new OA\Property(property: 'relation_other', type: 'string', maxLength: 150, nullable: true),
                 new OA\Property(property: 'patient_name', type: 'string', maxLength: 150),
-                new OA\Property(property: 'phone_number', type: 'string', maxLength: 30),
+                new OA\Property(property: 'phone_number', type: 'string', maxLength: 30, description: 'Indonesian mobile (08/+62), landline with area code, or foreign number with country code. Stored as 0xxxxxxxxx or +xxxxxxxxxxx.', example: '081234567890'),
                 new OA\Property(property: 'categories', type: 'array', items: new OA\Items(type: 'string', enum: StoreFeedbackApiRequest::CATEGORIES)),
                 new OA\Property(property: 'category_other', type: 'string', maxLength: 150, nullable: true),
                 new OA\Property(property: 'complaint_detail', type: 'string', minLength: 10, maxLength: 3000),

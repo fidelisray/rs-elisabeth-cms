@@ -268,7 +268,8 @@ class GlobalSearchTest extends TestCase
         Livewire::test(GlobalSearch::class)
             ->set('search', 'admin@rs-elisabeth.com')
             ->assertOk()
-            ->assertDontSee('admin@rs-elisabeth.com');
+            ->assertSee('Pencarian tidak ditemukan.')
+            ->assertDontSeeHtml('fi-global-search-result-link');
 
         // Staff IT (read-only on articles, no Update:Article) gets safe index URL rather than 403 edit URL.
         $this->actingAs($this->staffIt);

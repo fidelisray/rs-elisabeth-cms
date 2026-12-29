@@ -84,7 +84,7 @@ class QuestionnaireSatisfactionAnalyticsTest extends TestCase
 
         $response = $this->call(
             'POST',
-            '/api/v1/cms/questionnaires/igd',
+            '/cms/api/v1/questionnaires/igd',
             [],
             [],
             [],

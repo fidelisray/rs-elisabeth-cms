@@ -193,7 +193,7 @@ class ContentTranslationSchemaTest extends TestCase
         };
 
         foreach (['id', 'en'] as $locale) {
-            $response = $this->withHmac()->getJson('/api/v1/cms/'.$path.'?lang='.$locale)
+            $response = $this->withHmac()->getJson('/cms/api/v1/'.$path.'?lang='.$locale)
                 ->assertOk()->assertHeader('Content-Language', $locale);
             $this->assertSame($record->getKey(), $response->json('data.0.id'));
 

@@ -60,7 +60,7 @@ class SchemaNormalizationAndGuardrailsTest extends TestCase
         $this->assertTrue($article->fresh()->is_active);
         $this->assertSame($longPath, $article->fresh()->image_path);
 
-        $response = $this->withHmac('GET')->getJson('/api/v1/cms/articles?lang=id');
+        $response = $this->withHmac('GET')->getJson('/cms/api/v1/articles?lang=id');
         $response->assertOk();
         $item = collect($response->json('data'))->firstWhere('id', $article->id);
         $this->assertNotNull($item);
@@ -136,7 +136,7 @@ class SchemaNormalizationAndGuardrailsTest extends TestCase
 
         $response = $this->call(
             'POST',
-            '/api/v1/cms/feedbacks',
+            '/cms/api/v1/feedbacks',
             [],
             [],
             [],

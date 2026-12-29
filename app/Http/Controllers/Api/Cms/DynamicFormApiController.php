@@ -18,7 +18,7 @@ use OpenApi\Attributes as OA;
 class DynamicFormApiController extends Controller
 {
     #[OA\Get(
-        path: '/api/v1/cms/forms',
+        path: '/cms/api/v1/forms',
         summary: 'Get list of active published dynamic forms',
         security: [['HmacAuth' => []]],
         tags: ['DynamicForms'],
@@ -89,7 +89,7 @@ class DynamicFormApiController extends Controller
     }
 
     #[OA\Get(
-        path: '/api/v1/cms/forms/{token}',
+        path: '/cms/api/v1/forms/{token}',
         summary: 'Get published dynamic form schema and availability by unique public token',
         security: [['HmacAuth' => []]],
         tags: ['DynamicForms'],

@@ -21,13 +21,13 @@ use Illuminate\Support\Str;
 use OpenApi\Attributes as OA;
 
 /**
- * Endpoint additive POST /api/v1/cms/leads untuk menangkap permintaan informasi & prospek pasien
+ * Endpoint additive POST /cms/api/v1/leads untuk menangkap permintaan informasi & prospek pasien
  * dari website publik rs-elisabeth-web (Promo, Layanan, Kamar Rawat Inap, atau Umum).
  */
 class CrmLeadApiController extends Controller
 {
     #[OA\Post(
-        path: '/api/v1/cms/leads',
+        path: '/cms/api/v1/leads',
         summary: 'Submit a patient inquiry or marketing lead',
         security: [['HmacAuth' => []]],
         tags: ['CrmLeads'],
@@ -39,7 +39,7 @@ class CrmLeadApiController extends Controller
             required: ['full_name', 'phone_number', 'message', 'source_type'],
             properties: [
                 new OA\Property(property: 'full_name', type: 'string', maxLength: 150),
-                new OA\Property(property: 'phone_number', type: 'string', maxLength: 30),
+                new OA\Property(property: 'phone_number', type: 'string', maxLength: 30, description: 'Indonesian mobile (08/+62), landline with area code, or foreign number with country code. Stored as 0xxxxxxxxx or +xxxxxxxxxxx.', example: '081234567890'),
                 new OA\Property(property: 'email', type: 'string', format: 'email', nullable: true),
                 new OA\Property(property: 'message', type: 'string', maxLength: 2000),
                 new OA\Property(property: 'source_type', type: 'string', enum: ['promotion', 'facility_service', 'room_facility', 'general']),

@@ -49,7 +49,7 @@ class LocalizedListSortingTest extends TestCase
 
     private function order(string $path, string $locale): array
     {
-        return array_column($this->withHmac()->getJson('/api/v1/cms/'.$path.'?lang='.$locale)
+        return array_column($this->withHmac()->getJson('/cms/api/v1/'.$path.'?lang='.$locale)
             ->assertOk()->assertHeader('Content-Language', $locale)->json('data'), 'id');
     }
 

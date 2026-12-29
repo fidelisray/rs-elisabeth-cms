@@ -1,0 +1,68 @@
+{
+    "phones": {
+        "valid": {
+            "+62 812-3456-7890": "081234567890",
+            "62857.1234.567": "08571234567",
+            "0812-3456-7890": "081234567890",
+            "0812345678": "0812345678",
+            "0812345678901": "0812345678901",
+            "+62 0812 3456 7890": "081234567890",
+            "(024) 8310076": "0248310076",
+            "+62 24 8310076": "0248310076",
+            "+62 (0)24 8310076": "0248310076",
+            "62248310076": "0248310076",
+            "0274-512345": "0274512345",
+            "+65 6123 4567": "+6561234567",
+            "0044 20 7946 0958": "+442079460958",
+            "+44 (0)20 7946 0958": "+442079460958"
+        },
+        "invalid": [
+            "",
+            "8310076",
+            "0801234567",
+            "081234567",
+            "08123456789012",
+            "0000000000",
+            "0112345678",
+            "+0812345678",
+            "+6512",
+            "+1234567890123456",
+            "0812--34567890",
+            "0812+34567890",
+            "0812abcd7890",
+            "081234567890' OR '1'='1"
+        ]
+    },
+    "messages": {
+        "safe": [
+            "Kamar \"Lukas\" #12 sangat kotor",
+            "Perawat berkata \"tunggu\" -- padahal sudah 2 jam",
+            "Saya antar ibu; drop off pasien di lobi sulit",
+            "We waited an hour; executive lounge was closed",
+            "Mohon info; select doctors only?",
+            "Anak saya susah tidur, only sleep (4 hours) per night",
+            "Dokter Ma'ruf dan \"Suster\" Ana sangat ramah",
+            "Biaya 100rb & antre < 10 menit = bagus"
+        ],
+        "attacks": [
+            "' OR '1'='1",
+            "1' OR 1=1 --",
+            "'; DROP TABLE crm_leads; --",
+            "x; truncate table users",
+            "'; DELETE FROM feedbacks; --",
+            "1; insert into users values (1)",
+            "1; update users set role=1",
+            "1; exec xp_dirtree",
+            "1; EXECUTE('x')",
+            "1; select password from users",
+            "1 UNION ALL SELECT null",
+            "test'; SELECT pg_sleep(5)--",
+            "1 and sleep(5)",
+            "1 WAITFOR DELAY '0:0:5'",
+            "information_schema.tables",
+            "admin'--",
+            "admin' #",
+            "admin'/* x */"
+        ]
+    }
+}

@@ -571,7 +571,7 @@ class CmsNavigationLocalizationTest extends TestCase
                 $this->assertNotContains('fi-collapsed', $groupClasses);
             }
 
-            $this->assertStringContainsString('JSON.stringify([])', $sidebarHtml);
+            $this->assertStringContainsString('collapsedGroups = []', $sidebarHtml);
             $this->assertStringNotContainsString('&amp;amp;', $sidebarHtml);
 
             $expectedItemFlat = collect($case['groups'])->flatMap(fn (array $g): array => $g['items'])->values()->all();

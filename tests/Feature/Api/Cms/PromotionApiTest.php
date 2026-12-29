@@ -13,7 +13,7 @@ class PromotionApiTest extends TestCase
 
     public function test_api_returns_401_without_hmac_headers(): void
     {
-        $response = $this->getJson('/api/v1/cms/promotions');
+        $response = $this->getJson('/cms/api/v1/promotions');
         $response->assertStatus(401);
     }
 
@@ -26,7 +26,7 @@ class PromotionApiTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->withHmac()->getJson('/api/v1/cms/promotions');
+        $response = $this->withHmac()->getJson('/cms/api/v1/promotions');
         $response->assertStatus(200)->assertJsonPath('data.0.title', 'Test Promo');
     }
 
@@ -39,7 +39,7 @@ class PromotionApiTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->withHmac()->getJson('/api/v1/cms/promotions/'.$promo->id);
+        $response = $this->withHmac()->getJson('/cms/api/v1/promotions/'.$promo->id);
         $response->assertStatus(200)->assertJsonPath('data.title', 'Detail Promo');
     }
 
@@ -54,7 +54,7 @@ class PromotionApiTest extends TestCase
         ]);
 
         // Act: lookup via slug (string), bukan ID numerik
-        $response = $this->withHmac()->getJson('/api/v1/cms/promotions/promo-berhasil');
+        $response = $this->withHmac()->getJson('/cms/api/v1/promotions/promo-berhasil');
 
         // Assert
         $response->assertStatus(200)
@@ -66,7 +66,7 @@ class PromotionApiTest extends TestCase
     public function test_api_returns_404_for_unknown_slug(): void
     {
         // Act
-        $response = $this->withHmac()->getJson('/api/v1/cms/promotions/slug-ngawur-tidak-ada');
+        $response = $this->withHmac()->getJson('/cms/api/v1/promotions/slug-ngawur-tidak-ada');
 
         // Assert: harus 404 eksplisit, BUKAN 500
         $response->assertStatus(404)
@@ -85,7 +85,7 @@ class PromotionApiTest extends TestCase
         ]);
 
         // Act
-        $response = $this->withHmac()->getJson('/api/v1/cms/promotions/draft-promo');
+        $response = $this->withHmac()->getJson('/cms/api/v1/promotions/draft-promo');
 
         // Assert
         $response->assertStatus(404);

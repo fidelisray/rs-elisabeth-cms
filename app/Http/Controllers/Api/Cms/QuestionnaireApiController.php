@@ -22,7 +22,7 @@ class QuestionnaireApiController extends Controller
      * agar Web Frontend dapat mengonsumsi CMS sebagai Single Source of Truth dengan fallback lokal.
      */
     #[OA\Get(
-        path: '/api/v1/cms/questionnaires/schema',
+        path: '/cms/api/v1/questionnaires/schema',
         summary: 'Get static satisfaction questionnaire schema (SSOT)',
         security: [['HmacAuth' => []]],
         tags: ['Questionnaires'],
@@ -50,7 +50,7 @@ class QuestionnaireApiController extends Controller
      * dinormalisasi ke zona waktu RS (WIB) agar cut-off laporan bulanan selalu konsisten.
      */
     #[OA\Post(
-        path: '/api/v1/cms/questionnaires/{type}',
+        path: '/cms/api/v1/questionnaires/{type}',
         summary: 'Submit static patient satisfaction questionnaire response',
         security: [['HmacAuth' => []]],
         tags: ['Questionnaires'],

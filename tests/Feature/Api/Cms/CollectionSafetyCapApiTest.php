@@ -41,7 +41,7 @@ class CollectionSafetyCapApiTest extends TestCase
             ]);
         }
 
-        $response = $this->withHmac()->getJson('/api/v1/cms/banner-promotions?lang=id');
+        $response = $this->withHmac()->getJson('/cms/api/v1/banner-promotions?lang=id');
         $response->assertOk()
             ->assertJsonCount(5, 'data')
             ->assertJsonPath('data.0.title', 'Banner 1')
@@ -62,7 +62,7 @@ class CollectionSafetyCapApiTest extends TestCase
             ]);
         }
 
-        $response = $this->withHmac()->getJson('/api/v1/cms/facilities?lang=id');
+        $response = $this->withHmac()->getJson('/cms/api/v1/facilities?lang=id');
         $response->assertOk()
             ->assertJsonCount(4, 'data')
             ->assertJsonPath('data.0.name', 'Fasilitas 1')
@@ -84,7 +84,7 @@ class CollectionSafetyCapApiTest extends TestCase
             ]);
         }
 
-        $response = $this->withHmac()->getJson('/api/v1/cms/room-facilities?lang=id');
+        $response = $this->withHmac()->getJson('/cms/api/v1/room-facilities?lang=id');
         $response->assertOk()
             ->assertJsonCount(3, 'data')
             ->assertJsonPath('data.0.name', 'Kamar 1')

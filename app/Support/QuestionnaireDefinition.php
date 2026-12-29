@@ -228,7 +228,7 @@ final class QuestionnaireDefinition
     ];
 
     /**
-     * Teks pertanyaan pengisian publik untuk Web Frontend (GET /api/v1/cms/questionnaires/schema).
+     * Teks pertanyaan pengisian publik untuk Web Frontend (GET /cms/api/v1/questionnaires/schema).
      *
      * @var array<string, array<string, string>>
      */
@@ -409,7 +409,7 @@ final class QuestionnaireDefinition
     }
 
     /**
-     * Susun payload skema penuh untuk endpoint GET /api/v1/cms/questionnaires/schema.
+     * Susun payload skema penuh untuk endpoint GET /cms/api/v1/questionnaires/schema.
      *
      * @return array<string, mixed>
      */

@@ -17,7 +17,7 @@ use OpenApi\Attributes as OA;
 class PoliReferenceApiController extends Controller
 {
     #[OA\Get(
-        path: '/api/v1/cms/poli-references',
+        path: '/cms/api/v1/poli-references',
         summary: 'Get RegOnline clinic references mirrored from dbo.ref_poli_online',
         security: [['HmacAuth' => []]],
         tags: ['Doctors'],

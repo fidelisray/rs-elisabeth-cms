@@ -128,7 +128,7 @@ class PromotionCatalogAndCategoryTest extends TestCase
         ]);
 
         $idResponse = $this->withHeaders($this->hmacHeaders())
-            ->getJson('/api/v1/cms/promotions?lang=id&per_page=50');
+            ->getJson('/cms/api/v1/promotions?lang=id&per_page=50');
 
         $idResponse->assertOk()
             ->assertJsonCount(2, 'data')
@@ -141,7 +141,7 @@ class PromotionCatalogAndCategoryTest extends TestCase
             ->assertJsonPath('data.0.price_items.1.label', 'Pneumonia PCV20');
 
         $enResponse = $this->withHeaders($this->hmacHeaders())
-            ->getJson('/api/v1/cms/promotions/influenza-vaccination-program?lang=en');
+            ->getJson('/cms/api/v1/promotions/influenza-vaccination-program?lang=en');
 
         $enResponse->assertOk()
             ->assertJsonPath('data.id', $featured->id)

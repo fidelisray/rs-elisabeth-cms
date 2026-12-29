@@ -134,7 +134,7 @@ export async function signedCmsApiGet(
         .update(`${timestamp}${config.apiConsId}`)
         .digest('base64');
 
-    const url = new URL(`${config.cmsBaseURL}/api/v1/cms/${apiPath.replace(/^\/+/, '')}`);
+    const url = new URL(`${config.cmsBaseURL}/cms/api/v1/${apiPath.replace(/^\/+/, '')}`);
     for (const [k, v] of Object.entries(query)) {
         url.searchParams.set(k, v);
     }

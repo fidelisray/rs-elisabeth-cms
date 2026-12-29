@@ -9,6 +9,7 @@ use App\Enums\CrmLeadStatus;
 use App\Models\Concerns\GuardsHardDelete;
 use App\Models\Concerns\TracksAuditUsers;
 use App\Services\DashboardKpiService;
+use App\Support\WhatsappLink;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -205,15 +206,6 @@ class CrmLead extends Model
 
     public function whatsappUrl(): ?string
     {
-        $digits = preg_replace('/[^0-9]/', '', (string) $this->phone_number);
-        if (! is_string($digits) || strlen($digits) < 9) {
-            return null;
-        }
-
-        if (str_starts_with($digits, '0')) {
-            $digits = '62'.substr($digits, 1);
-        }
-
         $topic = filled($this->source_title_snapshot)
             ? trim((string) $this->source_title_snapshot)
             : $this->sourceTypeEnum()->bakuLabel();
@@ -226,6 +218,6 @@ class CrmLead extends Model
             $code,
         );
 
-        return 'https://wa.me/'.$digits.'?text='.rawurlencode($message);
+        return WhatsappLink::to($this->phone_number, $message);
     }
 }

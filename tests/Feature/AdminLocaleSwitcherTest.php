@@ -102,7 +102,7 @@ class AdminLocaleSwitcherTest extends TestCase
         $this->actingAs($this->superAdmin);
 
         // Authenticated user switches to English while preserving internal /admin path & query string.
-        $switchToEn = $this->from('/admin/articles?page=2')
+        $switchToEn = $this->from(url('/admin/articles?page=2'))
             ->post('/admin/locale', ['locale' => 'en']);
 
         $switchToEn
@@ -154,7 +154,7 @@ class AdminLocaleSwitcherTest extends TestCase
             ->post('/admin/locale', ['locale' => 'en'])
             ->assertRedirect(route('filament.admin.pages.dashboard'));
 
-        $this->withHeaders(['Referer' => url('/api/v1/cms/articles')])
+        $this->withHeaders(['Referer' => url('/cms/api/v1/articles')])
             ->post('/admin/locale', ['locale' => 'en'])
             ->assertRedirect(route('filament.admin.pages.dashboard'));
 
@@ -211,7 +211,7 @@ class AdminLocaleSwitcherTest extends TestCase
         $this->assertSame('id', config('app.fallback_locale'));
 
         // Public CMS API without ?lang= or Accept-Language must continue defaulting to 'id'.
-        $apiResponse = $this->withHmac()->getJson('/api/v1/cms/articles')->assertOk();
+        $apiResponse = $this->withHmac()->getJson('/cms/api/v1/articles')->assertOk();
         $apiResponse->assertJsonPath('data.0.title', 'Artikel Isolasi Bahasa');
         $apiResponse->assertJsonPath('data.0.slug', 'artikel-isolasi-bahasa');
     }

@@ -14,7 +14,7 @@ use OpenApi\Attributes as OA;
 class ArticleApiController extends Controller
 {
     #[OA\Get(
-        path: '/api/v1/cms/articles',
+        path: '/cms/api/v1/articles',
         summary: 'Get list of articles',
         security: [['HmacAuth' => []]],
         tags: ['Articles'],
@@ -39,7 +39,7 @@ class ArticleApiController extends Controller
     }
 
     #[OA\Get(
-        path: '/api/v1/cms/articles/{identifier}',
+        path: '/cms/api/v1/articles/{identifier}',
         summary: 'Get article detail',
         security: [['HmacAuth' => []]],
         tags: ['Articles'],

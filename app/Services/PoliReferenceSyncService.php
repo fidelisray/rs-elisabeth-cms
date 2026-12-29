@@ -120,38 +120,20 @@ class PoliReferenceSyncService
             return $result;
         }
 
-        $existingCount = PoliReference::query()->count();
-        $minExisting = max(1, (int) config('regonline.drop_guard_min_existing', 10));
-        $maxDropPercent = max(1, min(99, (int) config('regonline.drop_guard_max_drop_percent', 50)));
-        $incomingCount = count($items);
+        $guardReason = $force ? null : $this->dropGuardReason($items);
 
-        if (! $force && $existingCount >= $minExisting && $incomingCount < $existingCount) {
-            $dropPercent = (($existingCount - $incomingCount) / $existingCount) * 100;
+        if ($guardReason !== null) {
+            $result = $this->emptyResult(
+                'failed',
+                $sourceTable,
+                __('Safety guard aktif: :reason Data sebelumnya dipertahankan; jalankan poli:sync --force jika perubahan memang valid.', ['reason' => $guardReason])
+            );
 
-            if ($dropPercent >= $maxDropPercent) {
-                $result = $this->emptyResult(
-                    'failed',
-                    $sourceTable,
-                    sprintf(
-                        'Safety guard aktif: jumlah poli turun drastis dari %d menjadi %d (turun %.1f%%, batas %d%%). Mirror eksisting dipertahankan; gunakan poli:sync --force jika perubahan valid.',
-                        $existingCount,
-                        $incomingCount,
-                        $dropPercent,
-                        $maxDropPercent,
-                    )
-                );
+            Log::warning('PoliReferenceSyncService: Safety guard penurunan drastis aktif; mirror tidak diubah.', ['reason' => $guardReason]);
+            IntegrationTelemetryService::recordPoliSyncResult($result);
+            $this->dispatchFailureAlert($result);
 
-                Log::warning('PoliReferenceSyncService: Safety guard penurunan drastis aktif; mirror tidak diubah.', [
-                    'existing_count' => $existingCount,
-                    'incoming_count' => $incomingCount,
-                    'drop_percent' => round($dropPercent, 1),
-                    'max_drop_percent' => $maxDropPercent,
-                ]);
-                IntegrationTelemetryService::recordPoliSyncResult($result);
-                $this->dispatchFailureAlert($result);
-
-                return $result;
-            }
+            return $result;
         }
 
         $result = $this->reconcileItems($items, $sourceTable);
@@ -178,6 +160,7 @@ class PoliReferenceSyncService
 
     /**
      * Impor snapshot JSON referensi poliklinik (format { "items": [...] } atau array langsung).
+     * Berkas yang menghilangkan sebagian besar poli ditolak seperti pada sinkronisasi, kecuali $force bernilai true.
      *
      * @param  array<int|string, mixed>  $rawPayload
      * @return array{
@@ -194,7 +177,7 @@ class PoliReferenceSyncService
      *     error_summary: ?string
      * }
      */
-    public function importFromJson(array $rawPayload, string $source = self::SOURCE_MANUAL_JSON): array
+    public function importFromJson(array $rawPayload, string $source = self::SOURCE_MANUAL_JSON, bool $force = false): array
     {
         $rawItems = isset($rawPayload['items']) && is_array($rawPayload['items'])
             ? $rawPayload['items']
@@ -209,11 +192,19 @@ class PoliReferenceSyncService
             throw new InvalidArgumentException(__('Berkas snapshot tidak memuat data poliklinik yang valid.'));
         }
 
+        $guardReason = $force ? null : $this->dropGuardReason($items);
+        if ($guardReason !== null) {
+            Log::warning('PoliReferenceSyncService: Safety guard menolak impor snapshot; mirror tidak diubah.', ['reason' => $guardReason]);
+
+            throw new InvalidArgumentException(__('Safety guard aktif: :reason Data sebelumnya dipertahankan; ulangi impor dengan opsi paksa jika berkas memang benar.', ['reason' => $guardReason]));
+        }
+
         $safeSource = mb_substr(trim($source) !== '' ? trim($source) : self::SOURCE_MANUAL_JSON, 0, 64);
         $result = $this->reconcileItems($items, $safeSource);
         IntegrationTelemetryService::recordPoliSyncResult($result);
 
         AuditLog::record('poli_references.imported_json', null, [
+            'forced' => $force,
             'source' => $safeSource,
             'total' => $result['total'],
             'active' => $result['active'],
@@ -270,6 +261,53 @@ class PoliReferenceSyncService
                 ? Carbon::parse($lastSyncedAt)->timezone((string) config('app.timezone', 'Asia/Jakarta'))->toIso8601String()
                 : null,
         ];
+    }
+
+    /**
+     * Alasan data baru tidak wajar untuk menggantikan mirror, atau null bila aman.
+     * Kode aktif dibandingkan satu per satu agar status yang salah baca dan kode yang berganti ikut tertahan
+     * walaupun jumlah barisnya tetap.
+     *
+     * @param  list<array{code: string, name: string, is_active: bool}>  $items
+     */
+    private function dropGuardReason(array $items): ?string
+    {
+        $existing = PoliReference::query()->pluck('is_active', 'code');
+        if ($existing->count() < max(1, (int) config('regonline.drop_guard_min_existing', 10))) {
+            return null;
+        }
+
+        $maxDropPercent = max(1, min(99, (int) config('regonline.drop_guard_max_drop_percent', 50)));
+
+        $dropPercent = (($existing->count() - count($items)) / $existing->count()) * 100;
+        if ($dropPercent >= $maxDropPercent) {
+            return __('jumlah poli turun drastis dari :existing menjadi :incoming (:percent%, batas :limit%).', [
+                'existing' => $existing->count(),
+                'incoming' => count($items),
+                'percent' => number_format($dropPercent, 1),
+                'limit' => $maxDropPercent,
+            ]);
+        }
+
+        $activeCodes = $existing->filter()->keys()->map(static fn (int|string $code): string => (string) $code);
+        if ($activeCodes->isEmpty()) {
+            return null;
+        }
+
+        $incomingActiveCodes = array_column(array_filter($items, static fn (array $item): bool => $item['is_active']), 'code');
+        $lostCount = $activeCodes->diff($incomingActiveCodes)->count();
+        $lostPercent = ($lostCount / $activeCodes->count()) * 100;
+
+        if ($lostPercent < $maxDropPercent) {
+            return null;
+        }
+
+        return __(':lost dari :active poli aktif tidak lagi aktif di data baru (:percent%, batas :limit%).', [
+            'lost' => $lostCount,
+            'active' => $activeCodes->count(),
+            'percent' => number_format($lostPercent, 1),
+            'limit' => $maxDropPercent,
+        ]);
     }
 
     /**

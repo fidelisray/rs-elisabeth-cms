@@ -2,18 +2,18 @@
     "openapi": "3.0.0",
     "info": {
         "title": "RS Elisabeth CMS API",
-        "description": "Headless CMS & Hybrid CRM REST API (/api/v1/cms/*). All endpoints require server-to-server HMAC-SHA256 authentication with X-Cons-ID, X-Timestamp (Unix seconds, default tolerance +/- 5 minutes), and X-Signature headers. Signing patterns: (1) GET/HEAD: base64(HMAC-SHA256(timestamp + consId, secret)); (2) JSON write requests: base64(HMAC-SHA256(timestamp + consId + rawBody, secret)); (3) Multipart upload (/forms/{token}/uploads): base64(HMAC-SHA256(timestamp + consId + X-Content-SHA256, secret)).",
+        "description": "Headless CMS & Hybrid CRM REST API (/cms/api/v1/*). All endpoints require server-to-server HMAC-SHA256 authentication with X-Cons-ID, X-Timestamp (Unix seconds, default tolerance +/- 5 minutes), and X-Signature headers. Signing patterns: (1) GET/HEAD: base64(HMAC-SHA256(timestamp + consId, secret)); (2) JSON write requests: base64(HMAC-SHA256(timestamp + consId + rawBody, secret)); (3) Multipart upload (/forms/{token}/uploads): base64(HMAC-SHA256(timestamp + consId + X-Content-SHA256, secret)).",
         "version": "1.0.0"
     },
     "paths": {
-        "/api/v1/cms/articles": {
+        "/cms/api/v1/articles": {
             "get": {
                 "tags": [
                     "Articles"
                 ],
                 "summary": "Get list of articles",
                 "description": "Returns list of active articles with pagination.",
-                "operationId": "9f8496e404284781234c7c68a358bc59",
+                "operationId": "ac54151c57c41e4785a183956273cde0",
                 "responses": {
                     "200": {
                         "description": "Successful operation"
@@ -26,14 +26,14 @@
                 ]
             }
         },
-        "/api/v1/cms/articles/{identifier}": {
+        "/cms/api/v1/articles/{identifier}": {
             "get": {
                 "tags": [
                     "Articles"
                 ],
                 "summary": "Get article detail",
                 "description": "Returns an active article by numeric ID or by the exact slug in the selected locale. Slugs from other locales return 404. Use alternate_slugs to switch languages.",
-                "operationId": "c2de3ba1a3a5686006c44878ae586302",
+                "operationId": "c4c0e5d4efb3e70934ae7f094426bcb0",
                 "parameters": [
                     {
                         "name": "identifier",
@@ -71,14 +71,14 @@
                 ]
             }
         },
-        "/api/v1/cms/banner-promotions": {
+        "/cms/api/v1/banner-promotions": {
             "get": {
                 "tags": [
                     "Banner Promotions"
                 ],
                 "summary": "Get list of banner promotions",
                 "description": "Returns list of active banner promotions without pagination.",
-                "operationId": "d7e2865f39aabf867454fa5e3e8052aa",
+                "operationId": "83940e3fd3e848cb425606f542de684d",
                 "responses": {
                     "200": {
                         "description": "Successful operation"
@@ -91,14 +91,14 @@
                 ]
             }
         },
-        "/api/v1/cms/preview/{module}/{id}": {
+        "/cms/api/v1/preview/{module}/{id}": {
             "get": {
                 "tags": [
                     "Preview"
                 ],
                 "summary": "Preview draft or scheduled content with a signed HMAC token",
                 "description": "Returns a non-cached content payload for draft, scheduled, or published content across supported modules when both CMS HMAC headers and the 15-minute draft preview token are valid.",
-                "operationId": "bc264cc49bb2f29591835de6c3580b01",
+                "operationId": "7b7a7d85b5af1c5a35059faa01892816",
                 "parameters": [
                     {
                         "name": "module",
@@ -167,14 +167,14 @@
                 ]
             }
         },
-        "/api/v1/cms/leads": {
+        "/cms/api/v1/leads": {
             "post": {
                 "tags": [
                     "CrmLeads"
                 ],
                 "summary": "Submit a patient inquiry or marketing lead",
                 "description": "Stores an inbound patient inquiry from rs-elisabeth-web (promotion, facility service, inpatient room, or general) with honeypot protection and non-PII audit trail.",
-                "operationId": "ff05df519fe85eecf45ab8ade3cb61f1",
+                "operationId": "0a6ac7178f7d19087ebd74873a92c404",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -192,7 +192,9 @@
                                         "maxLength": 150
                                     },
                                     "phone_number": {
+                                        "description": "Indonesian mobile (08/+62), landline with area code, or foreign number with country code. Stored as 0xxxxxxxxx or +xxxxxxxxxxx.",
                                         "type": "string",
+                                        "example": "081234567890",
                                         "maxLength": 30
                                     },
                                     "email": {
@@ -271,14 +273,14 @@
                 ]
             }
         },
-        "/api/v1/cms/lead-topics": {
+        "/cms/api/v1/lead-topics": {
             "get": {
                 "tags": [
                     "CrmLeads"
                 ],
                 "summary": "Get active CRM lead topics for general inquiry form",
                 "description": "Returns active general inquiry topics ordered by sort_order for rs-elisabeth-web.",
-                "operationId": "1f426ffe0f6755190aaa2cace3d36500",
+                "operationId": "e116cb3064096e13a23cb79be2a5384f",
                 "responses": {
                     "200": {
                         "description": "Successful operation"
@@ -291,14 +293,14 @@
                 ]
             }
         },
-        "/api/v1/cms/doctors": {
+        "/cms/api/v1/doctors": {
             "get": {
                 "tags": [
                     "Doctors"
                 ],
                 "summary": "Get list of active doctors",
                 "description": "Returns all active doctors synced from SIMRS with optional bilingual marketing profile fields. Uses a bounded cache per locale (id/en) and filters ?specialty= in memory.",
-                "operationId": "6322e761dd87bf0e140ce7239bfd4966",
+                "operationId": "7f0890959a24c6bfda396a7a9782b6ad",
                 "parameters": [
                     {
                         "name": "specialty",
@@ -343,14 +345,14 @@
                 ]
             }
         },
-        "/api/v1/cms/doctors/{paramedicCode}": {
+        "/cms/api/v1/doctors/{paramedicCode}": {
             "get": {
                 "tags": [
                     "Doctors"
                 ],
                 "summary": "Get active doctor profile by SIMRS paramedic code",
                 "description": "Returns a single active doctor profile matched strictly by SIMRS paramedic_code.",
-                "operationId": "12d5e2580a8bfc01d48d69944b7cb7a7",
+                "operationId": "c23a1e5295cad2625134eb323879b295",
                 "parameters": [
                     {
                         "name": "paramedicCode",
@@ -394,14 +396,14 @@
                 ]
             }
         },
-        "/api/v1/cms/forms": {
+        "/cms/api/v1/forms": {
             "get": {
                 "tags": [
                     "DynamicForms"
                 ],
                 "summary": "Get list of active published dynamic forms",
                 "description": "Returns published dynamic forms currently active by schedule. Defaults to public-listed forms only (is_public_listed = true) unless include_unlisted=1 is passed.",
-                "operationId": "f331bcf00fe6b67fd32427b4b1ffa6a4",
+                "operationId": "e271bbfe6de8325bbca31e67daa9eb6c",
                 "parameters": [
                     {
                         "name": "mode",
@@ -460,14 +462,14 @@
                 ]
             }
         },
-        "/api/v1/cms/forms/{token}": {
+        "/cms/api/v1/forms/{token}": {
             "get": {
                 "tags": [
                     "DynamicForms"
                 ],
                 "summary": "Get published dynamic form schema and availability by unique public token",
                 "description": "Returns published form schema snapshot, conditional logic, and live quota/schedule availability strictly by cryptographic public_token.",
-                "operationId": "2287cd6eb2d4ce5c3699af7889a9b1e6",
+                "operationId": "67f9aabbd6e9144f5fb79053d3e99d0e",
                 "parameters": [
                     {
                         "name": "token",
@@ -494,14 +496,14 @@
                 ]
             }
         },
-        "/api/v1/cms/forms/{token}/submissions": {
+        "/cms/api/v1/forms/{token}/submissions": {
             "post": {
                 "tags": [
                     "DynamicForms"
                 ],
                 "summary": "Submit answers to a published dynamic form",
                 "description": "Validates conditional visibility, section jumps, field rules, atomic quota, and upload_tokens, normalizes submitted_at to Asia/Jakarta (WIB), and stores the submission. Legacy field data.ticket_number is intentionally returned as null for v1 backward compatibility.",
-                "operationId": "62c6e4d38b191c3126bfa281057b46d6",
+                "operationId": "79cdbaa5c8a74ac20846e1bd10bdac80",
                 "parameters": [
                     {
                         "name": "token",
@@ -573,14 +575,14 @@
                 ]
             }
         },
-        "/api/v1/cms/forms/{token}/uploads": {
+        "/cms/api/v1/forms/{token}/uploads": {
             "post": {
                 "tags": [
                     "DynamicForms"
                 ],
                 "summary": "Step-1 private file upload for a dynamic form field",
                 "description": "Validates MIME/extension/size against the published form schema, converts JPG/PNG images to optimized WebP, and stores the file in private MinIO/storage, returning a short-lived upload_token.",
-                "operationId": "38be67ef3a808f7bf591db06c86ecc64",
+                "operationId": "c01900e2df11d4534400429497dd4abf",
                 "parameters": [
                     {
                         "name": "token",
@@ -639,14 +641,14 @@
                 ]
             }
         },
-        "/api/v1/cms/facilities": {
+        "/cms/api/v1/facilities": {
             "get": {
                 "tags": [
                     "Facilities"
                 ],
                 "summary": "Get list of facilities and services",
                 "description": "Returns active facilities without pagination, ordered by sort_order, name in the selected locale, and ID. Legacy fields wa_number and wa_action_url are intentionally returned as null for v1 backward compatibility.",
-                "operationId": "89109c1ac2845a29ce485f89d97f9c1f",
+                "operationId": "209b244a2b1d07932a0d64364ae0ac7a",
                 "responses": {
                     "200": {
                         "description": "Successful operation"
@@ -659,14 +661,14 @@
                 ]
             }
         },
-        "/api/v1/cms/facilities/{slug}": {
+        "/cms/api/v1/facilities/{slug}": {
             "get": {
                 "tags": [
                     "Facilities"
                 ],
                 "summary": "Get facility or service detail",
                 "description": "Returns an active facility matching the exact slug in the selected locale. Slugs from other locales return 404. Use alternate_slugs to switch languages. Legacy fields wa_number and wa_action_url are intentionally returned as null for v1 backward compatibility.",
-                "operationId": "2a917b78db176bb12ece3269056b5d1b",
+                "operationId": "dd33af19796de402278b8d5851b77d9e",
                 "parameters": [
                     {
                         "name": "slug",
@@ -704,14 +706,14 @@
                 ]
             }
         },
-        "/api/v1/cms/feedbacks": {
+        "/cms/api/v1/feedbacks": {
             "post": {
                 "tags": [
                     "Feedbacks"
                 ],
                 "summary": "Submit patient feedback or complaint",
                 "description": "Stores patient feedback atomically with normalized categories and SLA calculation. Preserves top-level ticket_number for v1 backward compatibility. Patient PII is never logged.",
-                "operationId": "837f6d55f3484fbbeca9702c6d6cd23e",
+                "operationId": "36ed078db7241286858d0faa47ea0668",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -752,7 +754,9 @@
                                         "maxLength": 150
                                     },
                                     "phone_number": {
+                                        "description": "Indonesian mobile (08/+62), landline with area code, or foreign number with country code. Stored as 0xxxxxxxxx or +xxxxxxxxxxx.",
                                         "type": "string",
+                                        "example": "081234567890",
                                         "maxLength": 30
                                     },
                                     "categories": {
@@ -857,14 +861,14 @@
                 ]
             }
         },
-        "/api/v1/cms/news": {
+        "/cms/api/v1/news": {
             "get": {
                 "tags": [
                     "News"
                 ],
                 "summary": "Get list of news",
                 "description": "Returns list of published news with pagination.",
-                "operationId": "467e4e02142db57fec31bda53013aefc",
+                "operationId": "2ad9b7661ad6e677d9a79b2e0866ad68",
                 "responses": {
                     "200": {
                         "description": "Successful operation"
@@ -877,14 +881,14 @@
                 ]
             }
         },
-        "/api/v1/cms/news/{slug}": {
+        "/cms/api/v1/news/{slug}": {
             "get": {
                 "tags": [
                     "News"
                 ],
                 "summary": "Get news detail",
                 "description": "Returns published news matching the exact slug in the selected locale. Slugs from other locales return 404. Use alternate_slugs to switch languages.",
-                "operationId": "30ee2d58fbc129112785e92a25afcbd7",
+                "operationId": "2b87be090949e17a0f68b4bb4cfa35ba",
                 "parameters": [
                     {
                         "name": "slug",
@@ -922,14 +926,14 @@
                 ]
             }
         },
-        "/api/v1/cms/online-libraries": {
+        "/cms/api/v1/online-libraries": {
             "get": {
                 "tags": [
                     "OnlineLibrary"
                 ],
                 "summary": "Get list of online library documents",
                 "description": "Returns list of published online library documents with pagination.",
-                "operationId": "27a83ed3ad52541e7a3284acf65b41b8",
+                "operationId": "0fa7db098c13008afb387c048351f9f8",
                 "responses": {
                     "200": {
                         "description": "Successful operation"
@@ -942,14 +946,14 @@
                 ]
             }
         },
-        "/api/v1/cms/online-libraries/{identifier}": {
+        "/cms/api/v1/online-libraries/{identifier}": {
             "get": {
                 "tags": [
                     "OnlineLibrary"
                 ],
                 "summary": "Get online library document detail",
                 "description": "Returns published document matching the exact slug in the selected locale.",
-                "operationId": "b6e43edb3d5132311083a89843a99225",
+                "operationId": "2299a6819bb57f247955604db09e7527",
                 "parameters": [
                     {
                         "name": "identifier",
@@ -987,14 +991,14 @@
                 ]
             }
         },
-        "/api/v1/cms/poli-references": {
+        "/cms/api/v1/poli-references": {
             "get": {
                 "tags": [
                     "Doctors"
                 ],
                 "summary": "Get RegOnline clinic references mirrored from dbo.ref_poli_online",
                 "description": "Returns clinic reference entries mirrored from SQL Server dbo.ref_poli_online. Supports optional ?active_only=1.",
-                "operationId": "862b638d3be07b83a6774a65ff13d47b",
+                "operationId": "561ac3f8f0e913d2c3674d5ec0803155",
                 "parameters": [
                     {
                         "name": "active_only",
@@ -1021,14 +1025,14 @@
                 ]
             }
         },
-        "/api/v1/cms/promotions": {
+        "/cms/api/v1/promotions": {
             "get": {
                 "tags": [
                     "Promotions"
                 ],
                 "summary": "Get list of promotions",
                 "description": "Returns list of active promotions with pagination.",
-                "operationId": "bd1b3077d837fa6188920bef20e86585",
+                "operationId": "da8ce1f6b9c907586520553f7d5ae52a",
                 "responses": {
                     "200": {
                         "description": "Successful operation"
@@ -1041,14 +1045,14 @@
                 ]
             }
         },
-        "/api/v1/cms/promotions/{identifier}": {
+        "/cms/api/v1/promotions/{identifier}": {
             "get": {
                 "tags": [
                     "Promotions"
                 ],
                 "summary": "Get promotion detail",
                 "description": "Returns a currently active promotion by numeric ID or by the exact slug in the selected locale. Slugs from other locales return 404. Use alternate_slugs to switch languages.",
-                "operationId": "7841caea83b74e5440b13794e55f45ad",
+                "operationId": "13b92d7cd9e99528b7fc363b330d0250",
                 "parameters": [
                     {
                         "name": "identifier",
@@ -1086,14 +1090,14 @@
                 ]
             }
         },
-        "/api/v1/cms/questionnaires/schema": {
+        "/cms/api/v1/questionnaires/schema": {
             "get": {
                 "tags": [
                     "Questionnaires"
                 ],
                 "summary": "Get static satisfaction questionnaire schema (SSOT)",
                 "description": "Returns the canonical static satisfaction questionnaire schema (version_hash, scales, demographics, allowed_sources, 3 units, 13 dimensions, and 45 questions).",
-                "operationId": "b09037147243b109f26d98da0c3ae378",
+                "operationId": "7ff6504a09a21473da9d723e287b1b1c",
                 "responses": {
                     "200": {
                         "description": "Questionnaire schema retrieved"
@@ -1109,14 +1113,14 @@
                 ]
             }
         },
-        "/api/v1/cms/questionnaires/{type}": {
+        "/cms/api/v1/questionnaires/{type}": {
             "post": {
                 "tags": [
                     "Questionnaires"
                 ],
                 "summary": "Submit static patient satisfaction questionnaire response",
                 "description": "Stores one satisfaction questionnaire response for igd (15 items), rawat-jalan (11 items, suggestions required), or rawat-inap (19 items). Normalizes submitted_at to Asia/Jakarta (WIB).",
-                "operationId": "e89c0fe56922e912a1da6fa72051c456",
+                "operationId": "0d432d556bb62b33ca6f52ca403ed287",
                 "parameters": [
                     {
                         "name": "type",
@@ -1239,14 +1243,14 @@
                 ]
             }
         },
-        "/api/v1/cms/room-facilities": {
+        "/cms/api/v1/room-facilities": {
             "get": {
                 "tags": [
                     "Room Facilities"
                 ],
                 "summary": "Get list of room facilities",
                 "description": "Returns active rooms without pagination, ordered by sort_order, name in the selected locale, and ID.",
-                "operationId": "9550b84c603ed535c615566283f49f03",
+                "operationId": "a184d1dbba8a94a4e72db89b8fde5f32",
                 "responses": {
                     "200": {
                         "description": "Successful operation"
@@ -1259,14 +1263,14 @@
                 ]
             }
         },
-        "/api/v1/cms/room-facilities/{slug}": {
+        "/cms/api/v1/room-facilities/{slug}": {
             "get": {
                 "tags": [
                     "Room Facilities"
                 ],
                 "summary": "Get room facility detail",
                 "description": "Returns an active room matching the exact slug in the selected locale. Slugs from other locales return 404. Use alternate_slugs to switch languages.",
-                "operationId": "a739d2406279f4a60a1b5f6b01247a4e",
+                "operationId": "11dcd6f3577f8388fc02cf6047d267cd",
                 "parameters": [
                     {
                         "name": "slug",
@@ -1304,14 +1308,14 @@
                 ]
             }
         },
-        "/api/v1/cms/site-theme": {
+        "/cms/api/v1/site-theme": {
             "get": {
                 "tags": [
                     "Site Theme"
                 ],
                 "summary": "Get currently active site theme configuration",
                 "description": "Returns the currently active thematic UI campaign (or null when using default hospital theme) along with Asia/Jakarta timezone and next schedule transition timestamp.",
-                "operationId": "cd2707740c082dbb5d56587a2d7e2d1c",
+                "operationId": "a137c71aa7de312160404a5eba7832f8",
                 "responses": {
                     "200": {
                         "description": "Successful operation"
@@ -1329,7 +1333,7 @@
         "securitySchemes": {
             "HmacAuth": {
                 "type": "apiKey",
-                "description": "Required headers on every request: X-Cons-ID (registered client identifier), X-Timestamp (Unix timestamp in seconds), and X-Signature (base64 HMAC-SHA256 raw signature). Multipart uploads to /api/v1/cms/forms/{token}/uploads also require X-Content-SHA256 (lowercase hex SHA-256 digest of the single uploaded file).",
+                "description": "Required headers on every request: X-Cons-ID (registered client identifier), X-Timestamp (Unix timestamp in seconds), and X-Signature (base64 HMAC-SHA256 raw signature). Multipart uploads to /cms/api/v1/forms/{token}/uploads also require X-Content-SHA256 (lowercase hex SHA-256 digest of the single uploaded file).",
                 "name": "X-Signature",
                 "in": "header"
             }

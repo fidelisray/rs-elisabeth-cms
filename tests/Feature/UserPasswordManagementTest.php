@@ -44,7 +44,7 @@ class UserPasswordManagementTest extends TestCase
             ->fillForm([
                 'name' => 'Staf Baru',
                 'email' => 'baru@rs-elisabeth.com',
-                'roles' => [Role::where('name', 'marketing')->first()->id],
+                'roles' => Role::where('name', 'marketing')->first()->id,
             ])
             ->call('create')
             ->assertHasNoFormErrors();
@@ -66,7 +66,7 @@ class UserPasswordManagementTest extends TestCase
                 'name' => 'Staf Dua',
                 'email' => 'dua@rs-elisabeth.com',
                 'password' => 'DiisiAdmin#2026',
-                'roles' => [Role::where('name', 'marketing')->first()->id],
+                'roles' => Role::where('name', 'marketing')->first()->id,
             ])
             ->call('create')
             ->assertHasNoFormErrors();

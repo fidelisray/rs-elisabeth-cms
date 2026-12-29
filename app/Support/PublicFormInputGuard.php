@@ -8,15 +8,16 @@ class PublicFormInputGuard
 {
     /**
      * Multi-token SQL injection exploit signatures designed to avoid false positives on normal medical prose.
+     * Keep in sync with app/Support/PublicFormInputGuard.php in rs-elisabeth-web; both are tested against tests/Fixtures/public-form-guard.json.
      *
      * @var list<string>
      */
     private const SQLI_PATTERNS = [
         '/(?:\'|%27|")\s*(?:or|and)\s*(?:(?:\'|")[^\'"]*(?:\'|")\s*=\s*(?:\'|")[^\'"]*(?:\'|")?|\d+\s*=\s*\d+|true\b)/i',
-        '/;\s*(?:drop|alter|truncate|delete\s+from|insert\s+into|update\s+\w+\s+set|exec(?:ute)?|select\b)/i',
+        '/;\s*(?:(?:drop|alter|truncate)\s+(?:table|database|schema|view|index|user|role|function|procedure|trigger)\b|delete\s+from\b|insert\s+into\b|update\s+\w+\s+set\b|exec(?:ute)?\s*(?:\(|(?:xp|sp)_)|select\b[\s\S]*\bfrom\b)/i',
         '/\bunion\s+(?:all\s+)?select\b/i',
-        '/\b(?:pg_sleep\s*\(|sleep\s*\(\s*\d+|waitfor\s+delay\b|benchmark\s*\(|extractvalue\s*\(|updatexml\s*\(|information_schema\b|xp_cmdshell\b|load_file\s*\(|into\s+outfile\b)/i',
-        '/(?:\'|")\s*(?:--|#|\/\*)/',
+        '/\b(?:pg_sleep\s*\(|sleep\s*\(\s*\d+\s*\)|waitfor\s+delay\b|benchmark\s*\(|extractvalue\s*\(|updatexml\s*\(|information_schema\b|xp_cmdshell\b|load_file\s*\(|into\s+outfile\b)/i',
+        '/(?:\'|")\s*(?:(?:--|#)\s*$|\/\*)/',
     ];
 
     /**
@@ -37,35 +38,36 @@ class PublicFormInputGuard
     }
 
     /**
-     * Normalize Indonesian cellular/WhatsApp numbers to canonical 08xxxxxxxxxx format.
+     * Normalize Indonesian numbers to the local 0xxxxxxxxxx format and foreign numbers to +xxxxxxxxxxx.
      * Inputs containing letters, quotes, or foreign symbols are returned unstripped so validation rejects them.
      */
-    public static function normalizeIndonesianPhone(string $raw): string
+    public static function normalizePhone(string $raw): string
     {
         $cleaned = trim(self::stripControlChars($raw));
-        if ($cleaned === '' || str_contains($cleaned, '--') || preg_match('/^\+?[0-9\s\-.]+$/', $cleaned) !== 1) {
+        if ($cleaned === '' || str_contains($cleaned, '--') || preg_match('/^\+?[0-9\s\-.()]+$/', $cleaned) !== 1) {
             return $cleaned;
         }
 
-        $compact = preg_replace('/[\s\-.]/', '', $cleaned);
-        if (! is_string($compact)) {
-            return $cleaned;
+        $international = (string) preg_replace('/^00/', '+', $cleaned);
+        if (str_starts_with($international, '+')) {
+            // "(0)" is a domestic trunk prefix that must not be dialled after a country code.
+            $international = str_replace('(0)', '', $international);
         }
 
-        if (str_starts_with($compact, '+628')) {
-            return '0'.substr($compact, 3);
-        }
-
-        if (str_starts_with($compact, '628')) {
-            return '0'.substr($compact, 2);
+        $compact = (string) preg_replace('/[\s\-.()]/', '', $international);
+        if (preg_match('/^(?:\+62|62(?=[1-9][0-9]{7}))0*([0-9]*)$/', $compact, $matches) === 1) {
+            return '0'.$matches[1];
         }
 
         return $compact;
     }
 
-    public static function isValidIndonesianPhone(string $normalized): bool
+    /**
+     * Accept Indonesian mobile numbers, landlines with an area code, and foreign numbers with a country code.
+     */
+    public static function isValidPhone(string $normalized): bool
     {
-        return preg_match('/^08[1-9][0-9]{7,10}$/', $normalized) === 1;
+        return preg_match('/^(?:08[1-9][0-9]{7,10}|0[2-79][0-9]{7,10}|\+[1-9][0-9]{7,14})$/', $normalized) === 1;
     }
 
     /**

@@ -200,7 +200,7 @@ class DoctorModuleTest extends TestCase
             'Accept' => 'application/json',
         ];
 
-        $responseId = $this->withHeaders($headers)->getJson('/api/v1/cms/doctors/DOC-API-01?lang=id');
+        $responseId = $this->withHeaders($headers)->getJson('/cms/api/v1/doctors/DOC-API-01?lang=id');
         $responseId->assertOk()
             ->assertJsonPath('data.paramedic_code', 'DOC-API-01')
             ->assertJsonPath('data.bio', 'Spesialis jantung terpercaya')
@@ -213,7 +213,7 @@ class DoctorModuleTest extends TestCase
             ->assertJsonMissingPath('data.location')
             ->assertJsonMissingPath('data.experience');
 
-        $responseEn = $this->withHeaders($headers)->getJson('/api/v1/cms/doctors/DOC-API-01?lang=en');
+        $responseEn = $this->withHeaders($headers)->getJson('/cms/api/v1/doctors/DOC-API-01?lang=en');
         $responseEn->assertOk()
             ->assertJsonPath('data.bio', 'Trusted cardiologist')
             ->assertJsonPath('data.specializations.0', 'Coronary Intervention')

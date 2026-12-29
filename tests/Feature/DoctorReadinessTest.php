@@ -28,18 +28,18 @@ class DoctorReadinessTest extends TestCase
     {
         $doctor = Doctor::create(['paramedic_code' => 'CACHE-1', 'name' => 'Nama Lama', 'specialty_code' => 'SP-1', 'is_active' => true]);
         foreach (['id', 'en'] as $locale) {
-            $this->withHmac()->getJson('/api/v1/cms/doctors?specialty=SP-1&lang='.$locale)
+            $this->withHmac()->getJson('/cms/api/v1/doctors?specialty=SP-1&lang='.$locale)
                 ->assertOk()->assertJsonPath('data.0.name', 'Nama Lama');
         }
         Cache::put('other-module-sentinel', 'keep', 600);
         $doctor->update(['name' => 'Nama Baru']);
         foreach (['id', 'en'] as $locale) {
-            $this->withHmac()->getJson('/api/v1/cms/doctors?specialty=SP-1&lang='.$locale)
+            $this->withHmac()->getJson('/cms/api/v1/doctors?specialty=SP-1&lang='.$locale)
                 ->assertOk()->assertJsonPath('data.0.name', 'Nama Baru');
         }
         $doctor->update(['is_active' => false]);
         foreach (['id', 'en'] as $locale) {
-            $this->withHmac()->getJson('/api/v1/cms/doctors?specialty=SP-1&lang='.$locale)
+            $this->withHmac()->getJson('/cms/api/v1/doctors?specialty=SP-1&lang='.$locale)
                 ->assertOk()->assertJsonCount(0, 'data');
         }
         $this->assertSame('keep', Cache::get('other-module-sentinel'));
@@ -47,13 +47,13 @@ class DoctorReadinessTest extends TestCase
 
     public function test_doctor_specialty_filter_rejects_non_string_input(): void
     {
-        $this->withHmac()->getJson('/api/v1/cms/doctors?specialty[]=SP-1')->assertUnprocessable();
+        $this->withHmac()->getJson('/cms/api/v1/doctors?specialty[]=SP-1')->assertUnprocessable();
     }
 
     public function test_filtered_doctor_list_is_refreshed_on_delete_and_restore_without_a_slug(): void
     {
         $doctor = Doctor::create(['paramedic_code' => 'CACHE-RESTORE', 'name' => 'Dokter Restore', 'specialty_code' => 'SP-2', 'is_active' => true]);
-        $url = '/api/v1/cms/doctors?specialty=SP-2&lang=id';
+        $url = '/cms/api/v1/doctors?specialty=SP-2&lang=id';
         $this->withHmac()->getJson($url)->assertJsonCount(1, 'data');
         $doctor->delete();
         $this->withHmac()->getJson($url)->assertJsonCount(0, 'data');
@@ -114,7 +114,7 @@ class DoctorReadinessTest extends TestCase
         Doctor::create(['paramedic_code' => 'DOC-B', 'name' => 'dr. Beta', 'specialty_code' => 'SP-B', 'specialty_name' => 'Bedah', 'is_active' => true]);
 
         // Warm cache once with an arbitrary specialty query.
-        $this->withHmac()->getJson('/api/v1/cms/doctors?specialty=RANDOM-0&lang=id')
+        $this->withHmac()->getJson('/cms/api/v1/doctors?specialty=RANDOM-0&lang=id')
             ->assertOk()
             ->assertJsonCount(0, 'data');
 
@@ -122,17 +122,17 @@ class DoctorReadinessTest extends TestCase
         DB::flushQueryLog();
         try {
             for ($i = 1; $i <= 15; $i++) {
-                $this->withHmac()->getJson("/api/v1/cms/doctors?specialty=RANDOM-{$i}&lang=id")
+                $this->withHmac()->getJson("/cms/api/v1/doctors?specialty=RANDOM-{$i}&lang=id")
                     ->assertOk()
                     ->assertJsonCount(0, 'data');
             }
 
-            $this->withHmac()->getJson('/api/v1/cms/doctors?specialty=SP-A&lang=id')
+            $this->withHmac()->getJson('/cms/api/v1/doctors?specialty=SP-A&lang=id')
                 ->assertOk()
                 ->assertJsonCount(1, 'data')
                 ->assertJsonPath('data.0.paramedic_code', 'DOC-A');
 
-            $this->withHmac()->getJson('/api/v1/cms/doctors?specialty=Bedah&lang=id')
+            $this->withHmac()->getJson('/cms/api/v1/doctors?specialty=Bedah&lang=id')
                 ->assertOk()
                 ->assertJsonCount(1, 'data')
                 ->assertJsonPath('data.0.paramedic_code', 'DOC-B');

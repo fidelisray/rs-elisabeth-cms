@@ -22,7 +22,7 @@ if ($isIsolatedIntegration) {
     if (
         $doctorFaultFlag !== ''
         && is_file($doctorFaultFlag)
-        && str_starts_with($uri, '/api/v1/cms/doctors')
+        && str_starts_with($uri, '/cms/api/v1/doctors')
     ) {
         http_response_code(503);
         header('Content-Type: application/json; charset=UTF-8');

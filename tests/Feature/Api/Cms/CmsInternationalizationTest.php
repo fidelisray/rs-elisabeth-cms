@@ -28,7 +28,7 @@ class CmsInternationalizationTest extends TestCase
 
         $response = $this->withHmac()
             ->withServerVariables(['HTTP_ACCEPT_LANGUAGE' => 'id-ID,id;q=0.9'])
-            ->getJson('/api/v1/cms/news');
+            ->getJson('/cms/api/v1/news');
 
         $response->assertStatus(200);
         $response->assertHeader('Content-Language', 'id');
@@ -48,7 +48,7 @@ class CmsInternationalizationTest extends TestCase
             'is_published' => true,
         ]);
 
-        $response = $this->withHmac()->getJson('/api/v1/cms/news?lang=en');
+        $response = $this->withHmac()->getJson('/cms/api/v1/news?lang=en');
 
         $response->assertStatus(200);
         $response->assertHeader('Content-Language', 'en');
@@ -68,7 +68,7 @@ class CmsInternationalizationTest extends TestCase
 
         $response = $this->withHmac()
             ->withHeaders(['Accept-Language' => 'en-US,en;q=0.9'])
-            ->getJson('/api/v1/cms/news');
+            ->getJson('/cms/api/v1/news');
 
         $response->assertStatus(200);
         $response->assertHeader('Content-Language', 'en');
@@ -85,13 +85,13 @@ class CmsInternationalizationTest extends TestCase
             'is_published' => true,
         ]);
 
-        $response = $this->withHmac()->getJson('/api/v1/cms/news?lang=en');
+        $response = $this->withHmac()->getJson('/cms/api/v1/news?lang=en');
 
         $response->assertStatus(200);
         $data = $response->json('data.0');
         $this->assertSame('English Title', $data['title']);
 
-        $this->withHmac()->getJson('/api/v1/cms/news?lang=id')
+        $this->withHmac()->getJson('/cms/api/v1/news?lang=id')
             ->assertOk()
             ->assertJsonPath('data.0.title', 'Judul Bahasa Indonesia');
     }
@@ -106,7 +106,7 @@ class CmsInternationalizationTest extends TestCase
         ]);
 
         // Cari menggunakan slug bahasa Inggris dengan query parameter lang=en
-        $response = $this->withHmac()->getJson('/api/v1/cms/news/english-news-headline?lang=en');
+        $response = $this->withHmac()->getJson('/cms/api/v1/news/english-news-headline?lang=en');
 
         $response->assertStatus(200);
         $this->assertSame('English News Headline', $response->json('data.title'));
@@ -122,7 +122,7 @@ class CmsInternationalizationTest extends TestCase
      */
     public function test_middleware_falls_back_to_id_when_client_sends_no_accept_language(): void
     {
-        $request = Request::create('/api/v1/cms/news', 'GET');
+        $request = Request::create('/cms/api/v1/news', 'GET');
         $request->server->remove('HTTP_ACCEPT_LANGUAGE');
         $request->headers->remove('Accept-Language');
 
@@ -134,7 +134,7 @@ class CmsInternationalizationTest extends TestCase
 
     public function test_middleware_honours_explicit_accept_language_from_client(): void
     {
-        $request = Request::create('/api/v1/cms/news', 'GET', [], [], [], ['HTTP_ACCEPT_LANGUAGE' => 'en-US,en;q=0.9']);
+        $request = Request::create('/cms/api/v1/news', 'GET', [], [], [], ['HTTP_ACCEPT_LANGUAGE' => 'en-US,en;q=0.9']);
 
         $middleware = new SetCmsApiLocale;
         $response = $middleware->handle($request, fn () => new Response('ok'));
@@ -151,7 +151,7 @@ class CmsInternationalizationTest extends TestCase
             'is_published' => true,
         ]);
 
-        $response = $this->withHmac()->getJson('/api/v1/cms/news?lang=de');
+        $response = $this->withHmac()->getJson('/cms/api/v1/news?lang=de');
 
         $response->assertStatus(200);
         $response->assertHeader('Content-Language', 'id');

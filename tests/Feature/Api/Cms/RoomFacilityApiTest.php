@@ -13,7 +13,7 @@ class RoomFacilityApiTest extends TestCase
 
     public function test_api_returns_401_without_hmac_headers(): void
     {
-        $response = $this->getJson('/api/v1/cms/room-facilities');
+        $response = $this->getJson('/cms/api/v1/room-facilities');
         $response->assertStatus(401);
     }
 
@@ -27,7 +27,7 @@ class RoomFacilityApiTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->withHmac()->getJson('/api/v1/cms/room-facilities');
+        $response = $this->withHmac()->getJson('/cms/api/v1/room-facilities');
         $response->assertStatus(200)->assertJsonPath('data.0.name', 'Test Room');
     }
 
@@ -41,7 +41,7 @@ class RoomFacilityApiTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->withHmac()->getJson('/api/v1/cms/room-facilities/detail-room');
+        $response = $this->withHmac()->getJson('/cms/api/v1/room-facilities/detail-room');
         $response->assertStatus(200)->assertJsonPath('data.name', 'Detail Room');
     }
 }

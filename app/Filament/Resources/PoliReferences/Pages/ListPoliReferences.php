@@ -9,6 +9,7 @@ use App\Models\PoliReference;
 use App\Services\PoliReferenceSyncService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Icons\Heroicon;
@@ -100,6 +101,10 @@ class ListPoliReferences extends ListRecords
                         ->acceptedFileTypes(['application/json', 'text/plain'])
                         ->maxSize(2048)
                         ->required(),
+                    Toggle::make('force')
+                        ->label(__('Tetap impor walau banyak poli hilang atau nonaktif'))
+                        ->helperText(__('Aktifkan hanya bila impor sebelumnya ditolak safety guard dan isi berkas sudah dipastikan benar.'))
+                        ->default(false),
                 ])
                 ->action(static function (array $data, PoliReferenceSyncService $syncService): void {
                     $relativePath = (string) ($data['snapshot_file'] ?? '');
@@ -122,7 +127,7 @@ class ListPoliReferences extends ListRecords
                             throw new InvalidArgumentException(__('Format JSON snapshot harus berupa daftar poliklinik atau objek dengan kunci "items".'));
                         }
 
-                        $result = $syncService->importFromJson($decoded, 'manual_json_import');
+                        $result = $syncService->importFromJson($decoded, 'manual_json_import', force: (bool) ($data['force'] ?? false));
 
                         Notification::make()
                             ->success()

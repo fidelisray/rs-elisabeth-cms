@@ -14,7 +14,7 @@ use OpenApi\Attributes as OA;
 class PromotionApiController extends Controller
 {
     #[OA\Get(
-        path: '/api/v1/cms/promotions',
+        path: '/cms/api/v1/promotions',
         summary: 'Get list of promotions',
         security: [['HmacAuth' => []]],
         tags: ['Promotions'],
@@ -51,7 +51,7 @@ class PromotionApiController extends Controller
     }
 
     #[OA\Get(
-        path: '/api/v1/cms/promotions/{identifier}',
+        path: '/cms/api/v1/promotions/{identifier}',
         summary: 'Get promotion detail',
         security: [['HmacAuth' => []]],
         tags: ['Promotions'],

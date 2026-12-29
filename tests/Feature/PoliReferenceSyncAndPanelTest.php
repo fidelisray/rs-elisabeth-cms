@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\SeedsTestRolesAndUsers;
 use Tests\TestCase;
 
@@ -265,6 +266,112 @@ class PoliReferenceSyncAndPanelTest extends TestCase
         $this->assertDatabaseCount('regonline_poli_references', 2);
     }
 
+    /**
+     * @param  list<array{0: string, 1: string}>  $sourceRows
+     */
+    #[DataProvider('sourcesLosingMostActiveClinics')]
+    public function test_sync_rejects_source_where_most_active_clinics_are_no_longer_active(array $sourceRows, int $expectedLost): void
+    {
+        $this->createMirror(active: 10, inactive: 4);
+        $this->fillSource($sourceRows);
+
+        $result = app(PoliReferenceSyncService::class)->syncFromSqlServer('schedule');
+
+        $this->assertSame('failed', $result['status']);
+        $this->assertStringContainsString("{$expectedLost} dari 10 poli aktif", (string) $result['error_summary']);
+        $this->assertSame(14, PoliReference::query()->count());
+        $this->assertSame(10, PoliReference::query()->active()->count());
+        $this->assertSame(1, $this->superAdmin->fresh()->unreadNotifications()->count());
+        Queue::assertNothingPushed();
+    }
+
+    /**
+     * @return array<string, array{0: list<array{0: string, 1: string}>, 1: int}>
+     */
+    public static function sourcesLosingMostActiveClinics(): array
+    {
+        $rows = static fn (string $prefix, callable $status): array => array_map(
+            static fn (int $i): array => [sprintf('%s-%02d', $prefix, $i), $status($i)],
+            range(1, 14),
+        );
+
+        return [
+            'semua poli menjadi nonaktif' => [$rows('PL', static fn (): string => 'n'), 10],
+            'format isActive berubah' => [$rows('PL', static fn (int $i): string => $i <= 10 ? 'Aktif' : 'Non'), 10],
+            'semua kode poli berganti' => [$rows('KL', static fn (int $i): string => $i <= 10 ? 'y' : 'n'), 10],
+            'tepat setengah menjadi nonaktif' => [$rows('PL', static fn (int $i): string => $i <= 5 ? 'y' : 'n'), 5],
+        ];
+    }
+
+    public function test_sync_accepts_source_where_fewer_than_half_of_active_clinics_become_inactive(): void
+    {
+        $this->createMirror(active: 10, inactive: 4);
+        $this->fillSource(array_map(
+            static fn (int $i): array => [sprintf('PL-%02d', $i), $i <= 6 ? 'y' : 'n'],
+            range(1, 14),
+        ));
+
+        $result = app(PoliReferenceSyncService::class)->syncFromSqlServer('schedule');
+
+        $this->assertSame('success', $result['status']);
+        $this->assertSame(6, PoliReference::query()->active()->count());
+    }
+
+    public function test_json_import_rejects_incomplete_snapshot_unless_forced_from_cli(): void
+    {
+        $this->createMirror(active: 10, inactive: 4);
+        file_put_contents($this->tempImportJson, json_encode([
+            'items' => [['code' => 'PL-01', 'name' => 'KLINIK 01', 'is_active' => true]],
+        ], JSON_THROW_ON_ERROR));
+
+        $this->artisan('poli:sync', ['--import' => $this->tempImportJson])
+            ->expectsOutputToContain('turun drastis dari 14 menjadi 1')
+            ->assertExitCode(1);
+
+        $this->assertSame(14, PoliReference::query()->count());
+        $this->assertFalse(AuditLog::query()->where('action', 'poli_references.imported_json')->exists());
+        Queue::assertNothingPushed();
+
+        $this->artisan('poli:sync', ['--import' => $this->tempImportJson, '--force' => true])->assertExitCode(0);
+
+        $this->assertSame(1, PoliReference::query()->count());
+        $audit = AuditLog::query()->where('action', 'poli_references.imported_json')->firstOrFail();
+        $this->assertTrue($audit->metadata['forced'] ?? null);
+    }
+
+    public function test_panel_json_import_rejects_snapshot_without_active_clinics_unless_force_toggle_is_on(): void
+    {
+        Storage::fake('local');
+        $this->createMirror(active: 10, inactive: 4);
+        $snapshot = json_encode([
+            'items' => array_map(static fn (int $i): array => [
+                'code' => sprintf('PL-%02d', $i),
+                'name' => sprintf('KLINIK %02d', $i),
+                'is_active' => false,
+            ], range(1, 14)),
+        ], JSON_THROW_ON_ERROR);
+
+        $this->actingAs($this->superAdmin);
+        Livewire::test(ListPoliReferences::class)
+            ->callAction('importJsonSnapshot', [
+                'snapshot_file' => UploadedFile::fake()->createWithContent('poli_references.json', $snapshot),
+            ])
+            ->assertNotified('Impor snapshot JSON gagal');
+
+        $this->assertSame(10, PoliReference::query()->active()->count());
+
+        Livewire::test(ListPoliReferences::class)
+            ->callAction('importJsonSnapshot', [
+                'snapshot_file' => UploadedFile::fake()->createWithContent('poli_references.json', $snapshot),
+                'force' => true,
+            ])
+            ->assertNotified('Impor snapshot referensi poli selesai');
+
+        $this->assertSame(0, PoliReference::query()->active()->count());
+        $audit = AuditLog::query()->where('action', 'poli_references.imported_json')->firstOrFail();
+        $this->assertTrue($audit->metadata['forced'] ?? null);
+    }
+
     public function test_poli_sync_schedule_runs_when_enabled_even_if_sqlsrv_unconfigured_and_skips_when_disabled(): void
     {
         config([
@@ -400,5 +507,27 @@ class PoliReferenceSyncAndPanelTest extends TestCase
 
         $this->assertArrayHasKey('poli_references', SystemMonitorPage::moduleOptions());
         app()->setLocale('id');
+    }
+
+    private function createMirror(int $active, int $inactive): void
+    {
+        for ($i = 1; $i <= $active + $inactive; $i++) {
+            PoliReference::factory()->create([
+                'code' => sprintf('PL-%02d', $i),
+                'name' => sprintf('KLINIK %02d', $i),
+                'is_active' => $i <= $active,
+            ]);
+        }
+    }
+
+    /**
+     * @param  list<array{0: string, 1: string}>  $rows
+     */
+    private function fillSource(array $rows): void
+    {
+        DB::connection('poli_source_test')->table('ref_poli_online')->insert(array_map(
+            static fn (array $row): array => ['kode_poli' => $row[0], 'nama_poli' => 'KLINIK '.$row[0], 'isActive' => $row[1]],
+            $rows,
+        ));
     }
 }
