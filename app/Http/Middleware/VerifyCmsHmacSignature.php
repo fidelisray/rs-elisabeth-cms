@@ -17,12 +17,14 @@ class VerifyCmsHmacSignature
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $consId = $request->header('X-Cons-ID');
-        $timestamp = $request->header('X-Timestamp');
-        $signature = $request->header('X-Signature');
+        $credentials = $this->extractCredentials($request);
+        $consId = $credentials['cons_id'];
+        $timestamp = $credentials['timestamp'];
+        $signature = $credentials['signature'];
+        $contentSha256Header = $credentials['content_sha256'];
 
         // 1. Cek keberadaan semua header wajib
-        if (empty($consId) || empty($timestamp) || empty($signature)) {
+        if ($consId === null || $timestamp === null || $signature === null) {
             return $this->unauthorizedResponse('Missing required headers: X-Cons-ID, X-Timestamp, X-Signature.');
         }
 
@@ -35,7 +37,7 @@ class VerifyCmsHmacSignature
         $secretKey = $clients[$consId];
 
         // 3. Validasi format & Timestamp Drift (Mencegah Replay Attack)
-        if (! is_string($timestamp) || ! ctype_digit($timestamp)) {
+        if (! ctype_digit($timestamp)) {
             return $this->unauthorizedResponse('Invalid X-Timestamp format.');
         }
 
@@ -54,8 +56,8 @@ class VerifyCmsHmacSignature
         // POST multipart upload (/forms/{slug}/uploads): base64(hmac_sha256({timestamp}{consId}{X-Content-SHA256}, secret)),
         //   disertai verifikasi hash_file('sha256', ...) pada berkas yang diterima.
         // POST/PUT/PATCH/DELETE lainnya: base64(hmac_sha256({timestamp}{consId}{rawBody}, secret)).
-        if ($this->isDynamicFormMultipartUpload($request)) {
-            $contentSha256 = (string) $request->header('X-Content-SHA256', '');
+        if ($this->isDynamicFormMultipartUpload($request, $contentSha256Header)) {
+            $contentSha256 = $contentSha256Header ?? '';
 
             if (preg_match('/^[a-f0-9]{64}$/i', $contentSha256) !== 1) {
                 return $this->unauthorizedResponse('Missing or invalid X-Content-SHA256 header.');
@@ -119,7 +121,137 @@ class VerifyCmsHmacSignature
         return $next($request);
     }
 
-    private function isDynamicFormMultipartUpload(Request $request): bool
+    /**
+     * Ekstrak kredensial HMAC dari header klasik (X-Cons-ID, X-Timestamp, X-Signature, X-Content-SHA256)
+     * atau fallback utuh dari header standar Authorization: CmsHmac ... (anti mixed-source smuggling).
+     *
+     * @return array{cons_id: ?string, timestamp: ?string, signature: ?string, content_sha256: ?string}
+     */
+    private function extractCredentials(Request $request): array
+    {
+        $headerConsId = trim((string) $request->header('X-Cons-ID', ''));
+        $headerTimestamp = trim((string) $request->header('X-Timestamp', ''));
+        $headerSignature = trim((string) $request->header('X-Signature', ''));
+        $headerSha256 = trim((string) $request->header('X-Content-SHA256', ''));
+
+        $authHeader = trim((string) $request->header('Authorization', ''));
+        $hasAuthHeader = $authHeader !== '';
+        $authParams = $hasAuthHeader ? $this->parseAuthorizationCmsHmac($authHeader) : null;
+
+        if ($headerConsId !== '' && $headerTimestamp !== '' && $headerSignature !== '') {
+            $contentSha256 = $headerSha256 !== '' ? $headerSha256 : null;
+
+            if ($contentSha256 === null && $authParams !== null && isset($authParams['sha256'])) {
+                $authMatchesClassic = (! isset($authParams['cons_id']) || $authParams['cons_id'] === $headerConsId)
+                    && (! isset($authParams['timestamp']) || $authParams['timestamp'] === $headerTimestamp)
+                    && (! isset($authParams['signature']) || hash_equals($authParams['signature'], $headerSignature));
+
+                if ($authMatchesClassic) {
+                    $contentSha256 = $authParams['sha256'];
+                }
+            }
+
+            return [
+                'cons_id' => $headerConsId,
+                'timestamp' => $headerTimestamp,
+                'signature' => $headerSignature,
+                'content_sha256' => $contentSha256,
+            ];
+        }
+
+        if (
+            $authParams !== null
+            && isset($authParams['cons_id'], $authParams['timestamp'], $authParams['signature'])
+        ) {
+            if ($headerConsId !== '' && $headerConsId !== $authParams['cons_id']) {
+                return $this->emptyCredentials();
+            }
+
+            if ($headerTimestamp !== '' && $headerTimestamp !== $authParams['timestamp']) {
+                return $this->emptyCredentials();
+            }
+
+            if ($headerSignature !== '' && ! hash_equals($authParams['signature'], $headerSignature)) {
+                return $this->emptyCredentials();
+            }
+
+            if (
+                $headerSha256 !== ''
+                && isset($authParams['sha256'])
+                && ! hash_equals(strtolower($authParams['sha256']), strtolower($headerSha256))
+            ) {
+                return $this->emptyCredentials();
+            }
+
+            return [
+                'cons_id' => $authParams['cons_id'],
+                'timestamp' => $authParams['timestamp'],
+                'signature' => $authParams['signature'],
+                'content_sha256' => $authParams['sha256'] ?? ($headerSha256 !== '' ? $headerSha256 : null),
+            ];
+        }
+
+        return $this->emptyCredentials();
+    }
+
+    /**
+     * @return array{cons_id: ?string, timestamp: ?string, signature: ?string, content_sha256: ?string}
+     */
+    private function emptyCredentials(): array
+    {
+        return [
+            'cons_id' => null,
+            'timestamp' => null,
+            'signature' => null,
+            'content_sha256' => null,
+        ];
+    }
+
+    /**
+     * Parse header Authorization dengan skema ketat `CmsHmac`.
+     * Format: `Authorization: CmsHmac cons_id=<ID>, timestamp=<UNIX_SEC>, signature=<BASE64>[, sha256=<64_HEX>]`
+     *
+     * @return array<string, string>|null
+     */
+    private function parseAuthorizationCmsHmac(string $header): ?array
+    {
+        if (preg_match('/^CmsHmac\s+(.+)$/i', trim($header), $matches) !== 1) {
+            return null;
+        }
+
+        $allowedKeys = ['cons_id', 'timestamp', 'signature', 'sha256'];
+        $parsed = [];
+
+        foreach (explode(',', $matches[1]) as $segment) {
+            $trimmed = trim($segment);
+            if ($trimmed === '' || ! str_contains($trimmed, '=')) {
+                return null;
+            }
+
+            // Limit 2 agar padding Base64 (`=` / `==`) pada signature tetap utuh.
+            [$rawKey, $rawValue] = explode('=', $trimmed, 2);
+            $key = strtolower(trim($rawKey));
+            $value = trim($rawValue);
+
+            if ($key === '' || ! in_array($key, $allowedKeys, true) || array_key_exists($key, $parsed)) {
+                return null;
+            }
+
+            if (strlen($value) >= 2 && str_starts_with($value, '"') && str_ends_with($value, '"')) {
+                $value = substr($value, 1, -1);
+            }
+
+            if ($value === '') {
+                return null;
+            }
+
+            $parsed[$key] = $value;
+        }
+
+        return $parsed === [] ? null : $parsed;
+    }
+
+    private function isDynamicFormMultipartUpload(Request $request, ?string $contentSha256 = null): bool
     {
         if (! $request->isMethod('POST')) {
             return false;
@@ -136,7 +268,8 @@ class VerifyCmsHmacSignature
 
         return str_starts_with($contentType, 'multipart/form-data')
             || $request->allFiles() !== []
-            || $request->hasHeader('X-Content-SHA256');
+            || $request->hasHeader('X-Content-SHA256')
+            || ($contentSha256 !== null && $contentSha256 !== '');
     }
 
     /**

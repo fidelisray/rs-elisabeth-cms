@@ -14,6 +14,6 @@ use OpenApi\Attributes as OA;
     type: 'apiKey',
     in: 'header',
     name: 'X-Signature',
-    description: 'Required headers on every request: X-Cons-ID (registered client identifier), X-Timestamp (Unix timestamp in seconds), and X-Signature (base64 HMAC-SHA256 raw signature). Multipart uploads to /api/v1/forms/{token}/uploads also require X-Content-SHA256 (lowercase hex SHA-256 digest of the single uploaded file).'
+    description: 'Required headers on every request: X-Cons-ID (registered client identifier), X-Timestamp (Unix timestamp in seconds), and X-Signature (base64 HMAC-SHA256 raw signature). Multipart uploads to /api/v1/forms/{token}/uploads also require X-Content-SHA256 (lowercase hex SHA-256 digest of the single uploaded file). Fallback transport for proxies that strip X-* headers: Authorization: CmsHmac cons_id=<ID>, timestamp=<UNIX_SEC>, signature=<BASE64>[, sha256=<64_HEX>].'
 )]
 class SwaggerAnnotations {}

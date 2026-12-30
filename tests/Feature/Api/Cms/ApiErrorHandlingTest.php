@@ -219,4 +219,80 @@ class ApiErrorHandlingTest extends TestCase
         $this->get('/cms/admin')->assertNotFound();
         $this->get('/cms/admin/login')->assertNotFound();
     }
+
+    public function test_authorization_cms_hmac_fallback_supports_get_post_and_rejects_invalid_or_smuggled_headers(): void
+    {
+        $consId = 'WEB-TEST';
+        $secret = 'secret-test';
+        config([
+            'cms_api.clients' => [$consId => $secret],
+            'cms_api.tolerance_minutes' => 5,
+        ]);
+        $timestamp = (string) time();
+        $getSig = base64_encode(hash_hmac('sha256', $timestamp.$consId, $secret, true));
+
+        // 1. GET hanya dengan Authorization: CmsHmac (tanpa header X-*).
+        $this->getJson('/api/v1/news', [
+            'Authorization' => "CmsHmac cons_id={$consId}, timestamp={$timestamp}, signature=\"{$getSig}\"",
+        ])->assertOk();
+
+        // 2. POST raw JSON {} hanya dengan Authorization: CmsHmac -> 422 validasi (bukan 401).
+        $rawBody = '{}';
+        $postSig = base64_encode(hash_hmac('sha256', $timestamp.$consId.$rawBody, $secret, true));
+        $this->call(
+            'POST',
+            '/api/v1/feedbacks',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_ACCEPT' => 'application/json',
+                'HTTP_AUTHORIZATION' => "CmsHmac cons_id={$consId}, timestamp={$timestamp}, signature={$postSig}",
+            ],
+            $rawBody
+        )->assertStatus(422);
+
+        // 3. Mode both ketika sebagian header X-* terpotong namun X-Cons-ID yang tersisa cocok.
+        $this->getJson('/api/v1/news', [
+            'X-Cons-ID' => $consId,
+            'Authorization' => "CmsHmac cons_id={$consId}, timestamp={$timestamp}, signature={$getSig}",
+        ])->assertOk();
+
+        // 4. Penolakan 401: signature salah, timestamp kedaluwarsa, scheme salah, duplikat, key tak dikenal, mixed-source, konflik smuggling.
+        $expiredTs = (string) (time() - 600);
+        $expiredSig = base64_encode(hash_hmac('sha256', $expiredTs.$consId, $secret, true));
+
+        $invalidCases = [
+            'wrong signature' => [
+                'Authorization' => "CmsHmac cons_id={$consId}, timestamp={$timestamp}, signature=invalid==",
+            ],
+            'expired timestamp' => [
+                'Authorization' => "CmsHmac cons_id={$consId}, timestamp={$expiredTs}, signature={$expiredSig}",
+            ],
+            'wrong scheme' => [
+                'Authorization' => "Bearer cons_id={$consId}, timestamp={$timestamp}, signature={$getSig}",
+            ],
+            'duplicate key' => [
+                'Authorization' => "CmsHmac cons_id={$consId}, cons_id={$consId}, timestamp={$timestamp}, signature={$getSig}",
+            ],
+            'unknown key' => [
+                'Authorization' => "CmsHmac cons_id={$consId}, timestamp={$timestamp}, signature={$getSig}, foo=bar",
+            ],
+            'incomplete mixed-source borrow' => [
+                'X-Cons-ID' => $consId,
+                'Authorization' => "CmsHmac timestamp={$timestamp}, signature={$getSig}",
+            ],
+            'conflicting X-Cons-ID smuggling' => [
+                'X-Cons-ID' => 'OTHER-CLIENT',
+                'Authorization' => "CmsHmac cons_id={$consId}, timestamp={$timestamp}, signature={$getSig}",
+            ],
+        ];
+
+        foreach ($invalidCases as $label => $headers) {
+            $response = $this->getJson('/api/v1/news', $headers);
+            $this->assertEnvelope($response, 401);
+            $this->assertSame(401, $response->status(), "Expected 401 for case: {$label}");
+        }
+    }
 }

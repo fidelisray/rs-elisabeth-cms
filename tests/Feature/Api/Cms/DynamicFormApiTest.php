@@ -744,4 +744,57 @@ class DynamicFormApiTest extends TestCase
         $this->assertSame(9, $updatedById[$forms[0]->id]['remaining_quota']);
         $this->assertSame(6, $updatedById[$forms[4]->id]['remaining_quota']);
     }
+
+    public function test_multipart_upload_accepts_authorization_cms_hmac_with_sha256_and_rejects_mismatch(): void
+    {
+        $form = $this->createPublishedForm([
+            'slug' => 'upload-auth-hmac',
+            'mode' => DynamicFormMode::Feedback,
+        ]);
+
+        $consId = 'WEB-TEST';
+        $secret = 'secret-test';
+        config([
+            'cms_api.clients' => [$consId => $secret],
+            'cms_api.tolerance_minutes' => 5,
+        ]);
+
+        $validPdf = UploadedFile::fake()->createWithContent('bukti-auth.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n");
+        $actualSha256 = (string) hash_file('sha256', (string) $validPdf->getRealPath());
+        $timestamp = (string) time();
+        $validSig = base64_encode(hash_hmac('sha256', $timestamp.$consId.$actualSha256, $secret, true));
+
+        // 1. Sukses 201 hanya dengan Authorization: CmsHmac (tanpa header X-Cons-ID/X-Timestamp/X-Signature/X-Content-SHA256).
+        $response = $this->call(
+            'POST',
+            '/api/v1/forms/'.$form->public_token.'/uploads',
+            ['field_key' => 'lampiran'],
+            [],
+            ['file' => $validPdf],
+            [
+                'HTTP_ACCEPT' => 'application/json',
+                'HTTP_AUTHORIZATION' => "CmsHmac cons_id={$consId}, timestamp={$timestamp}, signature={$validSig}, sha256={$actualSha256}",
+            ]
+        );
+        $response->assertStatus(201);
+        $this->assertNotEmpty($response->json('data.upload_token'));
+
+        // 2. Ditolak 401 saat sha256 pada Authorization tidak cocok dengan isi berkas yang diunggah.
+        $wrongSha256 = str_repeat('a', 64);
+        $mismatchSig = base64_encode(hash_hmac('sha256', $timestamp.$consId.$wrongSha256, $secret, true));
+        $mismatchPdf = UploadedFile::fake()->createWithContent('bukti-mismatch.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n");
+
+        $this->call(
+            'POST',
+            '/api/v1/forms/'.$form->public_token.'/uploads',
+            ['field_key' => 'lampiran'],
+            [],
+            ['file' => $mismatchPdf],
+            [
+                'HTTP_ACCEPT' => 'application/json',
+                'HTTP_AUTHORIZATION' => "CmsHmac cons_id={$consId}, timestamp={$timestamp}, signature={$mismatchSig}, sha256={$wrongSha256}",
+            ]
+        )->assertStatus(401)
+            ->assertJsonPath('errors', 'Uploaded file content SHA-256 mismatch.');
+    }
 }

@@ -758,4 +758,17 @@ class GoLiveHardeningTest extends TestCase
             ])
             ->assertOk();
     }
+
+    public function test_cms_nginx_config_restricts_gateway_to_api_v1_and_safely_forwards_proxy_and_auth_headers(): void
+    {
+        $nginxConfig = File::get(base_path('docker/nginx/default.conf'));
+
+        $this->assertStringContainsString('"~*^1:/api/v1/(?![^?]*(\.\.|%2e))" 0;', $nginxConfig);
+        $this->assertStringNotContainsString('/(cms/)?api/v1/', $nginxConfig);
+        $this->assertStringContainsString('fastcgi_param HTTP_X_FORWARDED_PREFIX $gateway_prefix;', $nginxConfig);
+        $this->assertStringNotContainsString('HTTP_X_FORWARDED_PREFIX $gateway_prefix if_not_empty;', $nginxConfig);
+        $this->assertStringContainsString('fastcgi_param HTTP_X_FORWARDED_HOST $gateway_forwarded_host if_not_empty;', $nginxConfig);
+        $this->assertStringContainsString('fastcgi_param HTTP_X_FORWARDED_PROTO $gateway_forwarded_proto if_not_empty;', $nginxConfig);
+        $this->assertStringContainsString('fastcgi_param HTTP_AUTHORIZATION $http_authorization if_not_empty;', $nginxConfig);
+    }
 }

@@ -38,5 +38,13 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="WEB_FRONTEND_WEBHOOK_URL" value=""/>
+        <env name="FEEDBACK_SLA_CRITICAL_HOURS" value="24"/>
+        <env name="FEEDBACK_SLA_HIGH_HOURS" value="48"/>
+        <env name="FEEDBACK_SLA_MEDIUM_HOURS" value="72"/>
+        <env name="FEEDBACK_SLA_LOW_HOURS" value="168"/>
+        <env name="FEEDBACK_SLA_CRITICAL_APPROACHING_HOURS" value="6"/>
+        <env name="FEEDBACK_SLA_HIGH_APPROACHING_HOURS" value="12"/>
+        <env name="FEEDBACK_SLA_MEDIUM_APPROACHING_HOURS" value="24"/>
+        <env name="FEEDBACK_SLA_LOW_APPROACHING_HOURS" value="24"/>
     </php>
 </phpunit>
