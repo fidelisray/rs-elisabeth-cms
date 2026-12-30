@@ -6,6 +6,7 @@
 # --- Credentials & Environment (KRITIS: JANGAN PERNAH MASUK IMAGE) ---
 .env
 .env.*
+.env-*
 !.env.example
 auth.json
 
@@ -73,11 +74,13 @@ playwright.integration.config.ts
 tsconfig.playwright.json
 /playwright-report
 /playwright-report-integration
+/playwright-report-*
 /test-results
 .env.playwright
 .env.playwright.example
 /database/e2e.sqlite*
 /database/e2e-integration-*.sqlite*
+/database/*.sqlite*
 /storage/framework/e2e-*.php
 
 # --- Documentation & Project Notes ---
