@@ -586,18 +586,18 @@ class GoLiveHardeningTest extends TestCase
         $paths = array_keys((array) ($decoded['paths'] ?? []));
 
         foreach ([
-            '/cms/api/v1/doctors',
-            '/cms/api/v1/doctors/{paramedicCode}',
-            '/cms/api/v1/feedbacks',
-            '/cms/api/v1/questionnaires/schema',
-            '/cms/api/v1/questionnaires/{type}',
+            '/api/v1/doctors',
+            '/api/v1/doctors/{paramedicCode}',
+            '/api/v1/feedbacks',
+            '/api/v1/questionnaires/schema',
+            '/api/v1/questionnaires/{type}',
         ] as $expectedPath) {
             $this->assertContains($expectedPath, $paths, "Missing OpenAPI path: {$expectedPath}");
         }
 
         $operationCount = 0;
         foreach ((array) ($decoded['paths'] ?? []) as $path => $methods) {
-            $this->assertStringStartsWith('/cms/api/v1/', (string) $path);
+            $this->assertStringStartsWith('/api/v1/', (string) $path);
             $this->assertStringNotContainsString('/api/v1/cms', (string) $path);
             $operationCount += count((array) $methods);
         }
@@ -643,6 +643,8 @@ class GoLiveHardeningTest extends TestCase
             'X-Forwarded-Host' => 'latu.rs-elisabeth.com',
             'X-Forwarded-Proto' => 'https',
             'X-Forwarded-Port' => '2302',
+            // cms_nginx mengirim nilai kosong untuk trafik yang bukan dari API Gateway.
+            'X-Forwarded-Prefix' => '',
         ];
 
         $this->flushHeaders()
@@ -656,7 +658,7 @@ class GoLiveHardeningTest extends TestCase
 
         $apiResponse = $this->flushHeaders()
             ->withServerVariables(['REMOTE_ADDR' => '172.17.12.1'])
-            ->getJson('http://latu.rs-elisabeth.com/cms/api/v1/articles?lang=id', array_merge($proxyHeaders, [
+            ->getJson('http://latu.rs-elisabeth.com/api/v1/articles?lang=id', array_merge($proxyHeaders, [
                 'X-Cons-ID' => $consId,
                 'X-Timestamp' => $timestamp,
                 'X-Signature' => $signature,
@@ -665,23 +667,25 @@ class GoLiveHardeningTest extends TestCase
             ->assertHeader('Content-Language', 'id');
 
         $this->assertStringContainsString('Accept-Language', (string) $apiResponse->headers->get('Vary'));
-        $this->assertSame('https://latu.rs-elisabeth.com/cms/api/v1/articles', $apiResponse->json('meta.path'));
+        $this->assertSame('https://latu.rs-elisabeth.com/api/v1/articles', $apiResponse->json('meta.path'));
 
-        // Verifikasi pass-through API Gateway baru (geni.rs-elisabeth.com/cms/api/v1/*) tanpa kebocoran port.
+        // API Gateway memotong /cms dari alamat publik; cms_nginx mengirimkannya kembali lewat X-Forwarded-Prefix.
         $geniHeaders = [
             'Host' => 'geni.rs-elisabeth.com',
             'X-Forwarded-Host' => 'geni.rs-elisabeth.com',
             'X-Forwarded-Proto' => 'https',
             'X-Forwarded-Port' => '2302',
+            'X-Forwarded-Prefix' => '/cms',
             'X-Cons-ID' => $consId,
             'X-Timestamp' => $timestamp,
             'X-Signature' => $signature,
         ];
         $geniResponse = $this->flushHeaders()
             ->withServerVariables(['REMOTE_ADDR' => '172.17.12.1'])
-            ->getJson('http://geni.rs-elisabeth.com/cms/api/v1/articles?lang=id', $geniHeaders)
+            ->getJson('http://geni.rs-elisabeth.com/api/v1/articles?lang=id', $geniHeaders)
             ->assertOk();
         $this->assertSame('https://geni.rs-elisabeth.com/cms/api/v1/articles', $geniResponse->json('meta.path'));
+        $this->assertStringStartsWith('https://geni.rs-elisabeth.com/cms/api/v1/articles?', (string) $geniResponse->json('links.first'));
         $this->assertStringNotContainsString(':2302', (string) $apiResponse->json('links.first'));
     }
 
@@ -708,7 +712,7 @@ class GoLiveHardeningTest extends TestCase
         $timestamp = (string) time();
         $signature = base64_encode(hash_hmac('sha256', $timestamp.'MOBILE-RS', 'sec-mob', true));
 
-        $this->getJson('/cms/api/v1/articles', [
+        $this->getJson('/api/v1/articles', [
             'X-Cons-ID' => 'MOBILE-RS',
             'X-Timestamp' => $timestamp,
             'X-Signature' => $signature,
@@ -731,22 +735,22 @@ class GoLiveHardeningTest extends TestCase
         ];
 
         $this->withServerVariables(['REMOTE_ADDR' => '172.17.12.1'])
-            ->getJson('/cms/api/v1/articles', $badHeaders)
+            ->getJson('/api/v1/articles', $badHeaders)
             ->assertStatus(401);
 
         $this->withServerVariables(['REMOTE_ADDR' => '172.17.12.1'])
-            ->getJson('/cms/api/v1/articles', $badHeaders)
+            ->getJson('/api/v1/articles', $badHeaders)
             ->assertStatus(401);
 
         $this->withServerVariables(['REMOTE_ADDR' => '172.17.12.1'])
-            ->getJson('/cms/api/v1/articles', $badHeaders)
+            ->getJson('/api/v1/articles', $badHeaders)
             ->assertStatus(429);
 
         $timestamp = (string) time();
         $signature = base64_encode(hash_hmac('sha256', $timestamp.'WEB-TEST', 'secret-test', true));
 
         $this->withServerVariables(['REMOTE_ADDR' => '172.17.12.1'])
-            ->getJson('/cms/api/v1/articles', [
+            ->getJson('/api/v1/articles', [
                 'X-Forwarded-For' => '203.0.113.50',
                 'X-Cons-ID' => 'WEB-TEST',
                 'X-Timestamp' => $timestamp,

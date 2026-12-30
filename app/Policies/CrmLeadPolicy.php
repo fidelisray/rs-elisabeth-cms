@@ -24,7 +24,7 @@ class CrmLeadPolicy
     }
 
     /**
-     * Prospek hanya masuk melalui endpoint publik /cms/api/v1/leads (tanpa input manual di panel).
+     * Prospek hanya masuk melalui endpoint publik /api/v1/leads (tanpa input manual di panel).
      */
     public function create(User $user): bool
     {

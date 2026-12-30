@@ -14,7 +14,7 @@ class ArticleApiTest extends TestCase
     public function test_api_returns_401_without_hmac_headers(): void
     {
         // Act: Request tanpa header HMAC
-        $response = $this->getJson('/cms/api/v1/articles');
+        $response = $this->getJson('/api/v1/articles');
 
         // Assert
         $response->assertStatus(401)
@@ -33,7 +33,7 @@ class ArticleApiTest extends TestCase
         ]);
 
         // Act: Request DENGAN header HMAC dari trait
-        $response = $this->withHmac()->getJson('/cms/api/v1/articles');
+        $response = $this->withHmac()->getJson('/api/v1/articles');
 
         // Assert
         $response->assertStatus(200)
@@ -51,7 +51,7 @@ class ArticleApiTest extends TestCase
         ]);
 
         // Act
-        $response = $this->withHmac()->getJson('/cms/api/v1/articles/'.$article->id);
+        $response = $this->withHmac()->getJson('/api/v1/articles/'.$article->id);
 
         // Assert
         $response->assertStatus(200)
@@ -69,7 +69,7 @@ class ArticleApiTest extends TestCase
         ]);
 
         // Act: lookup via slug (string), bukan ID numerik
-        $response = $this->withHmac()->getJson('/cms/api/v1/articles/cegah-stunting-pada-anak');
+        $response = $this->withHmac()->getJson('/api/v1/articles/cegah-stunting-pada-anak');
 
         // Assert
         $response->assertStatus(200)
@@ -81,7 +81,7 @@ class ArticleApiTest extends TestCase
     public function test_api_returns_404_for_unknown_slug(): void
     {
         // Act
-        $response = $this->withHmac()->getJson('/cms/api/v1/articles/slug-ngawur-tidak-ada');
+        $response = $this->withHmac()->getJson('/api/v1/articles/slug-ngawur-tidak-ada');
 
         // Assert: harus 404 eksplisit, BUKAN 500
         $response->assertStatus(404)
@@ -92,7 +92,7 @@ class ArticleApiTest extends TestCase
     public function test_api_returns_404_for_unknown_numeric_id(): void
     {
         // Act
-        $response = $this->withHmac()->getJson('/cms/api/v1/articles/99999');
+        $response = $this->withHmac()->getJson('/api/v1/articles/99999');
 
         // Assert
         $response->assertStatus(404)
@@ -111,7 +111,7 @@ class ArticleApiTest extends TestCase
         ]);
 
         // Act
-        $response = $this->withHmac()->getJson('/cms/api/v1/articles/draft-article');
+        $response = $this->withHmac()->getJson('/api/v1/articles/draft-article');
 
         // Assert
         $response->assertStatus(404);

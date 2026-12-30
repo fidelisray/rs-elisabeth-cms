@@ -78,7 +78,7 @@ class FeedbackCaseManagementTest extends TestCase
 
         $response = $this->call(
             'POST',
-            '/cms/api/v1/feedbacks',
+            '/api/v1/feedbacks',
             [],
             [],
             [],
@@ -119,7 +119,7 @@ class FeedbackCaseManagementTest extends TestCase
         ], JSON_THROW_ON_ERROR);
 
         $sigNorm = base64_encode(hash_hmac('sha256', $timestamp.'TESTING-APP'.$normalizedPayload, 'TESTING-SECRET-12345', true));
-        $normResponse = $this->call('POST', '/cms/api/v1/feedbacks', [], [], [], [
+        $normResponse = $this->call('POST', '/api/v1/feedbacks', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
             'HTTP_X_CONS_ID' => 'TESTING-APP',
@@ -142,7 +142,7 @@ class FeedbackCaseManagementTest extends TestCase
         ], JSON_THROW_ON_ERROR);
 
         $sigAttack = base64_encode(hash_hmac('sha256', $timestamp.'TESTING-APP'.$attackPayload, 'TESTING-SECRET-12345', true));
-        $this->call('POST', '/cms/api/v1/feedbacks', [], [], [], [
+        $this->call('POST', '/api/v1/feedbacks', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
             'HTTP_X_CONS_ID' => 'TESTING-APP',

@@ -147,7 +147,7 @@ class SiteThemeTest extends TestCase
             ->assertHasNoFormErrors();
 
         $this->withHmac()
-            ->getJson('/cms/api/v1/site-theme')
+            ->getJson('/api/v1/site-theme')
             ->assertOk()
             ->assertJsonPath('data.theme_key', SiteThemePreset::Ramadan->value)
             ->assertJsonPath('data.campaign_version', 'ramadan-2027-v1');
@@ -323,7 +323,7 @@ class SiteThemeTest extends TestCase
             $this->assertNotSame('', $token);
 
             $response = $this->withHmac()
-                ->getJson("/cms/api/v1/preview/site_themes/{$record->id}?token=".urlencode($token).'&lang=id');
+                ->getJson("/api/v1/preview/site_themes/{$record->id}?token=".urlencode($token).'&lang=id');
 
             $response->assertOk()
                 ->assertHeader('Cache-Control', 'no-store, private')
@@ -336,14 +336,14 @@ class SiteThemeTest extends TestCase
 
         // Failure modes: invalid token (403) and missing HMAC (401)
         $this->withHmac()
-            ->getJson("/cms/api/v1/preview/site_themes/{$draftTheme->id}?token=invalid.token")
+            ->getJson("/api/v1/preview/site_themes/{$draftTheme->id}?token=invalid.token")
             ->assertForbidden();
 
         $signed = $service->signDraftToken('site_themes', $draftTheme->id, 'id', $now);
         $this->assertNotNull($signed);
 
         $this->flushHeaders()
-            ->getJson("/cms/api/v1/preview/site_themes/{$draftTheme->id}?token=".urlencode($signed['token']))
+            ->getJson("/api/v1/preview/site_themes/{$draftTheme->id}?token=".urlencode($signed['token']))
             ->assertUnauthorized();
     }
 

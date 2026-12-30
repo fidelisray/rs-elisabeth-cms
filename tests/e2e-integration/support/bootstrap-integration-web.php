@@ -82,7 +82,7 @@ if (Artisan::call('migrate:fresh', ['--force' => true]) !== 0) {
 
 // Tanamkan data jadwal MedInfras deterministik ke cache SQLite terisolasi milik WEB
 // agar /dokter berjalan tanpa akses SIMRS eksternal, sementara profil & status is_active
-// tetap 100% ditarik live dari API CMS (http://127.0.0.1:8011/cms/api/v1/doctors).
+// tetap 100% ditarik live dari API CMS (http://127.0.0.1:8011/api/v1/doctors).
 $specialties = [
     (object) ['Code' => 'KSM-01', 'Name' => 'PENYAKIT DALAM'],
     (object) ['Code' => 'KSM-02', 'Name' => 'JANTUNG DAN PEMBULUH DARAH'],

@@ -217,7 +217,7 @@ export function buildIsolatedWebEnv(config: IntegrationConfig): Record<string, s
         RS_API_ENABLED: 'false',
         BOOTSTRAP_EXTERNAL_WARMUP: 'false',
         BOOTSTRAP_GLOSSARY_WARMUP: 'false',
-        CMS_API_BASE_URL: `${config.cmsBaseURL}/cms/api/v1`,
+        CMS_API_BASE_URL: `${config.cmsBaseURL}/api/v1`,
         CMS_API_CONSID_WEB: config.apiConsId,
         CMS_API_SECRET_WEB: config.apiSecret,
         CMS_API_TIMEOUT: '10',

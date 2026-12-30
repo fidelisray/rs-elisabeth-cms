@@ -126,7 +126,7 @@ class VerifyCmsHmacSignature
         }
 
         $isUploadRoute = $request->routeIs('cms.api.*.forms.uploads')
-            || ($request->route() === null && $request->is('cms/api/v*/forms/*/uploads'));
+            || ($request->route() === null && $request->is('api/v*/forms/*/uploads'));
 
         if (! $isUploadRoute) {
             return false;

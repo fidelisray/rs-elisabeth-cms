@@ -52,7 +52,7 @@ class PoliReferenceApiTest extends TestCase
 
     public function test_endpoint_requires_valid_hmac_signature(): void
     {
-        $this->getJson('/cms/api/v1/poli-references')->assertUnauthorized();
+        $this->getJson('/api/v1/poli-references')->assertUnauthorized();
     }
 
     public function test_endpoint_returns_all_and_active_only_poli_references_with_meta_and_invalidates_cache(): void
@@ -70,7 +70,7 @@ class PoliReferenceApiTest extends TestCase
         ]);
 
         $this->withHeaders($this->hmacHeaders())
-            ->getJson('/cms/api/v1/poli-references')
+            ->getJson('/api/v1/poli-references')
             ->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.code', 'PL-02')
@@ -82,7 +82,7 @@ class PoliReferenceApiTest extends TestCase
             ->assertJsonPath('meta.inactive_count', 1);
 
         $this->withHeaders($this->hmacHeaders())
-            ->getJson('/cms/api/v1/poli-references?active_only=1')
+            ->getJson('/api/v1/poli-references?active_only=1')
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.code', 'PL-02')
@@ -98,14 +98,14 @@ class PoliReferenceApiTest extends TestCase
         ]);
 
         $this->withHeaders($this->hmacHeaders())
-            ->getJson('/cms/api/v1/poli-references')
+            ->getJson('/api/v1/poli-references')
             ->assertOk()
             ->assertJsonCount(2, 'data');
 
         ApiCacheInvalidator::forgetForModule('poli_references');
 
         $this->withHeaders($this->hmacHeaders())
-            ->getJson('/cms/api/v1/poli-references')
+            ->getJson('/api/v1/poli-references')
             ->assertOk()
             ->assertJsonCount(3, 'data')
             ->assertJsonPath('data.0.code', 'PL-01')
@@ -117,7 +117,7 @@ class PoliReferenceApiTest extends TestCase
     public function test_endpoint_exposes_meta_source_for_empty_single_and_mixed_mirror(): void
     {
         $this->withHeaders($this->hmacHeaders())
-            ->getJson('/cms/api/v1/poli-references')
+            ->getJson('/api/v1/poli-references')
             ->assertOk()
             ->assertJsonPath('meta.total', 0)
             ->assertJsonPath('meta.source', null);
@@ -131,7 +131,7 @@ class PoliReferenceApiTest extends TestCase
         ApiCacheInvalidator::forgetForModule('poli_references');
 
         $this->withHeaders($this->hmacHeaders())
-            ->getJson('/cms/api/v1/poli-references')
+            ->getJson('/api/v1/poli-references')
             ->assertOk()
             ->assertJsonPath('meta.source', 'manual_json_import');
 
@@ -144,7 +144,7 @@ class PoliReferenceApiTest extends TestCase
         ApiCacheInvalidator::forgetForModule('poli_references');
 
         $this->withHeaders($this->hmacHeaders())
-            ->getJson('/cms/api/v1/poli-references')
+            ->getJson('/api/v1/poli-references')
             ->assertOk()
             ->assertJsonPath('meta.source', 'mixed');
     }
@@ -183,7 +183,7 @@ class PoliReferenceApiTest extends TestCase
             app(PoliReferenceSyncService::class)->syncFromSqlServer('schedule');
 
             $this->withHeaders($this->hmacHeaders())
-                ->getJson('/cms/api/v1/poli-references')
+                ->getJson('/api/v1/poli-references')
                 ->assertOk()
                 ->assertJsonPath('meta.synced_at', '2026-12-28T10:00:00+07:00')
                 ->assertJsonPath('meta.source', 'ref_poli_online');
@@ -199,7 +199,7 @@ class PoliReferenceApiTest extends TestCase
             Queue::assertNothingPushed();
 
             $this->withHeaders($this->hmacHeaders())
-                ->getJson('/cms/api/v1/poli-references')
+                ->getJson('/api/v1/poli-references')
                 ->assertOk()
                 ->assertJsonPath('meta.synced_at', '2026-12-28T11:00:00+07:00');
         } finally {

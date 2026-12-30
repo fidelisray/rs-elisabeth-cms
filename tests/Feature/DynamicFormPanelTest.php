@@ -1404,7 +1404,7 @@ class DynamicFormPanelTest extends TestCase
         Livewire::test(ListDynamicForms::class)
             ->assertSee('/forms/'.$publishedListed->public_token)
             ->assertSee('/forms/'.$closedUnlisted->public_token)
-            ->assertDontSee('/cms/api/v1/forms/')
+            ->assertDontSee('/api/v1/forms/')
             ->assertDontSee('/formulir/')
             ->assertCanRenderTableColumn('title')
             ->assertCanRenderTableColumn('status')

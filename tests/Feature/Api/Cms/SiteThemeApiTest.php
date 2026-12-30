@@ -29,7 +29,7 @@ class SiteThemeApiTest extends TestCase
 
     public function test_site_theme_endpoint_requires_valid_hmac_signature(): void
     {
-        $this->getJson('/cms/api/v1/site-theme')
+        $this->getJson('/api/v1/site-theme')
             ->assertUnauthorized();
     }
 
@@ -48,7 +48,7 @@ class SiteThemeApiTest extends TestCase
             'name' => 'Natal 2026 Terjadwal',
         ]);
 
-        $response = $this->withHmac()->getJson('/cms/api/v1/site-theme');
+        $response = $this->withHmac()->getJson('/api/v1/site-theme');
 
         $response->assertOk()
             ->assertJsonPath('success', true)
@@ -79,7 +79,7 @@ class SiteThemeApiTest extends TestCase
                 'greeting_frequency_hours' => 48,
             ]);
 
-        $response = $this->withHmac()->getJson('/cms/api/v1/site-theme');
+        $response = $this->withHmac()->getJson('/api/v1/site-theme');
 
         $response->assertOk()
             ->assertJsonPath('success', true)
@@ -122,7 +122,7 @@ class SiteThemeApiTest extends TestCase
 
         // Warm cache while active
         $this->withHmac()
-            ->getJson('/cms/api/v1/site-theme')
+            ->getJson('/api/v1/site-theme')
             ->assertOk()
             ->assertJsonPath('data.campaign_version', 'christmas-2026-v1');
 
@@ -130,7 +130,7 @@ class SiteThemeApiTest extends TestCase
         $theme->update(['campaign_version' => 'christmas-2026-v2']);
 
         $this->withHmac()
-            ->getJson('/cms/api/v1/site-theme')
+            ->getJson('/api/v1/site-theme')
             ->assertOk()
             ->assertJsonPath('data.campaign_version', 'christmas-2026-v2');
 
@@ -138,7 +138,7 @@ class SiteThemeApiTest extends TestCase
         $this->travelTo($endsAt->copy()->addSecond());
 
         $this->withHmac()
-            ->getJson('/cms/api/v1/site-theme')
+            ->getJson('/api/v1/site-theme')
             ->assertOk()
             ->assertJsonPath('data', null)
             ->assertJsonPath('meta.next_transition_at', null);
@@ -153,7 +153,7 @@ class SiteThemeApiTest extends TestCase
         SiteTheme::factory()->create(['is_active' => false]);
 
         $this->withHmac()
-            ->getJson('/cms/api/v1/site-theme')
+            ->getJson('/api/v1/site-theme')
             ->assertOk()
             ->assertJsonPath('data', null)
             ->assertJsonPath('meta.next_transition_at', null);

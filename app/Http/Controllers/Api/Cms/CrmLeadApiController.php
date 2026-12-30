@@ -21,13 +21,13 @@ use Illuminate\Support\Str;
 use OpenApi\Attributes as OA;
 
 /**
- * Endpoint additive POST /cms/api/v1/leads untuk menangkap permintaan informasi & prospek pasien
+ * Endpoint additive POST /api/v1/leads untuk menangkap permintaan informasi & prospek pasien
  * dari website publik rs-elisabeth-web (Promo, Layanan, Kamar Rawat Inap, atau Umum).
  */
 class CrmLeadApiController extends Controller
 {
     #[OA\Post(
-        path: '/cms/api/v1/leads',
+        path: '/api/v1/leads',
         summary: 'Submit a patient inquiry or marketing lead',
         security: [['HmacAuth' => []]],
         tags: ['CrmLeads'],

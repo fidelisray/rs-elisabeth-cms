@@ -19,7 +19,7 @@ class FeedbackApiController extends Controller
      * Data pribadi tidak dicatat ke log. Respons hanya memuat nomor tiket.
      */
     #[OA\Post(
-        path: '/cms/api/v1/feedbacks',
+        path: '/api/v1/feedbacks',
         summary: 'Submit patient feedback or complaint',
         security: [['HmacAuth' => []]],
         tags: ['Feedbacks'],

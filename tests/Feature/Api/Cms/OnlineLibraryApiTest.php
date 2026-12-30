@@ -13,7 +13,7 @@ class OnlineLibraryApiTest extends TestCase
 
     public function test_api_returns_401_without_hmac_headers(): void
     {
-        $response = $this->getJson('/cms/api/v1/online-libraries');
+        $response = $this->getJson('/api/v1/online-libraries');
         $response->assertStatus(401);
     }
 
@@ -28,7 +28,7 @@ class OnlineLibraryApiTest extends TestCase
             'is_published' => true,
         ]);
 
-        $response = $this->withHmac()->getJson('/cms/api/v1/online-libraries');
+        $response = $this->withHmac()->getJson('/api/v1/online-libraries');
         $response->assertStatus(200)
             ->assertJsonPath('data.0.title', 'Buku Panduan Pasien')
             ->assertJsonPath('data.0.category', 'Edukasi');
@@ -45,7 +45,7 @@ class OnlineLibraryApiTest extends TestCase
             'is_published' => true,
         ]);
 
-        $response = $this->withHmac()->getJson('/cms/api/v1/online-libraries?lang=en');
+        $response = $this->withHmac()->getJson('/api/v1/online-libraries?lang=en');
         $response->assertStatus(200)
             ->assertJsonPath('data.0.title', 'Patient Guide Book')
             ->assertJsonPath('data.0.category', 'Education');
@@ -60,7 +60,7 @@ class OnlineLibraryApiTest extends TestCase
             'is_published' => true,
         ]);
 
-        $response = $this->withHmac()->getJson('/cms/api/v1/online-libraries/laporan-tahunan-2025');
+        $response = $this->withHmac()->getJson('/api/v1/online-libraries/laporan-tahunan-2025');
         $response->assertStatus(200)->assertJsonPath('data.title', 'Laporan Tahunan 2025');
     }
 }

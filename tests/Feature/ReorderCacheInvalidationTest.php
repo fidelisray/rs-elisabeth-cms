@@ -126,7 +126,7 @@ class ReorderCacheInvalidationTest extends TestCase
         $this->actAsReorderer();
         [$a, $b] = $this->banners();
 
-        $this->assertSame(['A', 'B'], $this->apiOrder('/cms/api/v1/banner-promotions'));
+        $this->assertSame(['A', 'B'], $this->apiOrder('/api/v1/banner-promotions'));
 
         // Drag-and-drop: B dipindah ke posisi pertama (query massal, tanpa event model).
         Livewire::test(ListBannerPromotions::class)
@@ -134,7 +134,7 @@ class ReorderCacheInvalidationTest extends TestCase
 
         $this->assertSame(
             ['B', 'A'],
-            $this->apiOrder('/cms/api/v1/banner-promotions'),
+            $this->apiOrder('/api/v1/banner-promotions'),
             'API harus langsung menampilkan urutan baru, bukan menunggu cache 6 jam habis.'
         );
     }
@@ -159,7 +159,7 @@ class ReorderCacheInvalidationTest extends TestCase
             FacilityService::create(['name' => ['id' => 'F2', 'en' => 'F2 EN'], 'slug' => ['id' => 'f2', 'en' => 'f2-en'], 'short_description' => ['id' => 'Tag', 'en' => 'Tag EN'], 'description' => ['id' => 'd', 'en' => 'd EN'], 'is_active' => true, 'sort_order' => 2]),
         ]);
 
-        $this->assertSame(['F1', 'F2'], collect($this->withHmac()->getJson('/cms/api/v1/facilities')->json('data'))->pluck('name')->all());
+        $this->assertSame(['F1', 'F2'], collect($this->withHmac()->getJson('/api/v1/facilities')->json('data'))->pluck('name')->all());
         $this->assertTrue(Cache::has('rs_web_cms_api_facility_services_id'));
 
         Bus::fake();
@@ -177,7 +177,7 @@ class ReorderCacheInvalidationTest extends TestCase
             RoomFacility::create(['name' => ['id' => 'R2', 'en' => 'R2 EN'], 'slug' => ['id' => 'r2', 'en' => 'r2-en'], 'tagline' => ['id' => 'Tag', 'en' => 'Tag EN'], 'description' => ['id' => 'Desc', 'en' => 'Desc EN'], 'is_active' => true, 'sort_order' => 2]),
         ]);
 
-        $this->assertSame(['R1', 'R2'], collect($this->withHmac()->getJson('/cms/api/v1/room-facilities')->json('data'))->pluck('name')->all());
+        $this->assertSame(['R1', 'R2'], collect($this->withHmac()->getJson('/api/v1/room-facilities')->json('data'))->pluck('name')->all());
         $this->assertTrue(Cache::has('rs_web_cms_api_room_facilities_id'));
 
         Bus::fake();

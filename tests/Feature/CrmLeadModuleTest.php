@@ -82,7 +82,7 @@ class CrmLeadModuleTest extends TestCase
         ];
 
         $rawBody = json_encode($payload, JSON_THROW_ON_ERROR);
-        $response = $this->signedRawPost('/cms/api/v1/leads', $rawBody);
+        $response = $this->signedRawPost('/api/v1/leads', $rawBody);
 
         $response->assertCreated()
             ->assertJsonPath('success', true)
@@ -114,14 +114,14 @@ class CrmLeadModuleTest extends TestCase
 
         // Honeypot terisi -> 422
         $spamBody = json_encode(array_merge($payload, ['hp_website' => 'https://bot.spam']), JSON_THROW_ON_ERROR);
-        $this->signedRawPost('/cms/api/v1/leads', $spamBody)->assertStatus(422);
+        $this->signedRawPost('/api/v1/leads', $spamBody)->assertStatus(422);
 
         // source_id tidak ditemukan -> 422
         $badSourceBody = json_encode(array_merge($payload, ['source_id' => 999999]), JSON_THROW_ON_ERROR);
-        $this->signedRawPost('/cms/api/v1/leads', $badSourceBody)->assertStatus(422);
+        $this->signedRawPost('/api/v1/leads', $badSourceBody)->assertStatus(422);
 
         // Tanpa HMAC -> 401
-        $this->flushHeaders()->postJson('/cms/api/v1/leads', $payload)->assertStatus(401);
+        $this->flushHeaders()->postJson('/api/v1/leads', $payload)->assertStatus(401);
     }
 
     public function test_public_leads_api_normalizes_phone_and_email_and_rejects_sqli_payloads(): void
@@ -134,7 +134,7 @@ class CrmLeadModuleTest extends TestCase
             'source_type' => CrmLeadSourceType::General->value,
         ], JSON_THROW_ON_ERROR);
 
-        $this->signedRawPost('/cms/api/v1/leads', $validBody)->assertCreated();
+        $this->signedRawPost('/api/v1/leads', $validBody)->assertCreated();
 
         $stored = CrmLead::query()->latest('id')->firstOrFail();
         $this->assertSame('dr. Siti Nur-Aini, Sp.PD', $stored->full_name);
@@ -152,7 +152,7 @@ class CrmLeadModuleTest extends TestCase
             'utm_source' => "' UNION SELECT * FROM users --",
         ], JSON_THROW_ON_ERROR);
 
-        $this->signedRawPost('/cms/api/v1/leads', $sqliBody)
+        $this->signedRawPost('/api/v1/leads', $sqliBody)
             ->assertStatus(422)
             ->assertJsonValidationErrors(['full_name', 'phone_number', 'email', 'message', 'utm_source']);
 
@@ -164,7 +164,7 @@ class CrmLeadModuleTest extends TestCase
     {
         $message = 'Mohon info; select doctors only? Kamar "Lukas" #12 tersedia?';
 
-        $this->signedRawPost('/cms/api/v1/leads', json_encode([
+        $this->signedRawPost('/api/v1/leads', json_encode([
             'full_name' => 'Siti Aminah',
             'phone_number' => '(024) 8310076',
             'message' => $message,
@@ -330,10 +330,10 @@ class CrmLeadModuleTest extends TestCase
             'sort_order' => 0,
         ]);
 
-        // GET /cms/api/v1/lead-topics (ID)
+        // GET /api/v1/lead-topics (ID)
         $this->withHmac()
             ->withHeader('Accept-Language', 'id')
-            ->getJson('/cms/api/v1/lead-topics')
+            ->getJson('/api/v1/lead-topics')
             ->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.id', $topicA->id)
@@ -341,15 +341,15 @@ class CrmLeadModuleTest extends TestCase
             ->assertJsonPath('data.1.id', $topicB->id)
             ->assertJsonPath('data.1.name', 'BPJS & Asuransi');
 
-        // GET /cms/api/v1/lead-topics (EN)
+        // GET /api/v1/lead-topics (EN)
         $this->withHmac()
             ->withHeader('Accept-Language', 'en')
-            ->getJson('/cms/api/v1/lead-topics')
+            ->getJson('/api/v1/lead-topics')
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Doctor Schedule')
             ->assertJsonPath('data.1.name', 'BPJS & Insurance');
 
-        // POST /cms/api/v1/leads dengan source_type=general & lead_topic_id valid
+        // POST /api/v1/leads dengan source_type=general & lead_topic_id valid
         $payloadValid = json_encode([
             'full_name' => 'Budi Santoso',
             'phone_number' => '081234567890',
@@ -357,7 +357,7 @@ class CrmLeadModuleTest extends TestCase
             'source_type' => 'general',
             'lead_topic_id' => $topicB->id,
         ], JSON_THROW_ON_ERROR);
-        $this->signedRawPost('/cms/api/v1/leads', $payloadValid)
+        $this->signedRawPost('/api/v1/leads', $payloadValid)
             ->assertCreated()
             ->assertJsonPath('success', true);
 
@@ -366,7 +366,7 @@ class CrmLeadModuleTest extends TestCase
         $this->assertSame('BPJS & Asuransi', $lead->source_title_snapshot);
         $this->assertStringContainsString(rawurlencode('BPJS & Asuransi'), (string) $lead->whatsappUrl());
 
-        // POST /cms/api/v1/leads dengan lead_topic_id nonaktif ditolak 422
+        // POST /api/v1/leads dengan lead_topic_id nonaktif ditolak 422
         $payloadInactive = json_encode([
             'full_name' => 'Budi Santoso',
             'phone_number' => '081234567890',
@@ -374,18 +374,18 @@ class CrmLeadModuleTest extends TestCase
             'source_type' => 'general',
             'lead_topic_id' => $inactiveTopic->id,
         ], JSON_THROW_ON_ERROR);
-        $this->signedRawPost('/cms/api/v1/leads', $payloadInactive)
+        $this->signedRawPost('/api/v1/leads', $payloadInactive)
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['lead_topic_id']);
 
-        // POST /cms/api/v1/leads dengan source_type=general tanpa lead_topic_id tetap backwards-compatible
+        // POST /api/v1/leads dengan source_type=general tanpa lead_topic_id tetap backwards-compatible
         $payloadGeneral = json_encode([
             'full_name' => 'Siti Aminah',
             'phone_number' => '081234567891',
             'message' => 'Mohon informasi jam besuk umum.',
             'source_type' => 'general',
         ], JSON_THROW_ON_ERROR);
-        $this->signedRawPost('/cms/api/v1/leads', $payloadGeneral)
+        $this->signedRawPost('/api/v1/leads', $payloadGeneral)
             ->assertCreated();
 
         $generalLead = CrmLead::query()->latest('id')->firstOrFail();
@@ -553,7 +553,7 @@ class CrmLeadModuleTest extends TestCase
     {
         // Ketiganya menunjuk saat yang sama: 2026-09-01 01:30:00 WIB.
         foreach (['2026-08-31T18:30:00Z', '2026-09-01T01:30:00+07:00', '2026-09-01 01:30:00'] as $submittedAt) {
-            $this->signedRawPost('/cms/api/v1/leads', json_encode([
+            $this->signedRawPost('/api/v1/leads', json_encode([
                 'full_name' => 'Pengirim Uji',
                 'phone_number' => '081234567890',
                 'message' => 'Mohon info jadwal layanan.',

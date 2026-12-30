@@ -15,7 +15,7 @@ use OpenApi\Attributes as OA;
 class CrmLeadTopicApiController extends Controller
 {
     #[OA\Get(
-        path: '/cms/api/v1/lead-topics',
+        path: '/api/v1/lead-topics',
         summary: 'Get active CRM lead topics for general inquiry form',
         security: [['HmacAuth' => []]],
         tags: ['CrmLeads'],

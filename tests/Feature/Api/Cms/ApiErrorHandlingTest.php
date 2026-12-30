@@ -30,7 +30,7 @@ class ApiErrorHandlingTest extends TestCase
 
     public function test_wrong_method_returns_405_not_500(): void
     {
-        $response = $this->withHmac()->postJson('/cms/api/v1/news');
+        $response = $this->withHmac()->postJson('/api/v1/news');
 
         $this->assertEnvelope($response, 405);
     }
@@ -47,14 +47,14 @@ class ApiErrorHandlingTest extends TestCase
 
     public function test_unknown_endpoint_returns_404(): void
     {
-        $response = $this->withHmac()->getJson('/cms/api/v1/tidak-ada');
+        $response = $this->withHmac()->getJson('/api/v1/tidak-ada');
 
         $this->assertEnvelope($response, 404);
     }
 
     public function test_missing_model_returns_404(): void
     {
-        $response = $this->withHmac()->getJson('/cms/api/v1/news/slug-tidak-ada');
+        $response = $this->withHmac()->getJson('/api/v1/news/slug-tidak-ada');
 
         $this->assertEnvelope($response, 404);
     }
@@ -120,14 +120,14 @@ class ApiErrorHandlingTest extends TestCase
 
     public function test_hmac_failure_still_returns_401_envelope(): void
     {
-        $response = $this->getJson('/cms/api/v1/news');
+        $response = $this->getJson('/api/v1/news');
 
         $this->assertEnvelope($response, 401);
     }
 
     public function test_manual_error_responses_include_null_errors_key_and_preserve_messages(): void
     {
-        $this->withHmac()->getJson('/cms/api/v1/articles/slug-tidak-ada')
+        $this->withHmac()->getJson('/api/v1/articles/slug-tidak-ada')
             ->assertStatus(404)
             ->assertJsonPath('success', false)
             ->assertJsonPath('status_code', 404)
@@ -135,7 +135,7 @@ class ApiErrorHandlingTest extends TestCase
             ->assertJsonPath('errors', null)
             ->assertJsonStructure(['success', 'status_code', 'message', 'errors']);
 
-        $this->withHmac()->getJson('/cms/api/v1/promotions/slug-tidak-ada')
+        $this->withHmac()->getJson('/api/v1/promotions/slug-tidak-ada')
             ->assertStatus(404)
             ->assertJsonPath('success', false)
             ->assertJsonPath('status_code', 404)
@@ -143,7 +143,7 @@ class ApiErrorHandlingTest extends TestCase
             ->assertJsonPath('errors', null)
             ->assertJsonStructure(['success', 'status_code', 'message', 'errors']);
 
-        $this->withHmac()->getJson('/cms/api/v1/preview/unknown_module/1?token=invalid')
+        $this->withHmac()->getJson('/api/v1/preview/unknown_module/1?token=invalid')
             ->assertStatus(404)
             ->assertJsonPath('success', false)
             ->assertJsonPath('status_code', 404)
@@ -152,7 +152,7 @@ class ApiErrorHandlingTest extends TestCase
             ->assertJsonStructure(['success', 'status_code', 'message', 'errors']);
 
         config(['web_frontend.preview_secret' => 'test-preview-secret']);
-        $this->withHmac()->getJson('/cms/api/v1/preview/news/1?token=tampered.token')
+        $this->withHmac()->getJson('/api/v1/preview/news/1?token=tampered.token')
             ->assertStatus(403)
             ->assertJsonPath('success', false)
             ->assertJsonPath('status_code', 403)
@@ -161,7 +161,7 @@ class ApiErrorHandlingTest extends TestCase
             ->assertJsonStructure(['success', 'status_code', 'message', 'errors']);
 
         $signed = app(ContentPreviewService::class)->signDraftToken('news', 999999, 'id');
-        $this->withHmac()->getJson('/cms/api/v1/preview/news/999999?token='.urlencode($signed['token']))
+        $this->withHmac()->getJson('/api/v1/preview/news/999999?token='.urlencode($signed['token']))
             ->assertStatus(404)
             ->assertJsonPath('success', false)
             ->assertJsonPath('status_code', 404)
@@ -191,13 +191,13 @@ class ApiErrorHandlingTest extends TestCase
         $form->update(['published_version_id' => $version->id]);
 
         $paths = [
-            '/cms/api/v1/news',
-            '/cms/api/v1/doctors',
-            '/cms/api/v1/banner-promotions',
-            '/cms/api/v1/lead-topics',
-            '/cms/api/v1/poli-references',
-            '/cms/api/v1/forms',
-            '/cms/api/v1/forms/'.$form->public_token,
+            '/api/v1/news',
+            '/api/v1/doctors',
+            '/api/v1/banner-promotions',
+            '/api/v1/lead-topics',
+            '/api/v1/poli-references',
+            '/api/v1/forms',
+            '/api/v1/forms/'.$form->public_token,
         ];
 
         foreach ($paths as $path) {
@@ -212,8 +212,9 @@ class ApiErrorHandlingTest extends TestCase
 
     public function test_legacy_api_prefix_returns_404_json_and_cms_admin_path_is_isolated(): void
     {
-        $legacy = $this->withHmac()->getJson('/api/v1/cms/news');
-        $this->assertEnvelope($legacy, 404);
+        foreach (['/cms/api/v1/news', '/api/v1/cms/news'] as $legacyPath) {
+            $this->assertEnvelope($this->withHmac()->getJson($legacyPath), 404);
+        }
 
         $this->get('/cms/admin')->assertNotFound();
         $this->get('/cms/admin/login')->assertNotFound();

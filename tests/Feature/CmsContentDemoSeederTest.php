@@ -126,38 +126,38 @@ class CmsContentDemoSeederTest extends TestCase
         $this->assertSame(4, $feedbackSummary['summary']['status_counts'][FeedbackTicketStatus::Diproses->value]);
         $this->assertSame(5, $feedbackSummary['summary']['status_counts'][FeedbackTicketStatus::Selesai->value]);
 
-        // 5. Verifikasi kontrak publik /cms/api/v1/* (hanya konten aktif/live yang muncul pada ID dan EN)
+        // 5. Verifikasi kontrak publik /api/v1/* (hanya konten aktif/live yang muncul pada ID dan EN)
         foreach (['id', 'en'] as $locale) {
-            $this->withHmac()->getJson("/cms/api/v1/banner-promotions?lang={$locale}")
+            $this->withHmac()->getJson("/api/v1/banner-promotions?lang={$locale}")
                 ->assertOk()
                 ->assertJsonCount(4, 'data');
 
-            $this->withHmac()->getJson("/cms/api/v1/articles?lang={$locale}&per_page=20")
+            $this->withHmac()->getJson("/api/v1/articles?lang={$locale}&per_page=20")
                 ->assertOk()
                 ->assertJsonCount(6, 'data');
 
-            $this->withHmac()->getJson("/cms/api/v1/news?lang={$locale}&per_page=20")
+            $this->withHmac()->getJson("/api/v1/news?lang={$locale}&per_page=20")
                 ->assertOk()
                 ->assertJsonCount(6, 'data');
 
-            $this->withHmac()->getJson("/cms/api/v1/promotions?lang={$locale}&per_page=20")
+            $this->withHmac()->getJson("/api/v1/promotions?lang={$locale}&per_page=20")
                 ->assertOk()
                 ->assertJsonCount(5, 'data');
 
-            $this->withHmac()->getJson("/cms/api/v1/facilities?lang={$locale}")
+            $this->withHmac()->getJson("/api/v1/facilities?lang={$locale}")
                 ->assertOk()
                 ->assertJsonCount(6, 'data');
 
-            $this->withHmac()->getJson("/cms/api/v1/room-facilities?lang={$locale}")
+            $this->withHmac()->getJson("/api/v1/room-facilities?lang={$locale}")
                 ->assertOk()
                 ->assertJsonCount(6, 'data');
 
-            $this->withHmac()->getJson("/cms/api/v1/online-libraries?lang={$locale}&per_page=20")
+            $this->withHmac()->getJson("/api/v1/online-libraries?lang={$locale}&per_page=20")
                 ->assertOk()
                 ->assertJsonCount(5, 'data');
         }
 
-        $this->withHmac()->getJson('/cms/api/v1/forms?lang=id')
+        $this->withHmac()->getJson('/api/v1/forms?lang=id')
             ->assertOk()
             ->assertJsonCount(2, 'data');
     }

@@ -37,7 +37,7 @@ class DynamicFormUploadApiController extends Controller
     ];
 
     #[OA\Post(
-        path: '/cms/api/v1/forms/{token}/uploads',
+        path: '/api/v1/forms/{token}/uploads',
         summary: 'Step-1 private file upload for a dynamic form field',
         security: [['HmacAuth' => []]],
         tags: ['DynamicForms'],

@@ -13,7 +13,7 @@ use OpenApi\Attributes as OA;
 class OnlineLibraryApiController extends Controller
 {
     #[OA\Get(
-        path: '/cms/api/v1/online-libraries',
+        path: '/api/v1/online-libraries',
         summary: 'Get list of online library documents',
         security: [['HmacAuth' => []]],
         tags: ['OnlineLibrary'],
@@ -39,7 +39,7 @@ class OnlineLibraryApiController extends Controller
     }
 
     #[OA\Get(
-        path: '/cms/api/v1/online-libraries/{identifier}',
+        path: '/api/v1/online-libraries/{identifier}',
         summary: 'Get online library document detail',
         security: [['HmacAuth' => []]],
         tags: ['OnlineLibrary'],

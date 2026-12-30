@@ -37,7 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
-        apiPrefix: 'cms/api',
+        apiPrefix: 'api',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -61,11 +61,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // Semua error pada request API (/cms/api/* dan legacy /api/*) dikembalikan sebagai JSON
+        // Semua error pada request API (/api/* dan prefix lama /cms/api/*) dikembalikan sebagai JSON
         // dengan format konsisten dan STATUS ASLINYA (404, 405, 401, 403, 429, 422, ...),
         // bukan dipaksa menjadi 500. Hanya error yang tidak terduga yang menjadi 500.
         $exceptions->render(function (Throwable $e, Request $request) {
-            if (! $request->is('cms/api/*', 'api/*')) {
+            if (! $request->is('api/*', 'cms/api/*')) {
                 return null;
             }
 

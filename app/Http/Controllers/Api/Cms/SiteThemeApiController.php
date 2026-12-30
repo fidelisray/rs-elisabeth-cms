@@ -19,7 +19,7 @@ class SiteThemeApiController extends Controller
     private const DEFAULT_CACHE_TTL_SECONDS = 1800;
 
     #[OA\Get(
-        path: '/cms/api/v1/site-theme',
+        path: '/api/v1/site-theme',
         summary: 'Get currently active site theme configuration',
         security: [['HmacAuth' => []]],
         tags: ['Site Theme'],

@@ -13,7 +13,7 @@ use OpenApi\Attributes as OA;
 class NewsApiController extends Controller
 {
     #[OA\Get(
-        path: '/cms/api/v1/news',
+        path: '/api/v1/news',
         summary: 'Get list of news',
         security: [['HmacAuth' => []]],
         tags: ['News'],
@@ -39,7 +39,7 @@ class NewsApiController extends Controller
     }
 
     #[OA\Get(
-        path: '/cms/api/v1/news/{slug}',
+        path: '/api/v1/news/{slug}',
         summary: 'Get news detail',
         security: [['HmacAuth' => []]],
         tags: ['News'],

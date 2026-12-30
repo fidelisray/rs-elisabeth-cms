@@ -79,7 +79,7 @@ class FeedbackQuestionnaireApiTest extends TestCase
 
     public function test_feedback_is_stored_and_returns_ticket_number(): void
     {
-        $response = $this->signedPost('/cms/api/v1/feedbacks', $this->feedbackPayload());
+        $response = $this->signedPost('/api/v1/feedbacks', $this->feedbackPayload());
 
         $response->assertStatus(201)->assertJsonPath('success', true);
         $ticket = $response->json('ticket_number');
@@ -94,7 +94,7 @@ class FeedbackQuestionnaireApiTest extends TestCase
 
     public function test_feedback_rejects_unknown_category(): void
     {
-        $response = $this->signedPost('/cms/api/v1/feedbacks', $this->feedbackPayload([
+        $response = $this->signedPost('/api/v1/feedbacks', $this->feedbackPayload([
             'categories' => ['Kategori Palsu'],
         ]));
 
@@ -104,7 +104,7 @@ class FeedbackQuestionnaireApiTest extends TestCase
 
     public function test_feedback_rejects_when_honeypot_is_filled(): void
     {
-        $response = $this->signedPost('/cms/api/v1/feedbacks', $this->feedbackPayload([
+        $response = $this->signedPost('/api/v1/feedbacks', $this->feedbackPayload([
             'hp_website' => 'bot',
         ]));
 
@@ -114,13 +114,13 @@ class FeedbackQuestionnaireApiTest extends TestCase
 
     public function test_feedback_normalizes_phone_number_and_requires_minimum_digits(): void
     {
-        $ok = $this->signedPost('/cms/api/v1/feedbacks', $this->feedbackPayload([
+        $ok = $this->signedPost('/api/v1/feedbacks', $this->feedbackPayload([
             'phone_number' => '0812-3456-7890',
         ]));
         $ok->assertStatus(201);
         $this->assertDatabaseHas('feedbacks', ['phone_number' => '081234567890']);
 
-        $bad = $this->signedPost('/cms/api/v1/feedbacks', $this->feedbackPayload([
+        $bad = $this->signedPost('/api/v1/feedbacks', $this->feedbackPayload([
             'phone_number' => '123',
         ]));
         $bad->assertStatus(422);
@@ -132,7 +132,7 @@ class FeedbackQuestionnaireApiTest extends TestCase
         $tampered = json_encode($this->feedbackPayload(['patient_name' => 'Orang Lain']), JSON_THROW_ON_ERROR);
 
         // Header ditandatangani untuk $original, body yang dikirim $tampered.
-        $response = $this->signedPost('/cms/api/v1/feedbacks', $this->feedbackPayload(), $tampered);
+        $response = $this->signedPost('/api/v1/feedbacks', $this->feedbackPayload(), $tampered);
 
         $response->assertStatus(401);
         $this->assertDatabaseCount('feedbacks', 0);
@@ -141,7 +141,7 @@ class FeedbackQuestionnaireApiTest extends TestCase
 
     public function test_feedback_is_rejected_without_valid_hmac(): void
     {
-        $response = $this->postJson('/cms/api/v1/feedbacks', $this->feedbackPayload());
+        $response = $this->postJson('/api/v1/feedbacks', $this->feedbackPayload());
 
         $response->assertStatus(401);
         $this->assertDatabaseCount('feedbacks', 0);
@@ -151,7 +151,7 @@ class FeedbackQuestionnaireApiTest extends TestCase
     {
         Log::spy();
 
-        $this->signedPost('/cms/api/v1/feedbacks', $this->feedbackPayload());
+        $this->signedPost('/api/v1/feedbacks', $this->feedbackPayload());
 
         Log::shouldNotHaveReceived('info', fn ($message) => str_contains((string) $message, 'Siti Aminah'));
         Log::shouldNotHaveReceived('error', fn ($message) => str_contains((string) $message, 'Siti Aminah'));
@@ -159,7 +159,7 @@ class FeedbackQuestionnaireApiTest extends TestCase
 
     public function test_questionnaire_igd_is_stored(): void
     {
-        $response = $this->signedPost('/cms/api/v1/questionnaires/igd', $this->questionnairePayload());
+        $response = $this->signedPost('/api/v1/questionnaires/igd', $this->questionnairePayload());
 
         $response->assertStatus(201)->assertJsonPath('success', true);
         $this->assertDatabaseHas('questionnaire_responses', [
@@ -170,8 +170,8 @@ class FeedbackQuestionnaireApiTest extends TestCase
 
     public function test_questionnaire_rawat_jalan_and_rawat_inap_use_url_format(): void
     {
-        $this->signedPost('/cms/api/v1/questionnaires/rawat-jalan', $this->questionnairePayload([], 'rawat-jalan'))->assertStatus(201);
-        $this->signedPost('/cms/api/v1/questionnaires/rawat-inap', $this->questionnairePayload([], 'rawat-inap'))->assertStatus(201);
+        $this->signedPost('/api/v1/questionnaires/rawat-jalan', $this->questionnairePayload([], 'rawat-jalan'))->assertStatus(201);
+        $this->signedPost('/api/v1/questionnaires/rawat-inap', $this->questionnairePayload([], 'rawat-inap'))->assertStatus(201);
 
         $this->assertDatabaseHas('questionnaire_responses', ['questionnaire_type' => 'rawat-jalan']);
         $this->assertDatabaseHas('questionnaire_responses', ['questionnaire_type' => 'rawat-inap']);
@@ -179,7 +179,7 @@ class FeedbackQuestionnaireApiTest extends TestCase
 
     public function test_questionnaire_rejects_unknown_type_in_url(): void
     {
-        $response = $this->signedPost('/cms/api/v1/questionnaires/rawat_jalan', $this->questionnairePayload());
+        $response = $this->signedPost('/api/v1/questionnaires/rawat_jalan', $this->questionnairePayload());
 
         $response->assertStatus(404);
         $this->assertDatabaseCount('questionnaire_responses', 0);
@@ -187,7 +187,7 @@ class FeedbackQuestionnaireApiTest extends TestCase
 
     public function test_questionnaire_rejects_body_type_mismatch(): void
     {
-        $response = $this->signedPost('/cms/api/v1/questionnaires/igd', $this->questionnairePayload([
+        $response = $this->signedPost('/api/v1/questionnaires/igd', $this->questionnairePayload([
             'questionnaire_type' => 'rawat-jalan',
         ]));
 
@@ -197,7 +197,7 @@ class FeedbackQuestionnaireApiTest extends TestCase
 
     public function test_questionnaire_rejects_unknown_rating_scale(): void
     {
-        $response = $this->signedPost('/cms/api/v1/questionnaires/igd', $this->questionnairePayload([
+        $response = $this->signedPost('/api/v1/questionnaires/igd', $this->questionnairePayload([
             'ratings' => ['q1' => 'Bagus Sekali'],
         ]));
 
@@ -213,7 +213,7 @@ class FeedbackQuestionnaireApiTest extends TestCase
             [...$this->questionnairePayload()['ratings'], 'unknown_question' => 'Puas'],
             [...$this->questionnairePayload()['ratings'], 'speed_triage_arrival' => 'Setuju'],
         ] as $ratings) {
-            $this->signedPost('/cms/api/v1/questionnaires/igd', $this->questionnairePayload(['ratings' => $ratings]))
+            $this->signedPost('/api/v1/questionnaires/igd', $this->questionnairePayload(['ratings' => $ratings]))
                 ->assertUnprocessable();
         }
         $this->assertDatabaseCount('questionnaire_responses', 0);
@@ -221,17 +221,17 @@ class FeedbackQuestionnaireApiTest extends TestCase
 
     public function test_outpatient_suggestions_are_required_and_long_comments_match_frontend_limit(): void
     {
-        $this->signedPost('/cms/api/v1/questionnaires/rawat-jalan', $this->questionnairePayload(['suggestions' => null], 'rawat-jalan'))
+        $this->signedPost('/api/v1/questionnaires/rawat-jalan', $this->questionnairePayload(['suggestions' => null], 'rawat-jalan'))
             ->assertUnprocessable();
-        $this->signedPost('/cms/api/v1/questionnaires/igd', $this->questionnairePayload(['suggestions' => str_repeat('a', 3000)]))
+        $this->signedPost('/api/v1/questionnaires/igd', $this->questionnairePayload(['suggestions' => str_repeat('a', 3000)]))
             ->assertCreated();
-        $this->signedPost('/cms/api/v1/questionnaires/igd', $this->questionnairePayload(['suggestions' => 'a']))
+        $this->signedPost('/api/v1/questionnaires/igd', $this->questionnairePayload(['suggestions' => 'a']))
             ->assertCreated();
     }
 
     public function test_questionnaire_is_rejected_without_valid_hmac(): void
     {
-        $response = $this->postJson('/cms/api/v1/questionnaires/igd', $this->questionnairePayload());
+        $response = $this->postJson('/api/v1/questionnaires/igd', $this->questionnairePayload());
 
         $response->assertStatus(401);
         $this->assertDatabaseCount('questionnaire_responses', 0);
@@ -240,7 +240,7 @@ class FeedbackQuestionnaireApiTest extends TestCase
     public function test_get_requests_still_accept_legacy_signature_without_body(): void
     {
         // Klien GET lama: signature hanya timestamp.consId (body kosong). Tetap valid.
-        $this->withHmac()->getJson('/cms/api/v1/doctors')->assertStatus(200);
+        $this->withHmac()->getJson('/api/v1/doctors')->assertStatus(200);
     }
 
     public function test_models_use_soft_delete_and_hard_delete_guard(): void
@@ -256,9 +256,9 @@ class FeedbackQuestionnaireApiTest extends TestCase
 
     public function test_questionnaire_schema_endpoint_returns_all_45_items_and_13_dimensions(): void
     {
-        $this->getJson('/cms/api/v1/questionnaires/schema')->assertStatus(401);
+        $this->getJson('/api/v1/questionnaires/schema')->assertStatus(401);
 
-        $response = $this->withHmac()->getJson('/cms/api/v1/questionnaires/schema');
+        $response = $this->withHmac()->getJson('/api/v1/questionnaires/schema');
 
         $response->assertOk()
             ->assertJsonPath('success', true)
@@ -289,7 +289,7 @@ class FeedbackQuestionnaireApiTest extends TestCase
     public function test_questionnaire_accepts_web_public_source_and_normalizes_submitted_at_to_wib(): void
     {
         // 2026-08-31T18:30:00Z = 2026-09-01 01:30:00 WIB (cut-off bulan September).
-        $response = $this->signedPost('/cms/api/v1/questionnaires/rawat-jalan', $this->questionnairePayload([
+        $response = $this->signedPost('/api/v1/questionnaires/rawat-jalan', $this->questionnairePayload([
             'source' => 'web_public',
             'submitted_at' => '2026-08-31T18:30:00Z',
         ], 'rawat-jalan'));
@@ -305,7 +305,7 @@ class FeedbackQuestionnaireApiTest extends TestCase
     {
         // Ketiganya menunjuk saat yang sama: 2026-09-01 01:30:00 WIB.
         foreach (['2026-08-31T18:30:00Z', '2026-09-01T01:30:00+07:00', '2026-09-01 01:30:00'] as $submittedAt) {
-            $this->signedPost('/cms/api/v1/feedbacks', $this->feedbackPayload(['submitted_at' => $submittedAt]))
+            $this->signedPost('/api/v1/feedbacks', $this->feedbackPayload(['submitted_at' => $submittedAt]))
                 ->assertCreated();
 
             $stored = Feedback::query()->latest('id')->firstOrFail();

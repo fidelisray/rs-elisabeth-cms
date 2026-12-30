@@ -26,7 +26,7 @@ class ContentPreviewApiController extends Controller
     ) {}
 
     #[OA\Get(
-        path: '/cms/api/v1/preview/{module}/{id}',
+        path: '/api/v1/preview/{module}/{id}',
         summary: 'Preview draft or scheduled content with a signed HMAC token',
         security: [['HmacAuth' => []]],
         tags: ['Preview'],

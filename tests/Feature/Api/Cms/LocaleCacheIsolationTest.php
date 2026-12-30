@@ -92,7 +92,7 @@ class LocaleCacheIsolationTest extends TestCase
 
     private function requestList(string $path, string $locale, string $suffix = '')
     {
-        return $this->withHmac()->getJson('/cms/api/v1/'.$path.'?lang='.$locale.$suffix)
+        return $this->withHmac()->getJson('/api/v1/'.$path.'?lang='.$locale.$suffix)
             ->assertOk()->assertHeader('Content-Language', $locale);
     }
 
@@ -174,7 +174,7 @@ class LocaleCacheIsolationTest extends TestCase
         ]);
 
         foreach (['id', 'en'] as $locale) {
-            $page1 = $this->withHmac()->getJson('http://first.example.test/cms/api/v1/'.$path.'?lang='.$locale)->assertOk();
+            $page1 = $this->withHmac()->getJson('http://first.example.test/api/v1/'.$path.'?lang='.$locale)->assertOk();
             $page2 = $this->requestList($path, $locale, '&page=2');
             $page1->assertJsonCount(12, 'data')->assertJsonPath('meta.current_page', 1);
             $page2->assertJsonCount(2, 'data')->assertJsonPath('meta.current_page', 2);
@@ -183,7 +183,7 @@ class LocaleCacheIsolationTest extends TestCase
             parse_str(parse_url($page1->json('links.next'), PHP_URL_QUERY), $query);
             $this->assertSame($locale, $query['lang'] ?? null);
 
-            $warm = $this->withHmac()->getJson('http://second.example.test/cms/api/v1/'.$path.'?lang='.$locale)->assertOk();
+            $warm = $this->withHmac()->getJson('http://second.example.test/api/v1/'.$path.'?lang='.$locale)->assertOk();
             $this->assertSame('second.example.test', parse_url($warm->json('links.next'), PHP_URL_HOST));
             $this->assertSame('first.example.test', parse_url(Cache::get($this->dataKey($prefix, $locale, true))->path(), PHP_URL_HOST));
         }

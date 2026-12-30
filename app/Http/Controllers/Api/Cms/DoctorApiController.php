@@ -17,7 +17,7 @@ class DoctorApiController extends Controller
      * Mengembalikan daftar seluruh dokter aktif beserta data profil marketing.
      */
     #[OA\Get(
-        path: '/cms/api/v1/doctors',
+        path: '/api/v1/doctors',
         summary: 'Get list of active doctors',
         security: [['HmacAuth' => []]],
         tags: ['Doctors'],
@@ -57,7 +57,7 @@ class DoctorApiController extends Controller
      * Mengembalikan profil satu dokter berdasarkan kode paramedis SIMRS.
      */
     #[OA\Get(
-        path: '/cms/api/v1/doctors/{paramedicCode}',
+        path: '/api/v1/doctors/{paramedicCode}',
         summary: 'Get active doctor profile by SIMRS paramedic code',
         security: [['HmacAuth' => []]],
         tags: ['Doctors'],

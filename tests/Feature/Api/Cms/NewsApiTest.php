@@ -13,7 +13,7 @@ class NewsApiTest extends TestCase
 
     public function test_api_returns_401_without_hmac_headers(): void
     {
-        $response = $this->getJson('/cms/api/v1/news');
+        $response = $this->getJson('/api/v1/news');
         $response->assertStatus(401);
     }
 
@@ -26,7 +26,7 @@ class NewsApiTest extends TestCase
             'is_published' => true,
         ]);
 
-        $response = $this->withHmac()->getJson('/cms/api/v1/news');
+        $response = $this->withHmac()->getJson('/api/v1/news');
         $response->assertStatus(200)->assertJsonPath('data.0.title', 'Test News');
     }
 
@@ -39,7 +39,7 @@ class NewsApiTest extends TestCase
             'is_published' => true,
         ]);
 
-        $response = $this->withHmac()->getJson('/cms/api/v1/news/detail-news');
+        $response = $this->withHmac()->getJson('/api/v1/news/detail-news');
         $response->assertStatus(200)->assertJsonPath('data.title', 'Detail News');
     }
 }

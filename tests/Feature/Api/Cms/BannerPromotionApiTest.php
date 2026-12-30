@@ -22,7 +22,7 @@ class BannerPromotionApiTest extends TestCase
 
     public function test_api_returns_401_without_hmac_headers(): void
     {
-        $response = $this->getJson('/cms/api/v1/banner-promotions');
+        $response = $this->getJson('/api/v1/banner-promotions');
         $response->assertStatus(401);
     }
 
@@ -36,7 +36,7 @@ class BannerPromotionApiTest extends TestCase
             'sort_order' => 1,
         ]);
 
-        $response = $this->withHmac()->getJson('/cms/api/v1/banner-promotions');
+        $response = $this->withHmac()->getJson('/api/v1/banner-promotions');
         $response->assertStatus(200)->assertJsonPath('data.0.title', 'Test Banner');
     }
 }

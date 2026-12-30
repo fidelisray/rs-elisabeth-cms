@@ -96,15 +96,15 @@ class ScheduledPublishAndPreviewTest extends TestCase
             $this->assertSame('scheduled', $futureNews->publicationState($now));
             $this->assertSame('draft', $draftNews->publicationState($now));
 
-            $listResponse = $this->withHmac()->getJson('/cms/api/v1/news?lang=id');
+            $listResponse = $this->withHmac()->getJson('/api/v1/news?lang=id');
             $listResponse->assertOk();
             $returnedIds = collect($listResponse->json('data'))->pluck('id')->all();
             $this->assertSame([$dueNews->id, $legacyNews->id], $returnedIds);
             $this->assertArrayHasKey('published_at', $listResponse->json('data.0'));
 
             // Detail untuk konten terjadwal & draf wajib 404 di endpoint publik biasa
-            $this->withHmac()->getJson('/cms/api/v1/news/berita-masa-depan?lang=id')->assertNotFound();
-            $this->withHmac()->getJson('/cms/api/v1/news/berita-draf?lang=id')->assertNotFound();
+            $this->withHmac()->getJson('/api/v1/news/berita-masa-depan?lang=id')->assertNotFound();
+            $this->withHmac()->getJson('/api/v1/news/berita-draf?lang=id')->assertNotFound();
 
             // Artikel terjadwal juga terhitung secara halus pada kartu Konten Dasbor
             Article::factory()->create([
@@ -145,8 +145,8 @@ class ScheduledPublishAndPreviewTest extends TestCase
             ]);
 
             // Warm cache sebelum jatuh tempo (hasil harus kosong)
-            $this->withHmac()->getJson('/cms/api/v1/news?lang=id')->assertOk()->assertJsonCount(0, 'data');
-            $this->withHmac()->getJson('/cms/api/v1/articles?lang=id')->assertOk()->assertJsonCount(0, 'data');
+            $this->withHmac()->getJson('/api/v1/news?lang=id')->assertOk()->assertJsonCount(0, 'data');
+            $this->withHmac()->getJson('/api/v1/articles?lang=id')->assertOk()->assertJsonCount(0, 'data');
 
             Queue::fake();
 
@@ -159,8 +159,8 @@ class ScheduledPublishAndPreviewTest extends TestCase
             $this->assertNotNull($article->fresh()->scheduled_notified_at);
 
             // Cache lokal sudah terinvalidasi -> API langsung mengembalikan kedua konten
-            $this->withHmac()->getJson('/cms/api/v1/news?lang=id')->assertOk()->assertJsonCount(1, 'data');
-            $this->withHmac()->getJson('/cms/api/v1/articles?lang=id')->assertOk()->assertJsonCount(1, 'data');
+            $this->withHmac()->getJson('/api/v1/news?lang=id')->assertOk()->assertJsonCount(1, 'data');
+            $this->withHmac()->getJson('/api/v1/articles?lang=id')->assertOk()->assertJsonCount(1, 'data');
 
             // Jalankan ulang command -> idempoten, TIDAK boleh kirim webhook ulang
             Queue::fake();
@@ -263,7 +263,7 @@ class ScheduledPublishAndPreviewTest extends TestCase
                 $service->buildPreviewLink('room_facilities', $publishedRoom, 'en', $now)['url']
             );
 
-            // Draft token URL & verifikasi endpoint GET /cms/api/v1/preview/{module}/{id} pada 4 modul draf
+            // Draft token URL & verifikasi endpoint GET /api/v1/preview/{module}/{id} pada 4 modul draf
             $draftCases = [
                 'articles' => $draftArticle,
                 'promotions' => $draftPromo,
@@ -281,7 +281,7 @@ class ScheduledPublishAndPreviewTest extends TestCase
                 $this->assertNotSame('', $token);
 
                 $resp = $this->withHmac()
-                    ->getJson("/cms/api/v1/preview/{$module}/{$record->id}?token=".urlencode($token).'&lang=id');
+                    ->getJson("/api/v1/preview/{$module}/{$record->id}?token=".urlencode($token).'&lang=id');
 
                 $resp->assertOk()
                     ->assertJsonPath('data.id', $record->id)
@@ -295,20 +295,20 @@ class ScheduledPublishAndPreviewTest extends TestCase
             $this->assertNotNull($articleSigned);
 
             $this->withHmac()
-                ->getJson("/cms/api/v1/preview/articles/{$draftArticle->id}?token=tampered.token")
+                ->getJson("/api/v1/preview/articles/{$draftArticle->id}?token=tampered.token")
                 ->assertStatus(403);
 
             $this->withHmac()
-                ->getJson("/cms/api/v1/preview/news/{$publishedNews->id}?token=".urlencode($articleSigned['token']))
+                ->getJson("/api/v1/preview/news/{$publishedNews->id}?token=".urlencode($articleSigned['token']))
                 ->assertStatus(403);
 
             $this->flushHeaders()
-                ->getJson("/cms/api/v1/preview/articles/{$draftArticle->id}?token=".urlencode($articleSigned['token']))
+                ->getJson("/api/v1/preview/articles/{$draftArticle->id}?token=".urlencode($articleSigned['token']))
                 ->assertStatus(401);
 
             Carbon::setTestNow($now->copy()->addMinutes(16));
             $this->withHmac()
-                ->getJson("/cms/api/v1/preview/articles/{$draftArticle->id}?token=".urlencode($articleSigned['token']))
+                ->getJson("/api/v1/preview/articles/{$draftArticle->id}?token=".urlencode($articleSigned['token']))
                 ->assertStatus(403);
 
             // Verifikasi tombol Pratinjau di Web tampil di halaman Edit
@@ -340,7 +340,7 @@ class ScheduledPublishAndPreviewTest extends TestCase
 
             // Tanpa query ?lang= -> Content-Language harus mengikuti locale token ('en').
             $response = $this->withHmac()
-                ->getJson("/cms/api/v1/preview/news/{$draftNews->id}?token=".urlencode($signed['token']));
+                ->getJson("/api/v1/preview/news/{$draftNews->id}?token=".urlencode($signed['token']));
 
             $response->assertOk()
                 ->assertHeader('Content-Language', 'en')

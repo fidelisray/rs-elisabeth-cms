@@ -13,7 +13,7 @@ class FacilityServiceApiTest extends TestCase
 
     public function test_api_returns_401_without_hmac_headers(): void
     {
-        $response = $this->getJson('/cms/api/v1/facilities');
+        $response = $this->getJson('/api/v1/facilities');
         $response->assertStatus(401);
     }
 
@@ -25,7 +25,7 @@ class FacilityServiceApiTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->withHmac()->getJson('/cms/api/v1/facilities');
+        $response = $this->withHmac()->getJson('/api/v1/facilities');
         $response->assertStatus(200)->assertJsonPath('data.0.name', 'Test Facility');
     }
 
@@ -38,7 +38,7 @@ class FacilityServiceApiTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->withHmac()->getJson('/cms/api/v1/facilities/detail-facility');
+        $response = $this->withHmac()->getJson('/api/v1/facilities/detail-facility');
         $response->assertStatus(200)->assertJsonPath('data.name', 'Detail Facility');
     }
 }

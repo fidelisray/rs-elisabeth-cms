@@ -87,8 +87,8 @@ class RoomNestedTranslationsTest extends TestCase
         $room = RoomFacility::factory()->create([...$this->nested(), 'is_active' => true]);
 
         foreach (['en', 'id', 'en'] as $locale) {
-            $response = $this->withHmac()->getJson('/cms/api/v1/room-facilities?lang='.$locale)->assertOk();
-            $detail = $this->withHmac()->getJson('/cms/api/v1/room-facilities/'.$room->getTranslation('slug', $locale, false).'?lang='.$locale)->assertOk();
+            $response = $this->withHmac()->getJson('/api/v1/room-facilities?lang='.$locale)->assertOk();
+            $detail = $this->withHmac()->getJson('/api/v1/room-facilities/'.$room->getTranslation('slug', $locale, false).'?lang='.$locale)->assertOk();
             $group = $locale === 'id' ? 'Fasilitas Utama' : 'Primary Facilities';
             $name = $locale === 'id' ? 'Tempat Tidur' : 'Bed';
             $value = $locale === 'id' ? 'Elektrik' : 'Electric';
@@ -256,7 +256,7 @@ class RoomNestedTranslationsTest extends TestCase
     public function test_optional_nested_lists_and_whatsapp_can_be_empty(): void
     {
         $room = RoomFacility::factory()->create(['amenities' => [], 'highlight_tags' => [], 'whatsapp_text' => null, 'is_active' => true]);
-        $this->withHmac()->getJson('/cms/api/v1/room-facilities?lang=en')->assertOk()
+        $this->withHmac()->getJson('/api/v1/room-facilities?lang=en')->assertOk()
             ->assertJsonPath('data.0.amenities', [])->assertJsonPath('data.0.highlight_tags', [])
             ->assertJsonPath('data.0.whatsapp_text', null);
         $this->assertSame([], $room->fresh()->amenities);
@@ -279,7 +279,7 @@ class RoomNestedTranslationsTest extends TestCase
         $this->assertCount(1, $fresh->amenities[0]['items']);
         $this->assertSame([], $fresh->highlight_tags);
         $this->assertNull($fresh->getRawOriginal('whatsapp_text'));
-        $this->withHmac()->getJson('/cms/api/v1/room-facilities?lang=en')->assertOk()
+        $this->withHmac()->getJson('/api/v1/room-facilities?lang=en')->assertOk()
             ->assertJsonPath('data.0.amenities.0.items.0.name', 'Bed')
             ->assertJsonCount(1, 'data.0.amenities')->assertJsonCount(1, 'data.0.amenities.0.items')
             ->assertJsonPath('data.0.highlight_tags', [])->assertJsonPath('data.0.whatsapp_text', null);
@@ -316,7 +316,7 @@ class RoomNestedTranslationsTest extends TestCase
     {
         $room = RoomFacility::factory()->create([...$this->nested(), 'is_active' => true]);
         foreach (['id', 'en'] as $locale) {
-            $this->withHmac()->getJson('/cms/api/v1/room-facilities?lang='.$locale)->assertOk();
+            $this->withHmac()->getJson('/api/v1/room-facilities?lang='.$locale)->assertOk();
         }
         Bus::fake();
         $payload = $room->amenities;
@@ -325,7 +325,7 @@ class RoomNestedTranslationsTest extends TestCase
         $this->assertFalse(Cache::has('rs_web_cms_api_room_facilities_id'));
         $this->assertFalse(Cache::has('rs_web_cms_api_room_facilities_en'));
         Bus::assertDispatchedTimes(SendCacheInvalidationWebhookJob::class, 1);
-        $this->withHmac()->getJson('/cms/api/v1/room-facilities?lang=en')->assertOk()
+        $this->withHmac()->getJson('/api/v1/room-facilities?lang=en')->assertOk()
             ->assertJsonPath('data.0.amenities.0.group', 'Updated Primary Facilities');
     }
 
@@ -432,7 +432,7 @@ class RoomNestedTranslationsTest extends TestCase
 
         Cache::flush();
 
-        $response = $this->withHmac()->getJson('/cms/api/v1/room-facilities?lang=id');
+        $response = $this->withHmac()->getJson('/api/v1/room-facilities?lang=id');
         $response->assertOk()
             ->assertJsonPath('data.0.name', 'Kamar Legacy')
             ->assertJsonPath('data.0.amenities.0.group', 'Utama')

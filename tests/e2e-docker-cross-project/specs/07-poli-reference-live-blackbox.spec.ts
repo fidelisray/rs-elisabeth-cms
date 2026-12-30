@@ -192,8 +192,8 @@ test.describe('Live Black-Box: Referensi Poli Online (CMS <-> Web)', () => {
         console.log('[LIVE BLACK-BOX] Step C PASS: System Monitor 2x2 card, Light/Dark WCAG AA, and manual webhook verified.');
 
         // Step D: CMS REST API v1 live HMAC checks
-        console.log('[LIVE BLACK-BOX] Step D: Checking HMAC REST API /cms/api/v1/poli-references');
-        const allRes = await cmsApiJson<{ data: PoliReferenceApiItem[] }>('GET', '/cms/api/v1/poli-references');
+        console.log('[LIVE BLACK-BOX] Step D: Checking HMAC REST API /api/v1/poli-references');
+        const allRes = await cmsApiJson<{ data: PoliReferenceApiItem[] }>('GET', '/api/v1/poli-references');
         expect(allRes.status).toBe(200);
         expect(Array.isArray(allRes.json.data)).toBe(true);
         expect(allRes.json.data).toHaveLength(74);
@@ -205,7 +205,7 @@ test.describe('Live Black-Box: Referensi Poli Online (CMS <-> Web)', () => {
             expect(typeof item.is_active).toBe('boolean');
         }
 
-        const activeRes = await cmsApiJson<{ data: PoliReferenceApiItem[] }>('GET', '/cms/api/v1/poli-references?active_only=1');
+        const activeRes = await cmsApiJson<{ data: PoliReferenceApiItem[] }>('GET', '/api/v1/poli-references?active_only=1');
         expect(activeRes.status).toBe(200);
         expect(Array.isArray(activeRes.json.data)).toBe(true);
         expect(activeRes.json.data).toHaveLength(40);
